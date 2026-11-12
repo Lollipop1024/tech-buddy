@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <meta name="theme-color" content="#ffffff" />
+    <title>面试小程序</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <!--
+      Taro 4.3.2 的 vite-h5-entry 已用 normalizePath 规范化入口比较，
+      但 transformIndexHtml 注入的占位符脚本在本工程下仍不触发该拦截；
+      故显式声明正斜杠入口，由 Taro 编译器转换为应用入口模块。
+    -->
+    <script type="module" src="/app.config.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,98 @@
+@use 'sass:math';
+
+// ============================================================================
+// Pixso 设计稿视觉基准（design tokens）
+//   · 画布 frame 宽度 = 402px（首页 2:1 / 小试牛刀 2:188 / 题库 2:340 / 我的 2:526）
+//   · 工程 config/index.ts designWidth = 750，故 1 设计px = 750/402 = 1.8656716rpx
+//   · r() 统一做换算：所有尺寸都以「设计稿 px 数值」书写，输出 rpx，
+//     从而在 320~430pt 各尺寸设备上保持等比、无截断的视觉一致性。
+//   · 本文件只定义变量 / 函数 / mixin，不输出任何 CSS 规则，供各 .module.scss @use。
+// ============================================================================
+
+// 设计稿宽度与换算系数（无单位数字，便于参与 Sass 运算）
+$design-width: 402;
+$rpx-per-px: 1.8656716;
+
+/**
+ * 设计稿 px → 小程序 rpx
+ * @param $px - 设计稿中量取的像素数值（纯数字，不带单位）
+ * @returns 等比换算后的 rpx 长度
+ */
+@function r($px) {
+  @return $px * $rpx-per-px * 1rpx;
+}
+
+// ---- 设计稿色板（由 4 份导出 CSS 的 rgba() 去重得到，共 16 色） ----
+$bg: #f5f7fa; // 页面底色 / 圆形按钮 / 搜索框 / 灰标签底
+$surface: #ffffff; // 卡片、头部、tabBar、白字
+$text: #1b1f27; // 主文字 / 深色筛选 chip / 状态栏图标
+$primary: #2f6bff; // 品牌蓝：按钮、进度、数值、选中态
+$primary-soft: #eef3ff; // 图标底 / 蓝色标签底
+$bar-idle: #dce6f8; // 柱状图未激活柱
+$track: #edf1f7; // 进度条轨道
+$border: #eceff3; // 1px 分割线 / 边框
+$tag-bg: #f2f5f9; // 列表小标签底
+$muted: #98a1ae; // 辅助文字 / 未选中 tab / 箭头
+$secondary: #5c6572; // 次级正文 / 标签字
+$success: #12a56f; // 正向涨幅 / 绿色进度条
+$indicator: #d6dbe3; // 底部 Home indicator
+$hero-sub: #d9e2f0; // 深色英雄卡副标题
+$hero-meta: #c8d4e4; // 深色英雄卡辅助文字
+$hero-mask: rgba(11, 20, 36, 0.62); // 英雄卡暗色遮罩
+
+// 字体栈：数字/英文优先 Inter（与画布一致），中文回退到系统字体
+$font-stack: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+
+/** 文本语义：字号、字重、颜色一次成型（字重对应导出的 Inter-* 字族） */
+@mixin text($size, $weight: 400, $color: $text) {
+  font-size: r($size);
+  font-weight: $weight;
+  color: $color;
+}
+
+/** flex 行：大多数卡片采用「左图标 / 中文案 / 右箭头」结构 */
+@mixin row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+/** flex 列：根容器、内容区、卡片内部均为纵向堆叠 */
+@mixin column {
+  display: flex;
+  flex-direction: column;
+}
+
+/** 白卡片：设计稿无阴影、无常规 border，层次仅靠白底 + 圆角 */
+@mixin card($radius: 18, $padding: 0) {
+  background-color: $surface;
+  border-radius: r($radius);
+  @if $padding > 0 {
+    padding: r($padding);
+  }
+}
+
+/** 进度条轨道：高度 8px、圆角、灰底 */
+@mixin track($height: 8) {
+  height: r($height);
+  border-radius: r(math.div($height, 2));
+  background-color: $track;
+  overflow: hidden;
+}
+
+/** 进度条填充：宽度由调用方按百分比给出 */
+@mixin progress-fill($color: $primary) {
+  height: 100%;
+  border-radius: r(4);
+  background-color: $color;
+}
+
+/** 圆形图标按钮（34px 搜索/通知/筛选/时钟） */
+@mixin round-button($size: 34) {
+  width: r($size);
+  height: r($size);
+  border-radius: r(math.div($size, 2));
+  background-color: $bg;
+  @include row;
+  justify-content: center;
+}

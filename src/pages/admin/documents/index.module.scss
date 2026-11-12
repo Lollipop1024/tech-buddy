@@ -1,0 +1,30 @@
+@use '../../../styles/design.scss' as d;
+
+.adminDocs {
+  width: 100%;
+  padding: d.r(16);
+  @include d.column;
+  gap: d.r(12);
+}
+
+.row {
+  @include d.column;
+  gap: d.r(8);
+  padding: d.r(12);
+  border-radius: d.r(12);
+  background-color: d.$surface;
+}
+
+.name {
+  @include d.text(14, 600, d.$text);
+}
+
+.status {
+  @include d.text(12, 500, d.$muted);
+}
+
+.actions {
+  @include d.row;
+  flex-wrap: wrap;
+  gap: d.r(8);
+}

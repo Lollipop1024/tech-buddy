@@ -1,0 +1,29 @@
+@use '../../../styles/design.scss' as d;
+
+.adminUpload {
+  width: 100%;
+  padding: d.r(16);
+  @include d.column;
+  gap: d.r(12);
+}
+
+.title {
+  @include d.text(15, 600, d.$text);
+}
+
+.hint {
+  @include d.text(12, 500, d.$muted);
+}
+
+.input {
+  border: d.r(1) solid d.$border;
+  padding: d.r(12);
+  border-radius: d.r(10);
+  background-color: d.$surface;
+  color: d.$text;
+  font-size: d.r(14);
+}
+
+.file {
+  @include d.text(12, 500, d.$secondary);
+}

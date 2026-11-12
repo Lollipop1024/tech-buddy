@@ -1,0 +1,244 @@
+// 题库（Pixso 2:340）专属样式；数值均为设计稿 px，经 d.r() 换算
+@use '../../styles/design.scss' as d;
+
+.page {
+  width: 100%;
+}
+
+// ---- 白色头部：44 + 14 + 43 + 14 + 38 + 16 = 169 ----
+.header {
+  width: 100%;
+  padding-bottom: d.r(16);
+  background-color: d.$surface;
+  @include d.column;
+}
+
+.titleRow {
+  width: 100%;
+  height: d.r(43);
+  margin-top: d.r(14);
+  padding: 0 d.r(20);
+  @include d.row;
+  justify-content: space-between;
+}
+
+.titleBox {
+  @include d.column;
+}
+
+.title {
+  @include d.text(20, 700);
+}
+
+.subtitle {
+  margin-top: d.r(4);
+  @include d.text(12, 400, d.$muted);
+}
+
+.roundBtn {
+  @include d.round-button(34);
+}
+
+.roundIcon {
+  width: d.r(18);
+  height: d.r(18);
+}
+
+.searchRow {
+  width: 100%;
+  height: d.r(38);
+  margin-top: d.r(14);
+  padding: 0 d.r(20);
+}
+
+.searchBox {
+  width: 100%;
+  height: d.r(38);
+  padding: 0 d.r(12) 0 d.r(14);
+  border-radius: d.r(19);
+  background-color: d.$bg;
+  @include d.row;
+}
+
+.searchIcon {
+  width: d.r(15);
+  height: d.r(15);
+}
+
+.searchInput {
+  flex: 1;
+  height: d.r(38);
+  margin-left: d.r(8);
+  @include d.text(12, 400);
+}
+
+// ---- 内容区 ----
+.content {
+  width: 100%;
+  padding: d.r(16) d.r(20) d.r(110);
+  @include d.column;
+}
+
+.block {
+  width: 100%;
+  margin-bottom: d.r(20);
+}
+
+.blockHead {
+  margin-bottom: d.r(12);
+}
+
+// ---- 方向分类：4 个 68px 入口 ----
+.categoryRow {
+  width: 100%;
+  @include d.row;
+}
+
+.categoryCard {
+  flex: 1;
+  height: d.r(68);
+  padding: d.r(14) d.r(8) d.r(12);
+  @include d.card(16);
+  @include d.column;
+  align-items: center;
+}
+
+.categoryGap {
+  margin-right: d.r(10);
+}
+
+.categoryIcon {
+  width: d.r(20);
+  height: d.r(20);
+}
+
+.categoryLabel {
+  width: 100%;
+  margin-top: d.r(8);
+  text-align: center;
+  @include d.text(11, 600, d.$secondary);
+}
+
+// ---- 筛选 chips 与排序 ----
+.filterRow {
+  width: 100%;
+  margin-bottom: d.r(20);
+  @include d.row;
+  justify-content: space-between;
+}
+
+.chips {
+  @include d.row;
+}
+
+.chip {
+  height: d.r(27);
+  padding: 0 d.r(12);
+  margin-right: d.r(6);
+  border-radius: d.r(14);
+  background-color: d.$bg;
+  @include d.row;
+  justify-content: center;
+}
+
+.chipActive {
+  background-color: d.$text;
+}
+
+.chipText {
+  @include d.text(12, 500, d.$secondary);
+}
+
+.chipTextActive {
+  @include d.text(12, 600, d.$surface);
+}
+
+.sortBox {
+  @include d.row;
+}
+
+.sortLabel {
+  @include d.text(11, 400, d.$muted);
+}
+
+.sortAction {
+  margin-left: d.r(4);
+  @include d.text(11, 500, d.$secondary);
+}
+
+.sortIcon {
+  width: d.r(13);
+  height: d.r(13);
+  margin-left: d.r(4);
+}
+
+// ---- 题目卡：83px ----
+.groupList {
+  width: 100%;
+}
+
+.groupCard {
+  width: 100%;
+  height: d.r(83);
+  padding: d.r(14) d.r(12) d.r(14) d.r(14);
+  margin-bottom: d.r(10);
+  @include d.card(16);
+  @include d.row;
+}
+
+.countBox {
+  width: d.r(38);
+  height: d.r(38);
+  border-radius: d.r(12);
+  background-color: d.$primary-soft;
+  @include d.row;
+  justify-content: center;
+}
+
+.countText {
+  @include d.text(12, 700, d.$primary);
+}
+
+.groupInfo {
+  flex: 1;
+  margin-left: d.r(12);
+  @include d.column;
+}
+
+.groupTitle {
+  overflow: hidden;
+  white-space: nowrap;
+  @include d.text(13.5, 700);
+}
+
+.tagRow {
+  width: 100%;
+  margin-top: d.r(3);
+  @include d.row;
+}
+
+.tag {
+  padding: d.r(2) d.r(6);
+  margin-right: d.r(4);
+  border-radius: d.r(6);
+  background-color: d.$tag-bg;
+  @include d.text(9, 500, d.$secondary);
+}
+
+.groupProgress {
+  margin-top: d.r(3);
+  @include d.text(11, 400, d.$muted);
+}
+
+.groupArrow {
+  width: d.r(13);
+  height: d.r(13);
+  margin-left: d.r(4);
+}
+
+.empty {
+  width: 100%;
+  padding: d.r(20) 0;
+  text-align: center;
+  @include d.text(12, 400, d.$muted);
+}

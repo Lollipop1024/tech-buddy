@@ -1,0 +1,279 @@
+// 小试牛刀（Pixso 2:188）专属样式；数值均为设计稿 px，经 d.r() 换算
+@use '../../styles/design.scss' as d;
+
+.page {
+  width: 100%;
+}
+
+// ---- 白色头部：状态栏 44 + 标题区 43 + 底部 18 ----
+.header {
+  width: 100%;
+  padding-bottom: d.r(18);
+  background-color: d.$surface;
+  @include d.column;
+}
+
+.titleRow {
+  width: 100%;
+  height: d.r(43);
+  padding: 0 d.r(20);
+  @include d.row;
+  justify-content: space-between;
+}
+
+.titleBox {
+  @include d.column;
+}
+
+.title {
+  @include d.text(20, 700);
+}
+
+.subtitle {
+  margin-top: d.r(4);
+  @include d.text(12, 400, d.$muted);
+}
+
+.roundBtn {
+  @include d.round-button(34);
+}
+
+.roundIcon {
+  width: d.r(18);
+  height: d.r(18);
+}
+
+// ---- 灰底内容区 ----
+.content {
+  width: 100%;
+  padding: d.r(16) d.r(20) d.r(110);
+  @include d.column;
+}
+
+.block {
+  width: 100%;
+  margin-top: d.r(20);
+}
+
+.blockHead {
+  margin-bottom: d.r(12);
+}
+
+// ---- 今日推荐英雄卡：176px，位图 + 62% 暗色遮罩 ----
+.hero {
+  position: relative;
+  width: 100%;
+  height: d.r(176);
+  border-radius: d.r(20);
+  overflow: hidden;
+  background-color: d.$text;
+}
+
+.heroBg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.heroMask {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: d.$hero-mask;
+}
+
+.heroContent {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  padding: d.r(20);
+  @include d.column;
+}
+
+.heroEyebrow {
+  @include d.text(12, 500, d.$hero-sub);
+}
+
+.heroTitle {
+  width: d.r(280);
+  margin-top: d.r(12);
+  line-height: 130%;
+  @include d.text(20, 700, d.$surface);
+}
+
+.heroMeta {
+  margin-top: d.r(12);
+  @include d.text(11, 400, d.$hero-meta);
+}
+
+.heroBtn {
+  width: d.r(105);
+  height: d.r(34);
+  margin-top: d.r(12);
+  padding: 0 d.r(18);
+  border-radius: d.r(18);
+  background-color: d.$surface;
+  @include d.row;
+  justify-content: center;
+}
+
+.heroBtnIcon {
+  width: d.r(13);
+  height: d.r(13);
+  margin-right: d.r(4);
+}
+
+.heroBtnText {
+  @include d.text(13, 700, d.$primary);
+}
+
+// ---- 练习方式：68px 行卡 ----
+.modeList {
+  width: 100%;
+}
+
+.modeCard {
+  width: 100%;
+  height: d.r(68);
+  padding: d.r(14);
+  margin-bottom: d.r(10);
+  @include d.card(16);
+  @include d.row;
+}
+
+.modeIcon {
+  width: d.r(19);
+  height: d.r(19);
+}
+
+.modeText {
+  flex: 1;
+  margin-left: d.r(12);
+  @include d.column;
+}
+
+.modeTitle {
+  @include d.text(14, 700);
+}
+
+.modeSub {
+  margin-top: d.r(3);
+  @include d.text(11, 400, d.$muted);
+}
+
+.modeBadge {
+  height: d.r(20);
+  padding: 0 d.r(8);
+  border-radius: d.r(10);
+  background-color: d.$bg;
+  @include d.row;
+  justify-content: center;
+}
+
+.modeBadgeText {
+  @include d.text(10, 600, d.$secondary);
+}
+
+.modeArrow {
+  width: d.r(14);
+  height: d.r(14);
+  margin-left: d.r(6);
+}
+
+// ---- 今日练习目标：162px 卡片 ----
+.goalCard {
+  width: 100%;
+  height: d.r(162);
+  padding: d.r(16);
+  @include d.card(18);
+  @include d.column;
+}
+
+.goalTop {
+  width: 100%;
+  height: d.r(29);
+  @include d.row;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+
+.goalValueRow {
+  @include d.row;
+  align-items: flex-end;
+}
+
+.goalDone {
+  line-height: 110%;
+  @include d.text(26, 700);
+}
+
+.goalTotal {
+  margin-left: d.r(4);
+  @include d.text(12, 400, d.$muted);
+}
+
+.goalRemain {
+  @include d.text(12, 600, d.$primary);
+}
+
+.goalTrack {
+  margin-top: d.r(14);
+}
+
+.goalRows {
+  width: 100%;
+  margin-top: d.r(14);
+}
+
+.goalRow {
+  width: 100%;
+  height: d.r(15);
+  margin-bottom: d.r(10);
+  @include d.row;
+  justify-content: space-between;
+}
+
+.goalRowTitle {
+  @include d.text(12, 400, d.$secondary);
+}
+
+.goalRowValue {
+  @include d.text(18, 700, d.$primary);
+}
+
+// ---- 最近练习记录：两张 89px 卡横排 ----
+.recordList {
+  width: 100%;
+  @include d.row;
+}
+
+.recordCard {
+  flex: 1;
+  height: d.r(89);
+  padding: d.r(14);
+  @include d.card(16);
+  @include d.column;
+}
+
+.recordGap {
+  margin-right: d.r(10);
+}
+
+.recordTitle {
+  @include d.text(13, 500);
+}
+
+.recordScore {
+  margin-top: d.r(6);
+  @include d.text(18, 700, d.$primary);
+}
+
+.recordTime {
+  margin-top: d.r(4);
+  @include d.text(10, 400, d.$muted);
+}

@@ -1,0 +1,305 @@
+// 我的（Pixso 2:526）专属样式；数值均为设计稿 px，经 d.r() 换算
+@use '../../styles/design.scss' as d;
+
+.page {
+  width: 100%;
+}
+
+// ---- 白色头部：44 + 18 + 64 + 18 + 37 + 18 = 199 ----
+.header {
+  width: 100%;
+  padding-bottom: d.r(18);
+  background-color: d.$surface;
+  @include d.column;
+}
+
+.profileRow {
+  width: 100%;
+  height: d.r(64);
+  margin-top: d.r(18);
+  padding: 0 d.r(20);
+  @include d.row;
+}
+
+.avatar {
+  width: d.r(64);
+  height: d.r(64);
+  border-radius: d.r(32);
+  background-color: d.$primary-soft;
+}
+
+// 头像选择按钮：把微信 button 重置为纯头像容器，
+// 去掉默认边框/背景/内边距，并裁切内部 Image 为圆形（open-type="chooseAvatar" 触发系统头像选择）
+.avatarBtn {
+  display: block;
+  padding: 0;
+  margin: 0;
+  width: d.r(64);
+  height: d.r(64);
+  border: none;
+  background-color: transparent;
+  line-height: normal;
+  border-radius: d.r(32);
+  overflow: hidden;
+
+  &::after {
+    border: none; // 微信 button 默认 1px 伪元素边框，需移除
+  }
+}
+
+.profileInfo {
+  flex: 1;
+  margin-left: d.r(14);
+  @include d.column;
+}
+
+.nameRow {
+  @include d.row;
+  align-items: center;
+}
+
+.name {
+  @include d.text(19, 700);
+}
+
+.roleTag {
+  height: d.r(15);
+  margin-left: d.r(6);
+  padding: 0 d.r(8);
+  border-radius: d.r(8);
+  background-color: d.$primary-soft;
+  @include d.row;
+  justify-content: center;
+}
+
+.roleText {
+  @include d.text(9, 700, d.$primary);
+}
+
+.profileMeta {
+  margin-top: d.r(6);
+  overflow: hidden;
+  white-space: nowrap;
+  @include d.text(11, 400, d.$muted);
+}
+
+.editBtn {
+  flex-shrink: 0;
+  padding: d.r(6) d.r(12);
+  border: d.r(1) solid d.$border;
+  border-radius: d.r(14);
+  @include d.row;
+  justify-content: center;
+}
+
+.editText {
+  @include d.text(11, 600, d.$secondary);
+}
+
+.statsRow {
+  width: 100%;
+  height: d.r(37);
+  margin-top: d.r(18);
+  padding: 0 d.r(20);
+  @include d.row;
+  justify-content: space-between;
+}
+
+.statItem {
+  flex: 1;
+  @include d.column;
+  align-items: center;
+}
+
+.statValue {
+  @include d.text(18, 700);
+}
+
+.statLabel {
+  margin-top: d.r(3);
+  @include d.text(10, 400, d.$muted);
+}
+
+// ---- 内容区 ----
+.content {
+  width: 100%;
+  padding: d.r(16) d.r(20) d.r(110);
+  @include d.column;
+}
+
+.block {
+  width: 100%;
+  margin-bottom: d.r(20);
+}
+
+.blockHead {
+  margin-bottom: d.r(12);
+}
+
+// ---- 学习数据卡：涨幅 + 大数值 + 7 日柱状图 ----
+.dataCard {
+  width: 100%;
+  padding: d.r(16);
+  @include d.card(18);
+  @include d.column;
+}
+
+.dataTop {
+  width: 100%;
+  @include d.row;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.dataLabel {
+  @include d.text(13, 500, d.$secondary);
+}
+
+.growthBox {
+  @include d.row;
+}
+
+.growthIcon {
+  width: d.r(13);
+  height: d.r(13);
+  margin-right: d.r(4);
+}
+
+.growthText {
+  @include d.text(12, 700, d.$success);
+}
+
+.valueRow {
+  margin-top: d.r(10);
+  @include d.row;
+  align-items: flex-end;
+}
+
+.weekValue {
+  line-height: 110%;
+  @include d.text(24, 700);
+}
+
+.weekUnit {
+  margin-left: d.r(6);
+  @include d.text(11, 400, d.$muted);
+}
+
+.chart {
+  width: 100%;
+  height: d.r(103);
+  margin-top: d.r(14);
+  @include d.row;
+  justify-content: space-around;
+}
+
+.chartCol {
+  flex: 1;
+  height: 100%;
+  @include d.column;
+  align-items: center;
+}
+
+.chartBarWrap {
+  width: 100%;
+  height: d.r(88);
+  padding: 0 d.r(6);
+  @include d.row;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.chartBar {
+  width: 100%;
+  border-radius: d.r(5);
+  background-color: d.$bar-idle;
+}
+
+.chartBarActive {
+  background-color: d.$primary;
+}
+
+.chartLabel {
+  width: 100%;
+  margin-top: d.r(6);
+  text-align: center;
+  @include d.text(9, 400, d.$muted);
+}
+
+// ---- 我的成就：4 个 85px 徽章卡 ----
+.badgeRow {
+  width: 100%;
+  @include d.row;
+}
+
+.badgeCard {
+  flex: 1;
+  height: d.r(85);
+  padding: d.r(14);
+  @include d.card(16);
+  @include d.column;
+  align-items: center;
+  justify-content: center;
+}
+
+.badgeGap {
+  margin-right: d.r(10);
+}
+
+.badgeIcon {
+  width: d.r(20);
+  height: d.r(20);
+}
+
+.badgeLabel {
+  width: 100%;
+  margin-top: d.r(12);
+  text-align: center;
+  @include d.text(9.5, 400, d.$muted);
+}
+
+// ---- 更多服务：223px 卡片，5 行 43px ----
+.serviceCard {
+  width: 100%;
+  padding: d.r(4) 0;
+  @include d.card(18);
+  @include d.column;
+}
+
+.serviceRow {
+  position: relative;
+  width: 100%;
+  height: d.r(43);
+  padding: 0 d.r(14);
+  @include d.row;
+}
+
+.serviceIcon {
+  width: d.r(18);
+  height: d.r(18);
+}
+
+.serviceTitle {
+  margin-left: d.r(12);
+  @include d.text(13, 500);
+}
+
+.serviceExtra {
+  margin-left: auto;
+  @include d.text(11, 400, d.$muted);
+}
+
+.serviceArrow {
+  width: d.r(13);
+  height: d.r(13);
+  margin-left: d.r(6);
+}
+
+.serviceDivider {
+  position: absolute;
+  left: d.r(14);
+  right: 0;
+  bottom: 0;
+  height: d.r(1);
+  background-color: d.$border;
+}

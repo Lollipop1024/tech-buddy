@@ -1,0 +1,364 @@
+// 首页（Pixso 2:1）专属样式；所有数值均为设计稿 px，经 d.r() 换算为 rpx
+@use '../../styles/design.scss' as d;
+
+.page {
+  width: 100%;
+}
+
+// ---- 头部：状态栏 44 + 标题行 40 + 底部 20，白底 ----
+.header {
+  width: 100%;
+  padding-bottom: d.r(20);
+  background-color: d.$surface;
+  @include d.column;
+}
+
+.titleRow {
+  width: 100%;
+  height: d.r(40);
+  padding: 0 d.r(20);
+  @include d.row;
+  justify-content: space-between;
+}
+
+.titleLeft {
+  @include d.row;
+}
+
+.avatar {
+  width: d.r(40);
+  height: d.r(40);
+  border-radius: d.r(20);
+  background-color: d.$primary-soft;
+}
+
+.greetingBox {
+  width: d.r(108);
+  margin-left: d.r(10);
+  @include d.column;
+}
+
+.greeting {
+  @include d.text(12, 400, d.$muted);
+}
+
+.nickname {
+  margin-top: d.r(2);
+  @include d.text(17, 700);
+}
+
+.actionRow {
+  @include d.row;
+}
+
+.roundBtn {
+  position: relative;
+  @include d.round-button(34);
+}
+
+.roundBtnGap {
+  margin-left: d.r(8);
+}
+
+.roundIcon {
+  width: d.r(18);
+  height: d.r(18);
+}
+
+.redDot {
+  position: absolute;
+  left: d.r(22);
+  top: d.r(6);
+  width: d.r(7);
+  height: d.r(7);
+}
+
+// ---- 内容区：16/20 内边距、区块间距 20、底部为 tabBar 留白 ----
+.content {
+  width: 100%;
+  padding: d.r(16) d.r(20) d.r(110);
+  @include d.column;
+}
+
+.block {
+  width: 100%;
+  margin-bottom: d.r(20);
+}
+
+.blockHead {
+  margin-bottom: d.r(12);
+}
+
+// ---- 学习概览卡：167 = 18*2 + 54 + 16 + 8 + 16 + 37 ----
+.overviewCard {
+  width: 100%;
+  height: d.r(167);
+  padding: d.r(18);
+  @include d.card(18);
+  @include d.column;
+}
+
+.overviewTop {
+  width: 100%;
+  height: d.r(54);
+  @include d.row;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.todayBox {
+  @include d.column;
+}
+
+.todayLabel {
+  @include d.text(12, 400, d.$secondary);
+}
+
+.todayValueRow {
+  margin-top: d.r(6);
+  @include d.row;
+  align-items: flex-end;
+}
+
+.todayDone {
+  line-height: 110%;
+  @include d.text(30, 700);
+}
+
+.todayTotal {
+  margin-left: d.r(4);
+  @include d.text(13, 400, d.$muted);
+}
+
+.checkinTag {
+  height: d.r(24);
+  padding: 0 d.r(10);
+  border-radius: d.r(12);
+  background-color: d.$primary-soft;
+  @include d.row;
+  justify-content: center;
+}
+
+.checkinText {
+  @include d.text(11, 600, d.$primary);
+}
+
+.overviewTrack {
+  margin-top: d.r(16);
+}
+
+.statsRow {
+  width: 100%;
+  margin-top: d.r(16);
+  @include d.row;
+  justify-content: space-between;
+}
+
+.statItem {
+  @include d.column;
+  align-items: flex-start;
+}
+
+.statValue {
+  @include d.text(16, 700);
+}
+
+.statLabel {
+  margin-top: d.r(3);
+  @include d.text(11, 400, d.$muted);
+}
+
+// ---- 三个快捷入口：101px 白卡，横向 10px 间距 ----
+.quickRow {
+  width: 100%;
+  margin-bottom: d.r(20);
+  @include d.row;
+}
+
+.quickCard {
+  flex: 1;
+  height: d.r(101);
+  padding: d.r(14);
+  @include d.card(16);
+  @include d.column;
+  align-items: flex-start;
+}
+
+.quickGap {
+  margin-right: d.r(10);
+}
+
+.quickIconBox {
+  width: d.r(32);
+  height: d.r(32);
+  margin-bottom: d.r(10);
+  border-radius: d.r(10);
+  background-color: d.$primary-soft;
+  @include d.row;
+  justify-content: center;
+}
+
+.quickIcon {
+  width: d.r(17);
+  height: d.r(17);
+}
+
+.quickTitle {
+  @include d.text(13, 700);
+}
+
+.quickSub {
+  margin-top: d.r(2);
+  @include d.text(10, 400, d.$muted);
+}
+
+// ---- 继续学习卡：100px，72px 封面 + 文案 + 蓝色播放钮 ----
+.continueCard {
+  width: 100%;
+  height: d.r(100);
+  padding: d.r(14);
+  @include d.card(18);
+  @include d.row;
+}
+
+.cover {
+  width: d.r(72);
+  height: d.r(72);
+  border-radius: d.r(12);
+  background-color: d.$primary-soft;
+}
+
+.continueInfo {
+  flex: 1;
+  margin-left: d.r(14);
+  @include d.column;
+}
+
+.continueTop {
+  width: 100%;
+  height: d.r(35);
+  @include d.row;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.continueText {
+  flex: 1;
+  @include d.column;
+}
+
+.continueTitle {
+  overflow: hidden;
+  white-space: nowrap;
+  @include d.text(14, 700);
+}
+
+.continueMeta {
+  margin-top: d.r(4);
+  overflow: hidden;
+  white-space: nowrap;
+  @include d.text(11, 400, d.$muted);
+}
+
+.playBtn {
+  flex-shrink: 0;
+  width: d.r(30);
+  height: d.r(30);
+  margin-left: d.r(8);
+  border-radius: d.r(15);
+  background-color: d.$primary;
+  @include d.row;
+  justify-content: center;
+}
+
+.playIcon {
+  width: d.r(13);
+  height: d.r(13);
+}
+
+.continueTrack {
+  width: 100%;
+  height: d.r(5);
+  margin-top: d.r(8);
+  border-radius: d.r(5);
+  background-color: d.$track;
+  overflow: hidden;
+}
+
+.continueFill {
+  height: 100%;
+  border-radius: d.r(5);
+  background-color: d.$primary;
+}
+
+// ---- 面试高频：75px 卡，左侧 4px 色条 + 标题 + 进度 ----
+.recommendList {
+  width: 100%;
+}
+
+.recommendCard {
+  width: 100%;
+  height: d.r(75);
+  padding: d.r(14);
+  margin-bottom: d.r(10);
+  @include d.card(16);
+  @include d.row;
+}
+
+.recommendBar {
+  width: d.r(4);
+  height: d.r(44);
+  margin-right: d.r(12);
+  border-radius: d.r(2);
+  background-color: d.$primary;
+}
+
+.barGreen {
+  background-color: d.$success;
+}
+
+.recommendInfo {
+  flex: 1;
+  height: d.r(47);
+  @include d.column;
+}
+
+.recommendTitle {
+  overflow: hidden;
+  white-space: nowrap;
+  @include d.text(14, 700);
+}
+
+.recommendMetaRow {
+  width: 100%;
+  margin-top: d.r(6);
+  @include d.row;
+  justify-content: space-between;
+}
+
+.recommendMeta {
+  @include d.text(11, 400, d.$muted);
+}
+
+.recommendPercent {
+  @include d.text(11, 600, d.$primary);
+}
+
+.recommendTrack {
+  width: 100%;
+  height: d.r(4);
+  margin-top: d.r(6);
+  border-radius: d.r(4);
+  background-color: d.$track;
+  overflow: hidden;
+}
+
+.recommendFill {
+  height: 100%;
+  border-radius: d.r(4);
+  background-color: d.$primary;
+}
+
+.fillGreen {
+  background-color: d.$success;
+}

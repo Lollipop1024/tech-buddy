@@ -1,0 +1,198 @@
+// ============================================================================
+// 4 个页面共享的设计稿基础组件样式（CSS Modules）
+// 尺寸一律经 d.r() 由「设计稿 px」换算为 rpx，保证多尺寸设备等比一致。
+// ============================================================================
+@use '../../styles/design.scss' as d;
+
+.page {
+  min-height: 100vh;
+  background-color: d.$bg;
+  font-family: d.$font-stack;
+  @include d.column;
+}
+
+// ---- 通用区块标题 / 卡片 / 标签 ----
+.section {
+  width: 100%;
+  @include d.row;
+  justify-content: space-between;
+}
+
+.sectionTitle {
+  @include d.text(17, 700);
+}
+
+.sectionAction {
+  @include d.row;
+  @include d.text(12, 500, d.$muted);
+}
+
+.chevron {
+  width: d.r(13);
+  height: d.r(13);
+  margin-left: d.r(4);
+}
+
+.card {
+  @include d.card(18);
+  width: 100%;
+}
+
+.card16 {
+  border-radius: d.r(16);
+}
+
+.card20 {
+  border-radius: d.r(20);
+}
+
+.track {
+  width: 100%;
+  @include d.track(8);
+}
+
+.trackThin {
+  width: 100%;
+  @include d.track(4);
+}
+
+.fill {
+  @include d.progress-fill(d.$primary);
+}
+
+.fillGreen {
+  background-color: d.$success;
+}
+
+.iconTile {
+  width: d.r(40);
+  height: d.r(40);
+  border-radius: d.r(12);
+  background-color: d.$primary-soft;
+  @include d.row;
+  justify-content: center;
+}
+
+.iconTileRound {
+  border-radius: d.r(20);
+}
+
+.icon {
+  width: d.r(20);
+  height: d.r(20);
+}
+
+.tag {
+  padding: d.r(4) d.r(8);
+  border-radius: d.r(10);
+  background-color: d.$bg;
+  @include d.text(10, 600, d.$secondary);
+}
+
+.tagPrimary {
+  background-color: d.$primary-soft;
+  color: d.$primary;
+}
+
+.divider {
+  width: 100%;
+  height: d.r(1);
+  background-color: d.$border;
+}
+
+// ---- 底部 tabBar（设计稿 2:161 / 2:313 / 2:499 / 2:699）----
+.tabBar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  background-color: d.$surface;
+  border-top: d.r(1) solid d.$border;
+  padding: d.r(10) d.r(8) d.r(8);
+  @include d.column;
+}
+
+.tabRow {
+  width: 100%;
+  @include d.row;
+  justify-content: space-around;
+}
+
+.tabItem {
+  flex: 1;
+  padding: d.r(2) 0;
+  @include d.column;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.tabIconBox {
+  position: relative;
+  width: d.r(22);
+  height: d.r(22);
+}
+
+.tabIcon {
+  width: d.r(22);
+  height: d.r(22);
+}
+
+.tabLabel {
+  margin-top: d.r(4);
+  width: 100%;
+  text-align: center;
+  @include d.text(10, 500, d.$muted);
+}
+
+.tabLabelActive {
+  margin-top: d.r(4);
+  width: 100%;
+  text-align: center;
+  @include d.text(10, 700, d.$primary);
+}
+
+.bankOutline {
+  position: absolute;
+  left: 12.5%;
+  top: 12.5%;
+  width: 33.33%;
+  height: 75%;
+  border: d.r(1.83) solid d.$muted;
+  border-radius: d.r(0.92);
+}
+
+.bankOutlineActive {
+  border-color: d.$primary;
+}
+
+.bankGlyphA {
+  position: absolute;
+  left: 29.17%;
+  top: 12.5%;
+  width: 8.33%;
+  height: 83.33%;
+}
+
+.bankGlyphB {
+  position: absolute;
+  left: 45.99%;
+  top: 12.66%;
+  width: 47.66%;
+  height: 83.07%;
+}
+
+.indicator {
+  width: 100%;
+  height: d.r(6);
+  margin-top: d.r(4);
+  @include d.row;
+  justify-content: center;
+}
+
+.indicatorBar {
+  width: d.r(122);
+  height: d.r(5);
+  border-radius: d.r(3);
+  background-color: d.$indicator;
+}

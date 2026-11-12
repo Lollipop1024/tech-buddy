@@ -1,0 +1,166 @@
+// 编辑资料弹窗样式（底部抽屉）；尺寸经 d.r() 由设计稿 px 换算为 rpx。
+@use '../../styles/design.scss' as d;
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100; // 高于自绘 tabBar(z-index:10)，覆盖全屏含状态栏
+  background-color: rgba(0, 0, 0, 0.45);
+  @include d.column;
+  justify-content: flex-end;
+}
+
+.panel {
+  width: 100%;
+  max-height: 86vh;
+  background-color: d.$surface;
+  border-radius: d.r(20) d.r(20) 0 0;
+  @include d.column;
+}
+
+// ---- 顶部操作条 ----
+.bar {
+  width: 100%;
+  height: d.r(48);
+  padding: 0 d.r(16);
+  @include d.row;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: d.r(1) solid d.$border;
+}
+
+.barBtn {
+  @include d.row;
+  align-items: center;
+  justify-content: center;
+  padding: d.r(6) d.r(4);
+}
+
+.barTitle {
+  @include d.text(16, 700);
+}
+
+.barCancel {
+  @include d.text(14, 400, d.$muted);
+}
+
+.barSave {
+  @include d.text(14, 700, d.$primary);
+}
+
+.barSaveDisabled {
+  @include d.text(14, 400, d.$muted);
+}
+
+// ---- 表单主体 ----
+.body {
+  width: 100%;
+  padding: d.r(16) d.r(20) d.r(28);
+  overflow-y: auto;
+  @include d.column;
+}
+
+.avatarRow {
+  width: 100%;
+  @include d.row;
+  align-items: center;
+  padding-bottom: d.r(16);
+}
+
+.avatar {
+  width: d.r(64);
+  height: d.r(64);
+  border-radius: d.r(32);
+  background-color: d.$primary-soft;
+}
+
+.avatarBtn {
+  margin-left: d.r(14);
+  padding: d.r(8) d.r(16);
+  border-radius: d.r(16);
+  background-color: d.$primary-soft;
+  @include d.row;
+  justify-content: center;
+}
+
+.avatarBtnText {
+  @include d.text(13, 600, d.$primary);
+}
+
+.field {
+  width: 100%;
+  margin-top: d.r(18);
+  @include d.column;
+}
+
+.label {
+  @include d.text(13, 600, d.$secondary);
+  margin-bottom: d.r(8);
+}
+
+// 昵称输入框与生日选择器共用同一控件外观
+.control {
+  width: 100%;
+  min-height: d.r(44);
+  padding: d.r(12) d.r(14);
+  border-radius: d.r(12);
+  background-color: d.$bg;
+  @include d.row;
+  align-items: center;
+  @include d.text(14, 400);
+}
+
+.pickerValue {
+  @include d.text(14, 400);
+}
+
+.pickerPlaceholder {
+  @include d.text(14, 400, d.$muted);
+}
+
+.textarea {
+  width: 100%;
+  min-height: d.r(72);
+  padding: d.r(12) d.r(14);
+  border-radius: d.r(12);
+  background-color: d.$bg;
+  @include d.text(14, 400);
+}
+
+.counter {
+  align-self: flex-end;
+  margin-top: d.r(6);
+  @include d.text(11, 400, d.$muted);
+}
+
+.genderRow {
+  @include d.row;
+}
+
+.genderItem {
+  padding: d.r(8) d.r(18);
+  margin-right: d.r(10);
+  border-radius: d.r(16);
+  border: d.r(1) solid d.$border;
+  background-color: d.$bg;
+  @include d.row;
+  justify-content: center;
+}
+
+.genderActive {
+  border-color: d.$primary;
+  background-color: d.$primary-soft;
+}
+
+.genderText {
+  @include d.text(13, 500, d.$secondary);
+}
+
+.genderTextActive {
+  @include d.text(13, 700, d.$primary);
+}
+
+.error {
+  margin-top: d.r(6);
+  @include d.text(12, 400, #e54d42);
+}

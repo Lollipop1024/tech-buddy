@@ -1,0 +1,8 @@
+.page {
+  min-height: 100vh;
+  padding: 24rpx 24rpx calc(140rpx + env(safe-area-inset-bottom));
+}
+
+.noSafe {
+  padding-bottom: 24rpx;
+}

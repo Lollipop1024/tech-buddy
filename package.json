@@ -1,0 +1,67 @@
+{
+  "name": "tech-buddy",
+  "version": "0.1.0",
+  "private": true,
+  "description": "个人免费版面试小程序（Taro + React + 云开发）",
+  "templateInfo": {
+    "name": "default",
+    "typescript": true,
+    "css": "sass"
+  },
+  "scripts": {
+    "build:weapp": "taro build --type weapp",
+    "build:h5": "taro build --type h5",
+    "dev:weapp": "npm run build:weapp -- --watch",
+    "dev:h5": "npm run build:h5 -- --watch",
+    "type-check": "tsc --noEmit",
+    "lint": "eslint --ext .ts,.tsx --no-error-on-unmatched-pattern src config scripts",
+    "pretest": "node scripts/sync-parser.mjs",
+    "test": "node --test tests",
+    "parse": "node scripts/parse-md.mjs",
+    "sync:parser": "node scripts/sync-parser.mjs",
+    "predeploy:admin": "node scripts/sync-parser.mjs",
+    "deploy:admin": "tcb fn deploy admin",
+    "verify:parsing": "node scripts/verify-parsing.mjs",
+    "verify-env": "node scripts/verify-env.mjs"
+  },
+  "browserslist": [
+    "last 3 versions",
+    "Android >= 4.1",
+    "ios >= 8"
+  ],
+  "dependencies": {
+    "@nutui/nutui-react-taro": "^2.0.0",
+    "@tanstack/react-query": "^5.59.0",
+    "@tarojs/components": "4.3.2",
+    "@tarojs/helper": "4.3.2",
+    "@tarojs/plugin-framework-react": "4.3.2",
+    "@tarojs/plugin-platform-h5": "4.3.2",
+    "@tarojs/plugin-platform-weapp": "4.3.2",
+    "@tarojs/react": "4.3.2",
+    "@tarojs/runtime": "4.3.2",
+    "@tarojs/shared": "4.3.2",
+    "@tarojs/taro": "4.3.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zustand": "^4.5.5"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.25.0",
+    "@babel/preset-react": "^7.24.1",
+    "@tarojs/cli": "4.3.2",
+    "@tarojs/vite-runner": "4.3.2",
+    "@types/node": "^20.16.0",
+    "@types/react": "^18.3.11",
+    "@types/react-dom": "^18.3.0",
+    "@typescript-eslint/eslint-plugin": "^8.8.0",
+    "@typescript-eslint/parser": "^8.8.0",
+    "@vitejs/plugin-react": "^4.3.2",
+    "babel-preset-taro": "4.3.2",
+    "eslint": "^8.57.0",
+    "eslint-plugin-react-hooks": "^4.6.2",
+    "prettier": "^3.3.3",
+    "react-refresh": "^0.14.0",
+    "typescript": "^5.6.2",
+    "vite": "^4.5.0"
+  }
+}

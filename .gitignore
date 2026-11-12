@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.taro/
+.lh/
+.swc/
+.vscode/
+.DS_Store
+*.log
+.env
+.env.local
+questions.json
+report.json
+coverage/
+# 本地 IDE 私有配置（含本机相关设置，非源码）
+project.private.config.json
+
+

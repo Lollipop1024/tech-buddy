@@ -4,6 +4,13 @@ import path from 'node:path'
 import devConfig from './dev'
 import prodConfig from './prod'
 
+// 小程序与 H5 共用同一仓库但产物互不兼容：H5 输出为浏览器 ESM，若写入同一目录会覆盖
+// 小程序 CJS 产物，导致开发者工具把 H5 的 import 语法当成小程序代码解析，报
+// "Cannot use import statement outside a module" 并整页白屏。因此按平台分目录输出，
+// 避免互相覆盖；miniprogramRoot 需同步指向 dist/weapp（见 project.config.json）。
+// Taro 在加载本配置前会注入 process.env.TARO_ENV，据此区分平台。
+const OUTPUT_ROOT = process.env.TARO_ENV === 'h5' ? 'dist/h5' : 'dist/weapp'
+
 // Taro 4.3.2 虽在 vite-h5-entry / genRouterResource / getHtmlScript 中加入了
 // normalizePath，但本机 Windows 下 Vite 解析出的入口 id 与 app.configPath 仍不相等
 // （盘符大小写/路径规范化差异），入口会被当作普通配置模块编译，产物只剩 defineAppConfig。
@@ -30,7 +37,7 @@ const designAssetsCopy = {
   apply: 'build' as const,
   closeBundle() {
     const sourceDir = path.resolve(__dirname, '..', 'src', 'assets', 'images')
-    const targetDir = path.resolve(__dirname, '..', 'dist', 'assets', 'images')
+    const targetDir = path.resolve(__dirname, '..', OUTPUT_ROOT, 'assets', 'images')
     // 兼容历史产物：若同名路径曾是文件（旧 copy 配置留下的），先删除再建目录
     if (fs.existsSync(targetDir) && !fs.statSync(targetDir).isDirectory()) {
       fs.unlinkSync(targetDir)
@@ -54,7 +61,7 @@ export default defineConfig(async (merge) => {
       828: 1.81
     },
     sourceRoot: 'src',
-    outputRoot: 'dist',
+    outputRoot: OUTPUT_ROOT,
     framework: 'react',
     compiler: {
       type: 'vite' as const,

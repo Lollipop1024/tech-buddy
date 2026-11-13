@@ -8,7 +8,7 @@ import path from 'node:path'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
-const { parseDocument } = require('./parser-core.cjs')
+const { parseDocument } = require('./_gen/shared.cjs')
 
 const SRC_DIR = process.env.SRC_DIR || process.argv[2] || '.'
 const files = fs.readdirSync(SRC_DIR).filter((f) => /^A-.*\.md$/i.test(f))

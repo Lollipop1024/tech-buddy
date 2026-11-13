@@ -83,7 +83,24 @@ assert(
   '仅 services/cloud.ts 调用云函数',
   callFiles.length === 1 && callFiles[0].replace(/\\/g, '/').endsWith('src/services/cloud.ts')
 )
-assert('前端不再直连云存储上传', !srcText.includes('Taro.cloud.uploadFile'))
+// 原断言扫描全 src，会把「头像上传」误判为违规。
+// 二者性质不同：头像二进制由 Taro 标准能力直传云存储（src/services/user.ts，带失败降级）；
+// 题库文档上传必须经云函数（下方 documentActions 断言已单独校验 ctx.cloud.uploadFile）。
+// 因此把断言精确化为「除头像专用服务外，前端不得直连云存储上传」。
+const directUploadFiles = srcFiles.filter((f) => read(f).includes('Taro.cloud.uploadFile'))
+const illegalUploadFiles = directUploadFiles.filter(
+  (f) => !f.replace(/\\/g, '/').endsWith('src/services/user.ts')
+)
+assert(
+  '前端不再直连云存储上传（头像专用服务除外）',
+  illegalUploadFiles.length === 0,
+  illegalUploadFiles.length ? illegalUploadFiles.join(', ') : ''
+)
+assert(
+  '头像上传是唯一白名单且具备失败降级',
+  directUploadFiles.length === 1 &&
+    read('src/services/user.ts').includes('return tempPath')
+)
 assert('无 @/types/interview 残留引用（类型统一出口）', !srcText.includes('@/types/interview'))
 assert('前端代码包不含管理员白名单', !srcText.includes('ADMIN_OPENIDS'))
 

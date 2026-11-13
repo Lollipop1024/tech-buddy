@@ -2,6 +2,10 @@
   "name": "tech-buddy",
   "version": "0.1.0",
   "private": true,
+  "workspaces": [
+    "apps/*",
+    "shared/*"
+  ],
   "description": "个人免费版面试小程序（Taro + React + 云开发）",
   "templateInfo": {
     "name": "default",
@@ -15,11 +19,12 @@
     "dev:h5": "npm run build:h5 -- --watch",
     "type-check": "tsc --noEmit",
     "lint": "eslint --ext .ts,.tsx --no-error-on-unmatched-pattern src config scripts",
-    "pretest": "node scripts/sync-parser.mjs",
+    "build:shared": "node scripts/sync-shared.mjs",
+    "pretest": "npm run build:shared",
     "test": "node --test tests",
     "parse": "node scripts/parse-md.mjs",
-    "sync:parser": "node scripts/sync-parser.mjs",
-    "predeploy:admin": "node scripts/sync-parser.mjs",
+    "sync:parser": "npm run build:shared",
+    "predeploy:admin": "npm run build:shared",
     "deploy:admin": "tcb fn deploy admin",
     "verify:parsing": "node scripts/verify-parsing.mjs",
     "verify-env": "node scripts/verify-env.mjs"

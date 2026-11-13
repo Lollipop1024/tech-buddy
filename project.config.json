@@ -1,5 +1,5 @@
 {
-  "miniprogramRoot": "dist/",
+  "miniprogramRoot": "dist/weapp/",
   "cloudfunctionRoot": "cloudfunctions/",
   "projectname": "tech-buddy",
   "appid": "wx64dfe9b78a74fea1",

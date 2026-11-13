@@ -2,7 +2,7 @@
 // 用法：node scripts/parse-md.mjs   （默认扫描当前目录 A-*.md）
 import fs from 'node:fs'
 import path from 'node:path'
-import { parseDocument } from './parser-core.mjs'
+import { parseDocument } from './_gen/shared.mjs'
 
 const SRC_DIR = process.env.SRC_DIR || '.'
 const files = fs

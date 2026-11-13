@@ -1,6 +1,7 @@
 import type { PropsWithChildren } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import ThemeRoot from './components/ThemeRoot'
+import ErrorBoundary from './components/ErrorBoundary'
 import './app.scss'
 
 const queryClient = new QueryClient({
@@ -25,8 +26,10 @@ if (process.env.TARO_ENV === 'h5' && typeof document !== 'undefined') {
 
 export default function App({ children }: PropsWithChildren) {
   return (
-    <QueryClientProvider client={queryClient}>
-      <ThemeRoot>{children}</ThemeRoot>
-    </QueryClientProvider>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <ThemeRoot>{children}</ThemeRoot>
+      </QueryClientProvider>
+    </ErrorBoundary>
   )
 }

@@ -1,10 +1,8 @@
-import Taro from '@tarojs/taro'
 import { callCloud } from './cloud'
 import type {
   CheckAdminResult,
   DocumentMeta,
   DocumentStatus,
-  ParseReport,
   QuestionItem,
   QuestionPatch
 } from '@/types'
@@ -14,22 +12,16 @@ export function checkAdmin() {
   return callCloud<CheckAdminResult>('checkAdmin')
 }
 
-// —— 文档上传（§4.12.3）：文件内容经云函数鉴权后写云存储并原子登记，
-//     客户端不再直连云存储，也不再自行提交 fileID ——
-export function uploadDocument(tempFilePath: string, docId: string) {
-  const contentBase64 = Taro.getFileSystemManager().readFileSync(
-    tempFilePath,
-    'base64'
-  ) as string
-  return callCloud<{ docId: string; fileID: string; bytes: number }>('uploadDocument', {
-    docId,
-    fileName: `${docId}.md`,
-    contentBase64
-  })
+// —— 导入 bundle（解析收敛）：admin-tool 导出 BundleManifest JSON，小程序选文件后整包上传 ——
+/** replaceBundle 返回：整包写入的新增 / 移除题数 */
+export interface ImportBundleResult {
+  success: boolean
+  message?: string
+  data: { added: number; removed: number }
 }
 
-export function parseDocument(docId: string) {
-  return callCloud<ParseReport>('parse', { docId })
+export function importBundle(bundle: unknown) {
+  return callCloud<ImportBundleResult>('replaceBundle', { bundle })
 }
 
 // —— 文档管理 ——

@@ -190,7 +190,7 @@ export default function Mine() {
                 onClick={() => {
                   // 管理台为独立分包页面，用 navigateTo 跳转（非 tabBar 内切换）
                   if (service.title === '管理台') {
-                    void Taro.navigateTo({ url: '/pages/admin/index' })
+                    void Taro.navigateTo({ url: '/pages/admin/home/index' })
                     return
                   }
                   const target = SERVICE_TARGET[service.title]

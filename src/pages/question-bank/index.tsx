@@ -1,66 +1,118 @@
 import { Input, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Icon, SafeAreaTop, TabBar, designStyles as ds } from '@/components/design'
-import { BANK_DATA } from '@/mock/design-data'
+import { isBankUnitReadonly, useBankUnits, useCatalog, useFavorites } from '@/hooks/useAppData'
+import type { BankQuery, BankUnit, CategoryKey, Difficulty } from '@/types'
 import styles from './index.module.scss'
 
-/** 画布未设计详情/筛选弹层，辅助入口统一轻提示 */
-function toast(title: string): void {
-  void Taro.showToast({ title, icon: 'none' })
+/** 分类筛选：全部 / 各方向 / 仅阅读（场景题）。scenario 单元不提供作答入口，单独成组便于识别 */
+const CATEGORY_FILTERS: Array<{ key: CategoryKey | 'all'; label: string }> = [
+  { key: 'all', label: '全部' },
+  { key: 'frontend', label: '前端' },
+  { key: 'backend', label: '后端' },
+  { key: 'ai', label: 'AI' },
+  { key: 'scenario', label: '仅阅读' }
+]
+
+/** 一级分类中文名（categoryKey → 展示文案） */
+const CATEGORY_LABEL: Record<CategoryKey, string> = {
+  frontend: '前端',
+  backend: '后端',
+  ai: 'AI',
+  scenario: '场景题'
 }
 
-/** 排序方式：热度保持画布原始顺序，题量按题目数降序 */
-type SortMode = 'hot' | 'count'
+/** 难度中文名（英文枚举 → 展示文案） */
+const DIFFICULTY_LABEL: Record<Difficulty, string> = {
+  easy: '简单',
+  medium: '中等',
+  hard: '困难'
+}
+
+/** 跳转到题目阅读详情页（unitId 经 encode 防止特殊字符破坏 query） */
+function goDetail(unitId: string): void {
+  Taro.navigateTo({ url: `/pages/question-bank/detail?unitId=${encodeURIComponent(unitId)}` })
+}
 
 /**
- * 题量按设计稿格式展示：>=1000 显示「x.xk」（去尾随 .0），否则原值。
- * 设计稿题目卡左上角徽标为「1.2k / 860 / 1.5k / 640 / 470」这类紧凑写法。
- * @param count - 题目数量（原始整数，如 1200）
- * @returns 展示用字符串，如 '1.2k' / '860'
+ * 单题卡片：展示题干、分类/难度标签；场景题额外显示「仅阅读」徽标，不提供作答入口。
+ * 收藏为多态（targetType='bank'），场景题与普通题均可收藏用于记忆。
  */
-function formatCount(count: number): string {
-  if (count >= 1000) {
-    return `${count / 1000}`.replace(/\.0$/, '') + 'k'
-  }
-  return String(count)
+function BankCard({ unit, onOpen }: { unit: BankUnit; onOpen: () => void }) {
+  const { toggle, isFavorited } = useFavorites()
+  const fav = isFavorited('bank', unit.unitId)
+  const readonly = isBankUnitReadonly(unit)
+
+  return (
+    <View className={styles.groupCard} onClick={onOpen}>
+      <View className={styles.cardMain}>
+        <View className={styles.cardTop}>
+          <Text className={styles.groupTitle} numberOfLines={2}>
+            {unit.title || unit.stem}
+          </Text>
+          {readonly && <Text className={styles.readBadge}>仅阅读</Text>}
+        </View>
+        <View className={styles.tagRow}>
+          <Text className={readonly ? styles.tagRead : styles.tag}>{CATEGORY_LABEL[unit.categoryKey]}</Text>
+          <Text className={styles.tag}>{DIFFICULTY_LABEL[unit.difficulty]}</Text>
+          {unit.tags.slice(0, 2).map((tag) => (
+            <Text key={tag} className={styles.tag}>
+              {tag}
+            </Text>
+          ))}
+        </View>
+      </View>
+      <View className={styles.cardSide}>
+        {/* 收藏按钮：stopPropagation 避免触发卡片跳转详情 */}
+        <View
+          className={styles.favBtn}
+          onClick={(event) => {
+            event.stopPropagation()
+            toggle('bank', unit.unitId, unit.topicId)
+          }}
+        >
+          <Icon name={fav ? 'star-filled.svg' : 'star.svg'} className={styles.favIcon} />
+        </View>
+        <Icon name='chevronright.svg' className={styles.groupArrow} />
+      </View>
+    </View>
+  )
 }
 
 /**
- * 题库页（设计稿 Frame2340）
- * 白色头部（状态栏 + 标题/副标题/筛选 + 搜索框）→ 灰底内容区
- * （方向分类 / 筛选 chips + 排序 / 5 条题目卡）→ 固定 tabBar。
- * 搜索、题型筛选与排序在不改变画布结构的前提下提供真实交互。
+ * 题库页（设计稿 Frame2340 改造）：白色头部（标题/副标题/搜索）→ 灰底内容区
+ * （分类筛选 chips + 真实题目卡列表）→ 固定 tabBar。
+ * 数据源由设计稿静态数据切换为真实 bank（含场景题），搜索与分类筛选提供真实交互。
  */
 export default function QuestionBank() {
   const [keyword, setKeyword] = useState('')
-  const [typeIndex, setTypeIndex] = useState(0)
-  const [sortMode, setSortMode] = useState<SortMode>('hot')
+  const [catIndex, setCatIndex] = useState(0)
+  const { overview } = useCatalog()
+  const filterKey = CATEGORY_FILTERS[catIndex].key
+  const kw = keyword.trim()
 
-  const groups = useMemo(() => {
-    const type = BANK_DATA.filters[typeIndex]
-    const key = keyword.trim()
-    const filtered = BANK_DATA.groups.filter((group) => {
-      // 「全部方向」不限制难度；其余 chip 按难度（简单/中等/困难）筛选
-      if (type !== BANK_DATA.filters[0] && group.difficulty !== type) return false
-      if (!key) return true
-      return `${group.title}${group.category}${group.type}${group.difficulty}`.includes(key)
-    })
-    // 热度模式保持画布顺序，避免首屏与视觉稿不一致
-    return sortMode === 'count' ? [...filtered].sort((a, b) => b.count - a.count) : filtered
-  }, [keyword, typeIndex, sortMode])
+  // 真实检索：分类筛选走 categoryKey，关键词搜题干/标题/标签
+  const query: BankQuery =
+    filterKey === 'all' ? { keyword: kw || undefined } : { categoryKey: filterKey, keyword: kw || undefined }
+  const { units, isLoading } = useBankUnits(query)
+
+  // 副标题用真实统计（D4）：区分可练习与仅阅读，明确场景题不计入练习
+  const subtitle = overview
+    ? `共 ${overview.totalUnits} 道题 · ${overview.practiceCount} 道可练习 · ${overview.readCount} 道仅阅读`
+    : '面试题库'
 
   return (
     <View className={`${ds.page} ${styles.page}`}>
-      {/* ===== 白色头部：状态栏 44 + 标题 43 + 搜索 38，间距 14 ===== */}
+      {/* ===== 白色头部 ===== */}
       <View className={styles.header}>
         <SafeAreaTop />
         <View className={styles.titleRow}>
           <View className={styles.titleBox}>
-            <Text className={styles.title}>{BANK_DATA.title}</Text>
-            <Text className={styles.subtitle}>{BANK_DATA.subtitle}</Text>
+            <Text className={styles.title}>题库</Text>
+            <Text className={styles.subtitle}>{subtitle}</Text>
           </View>
-          <View className={styles.roundBtn} onClick={() => toast('筛选题目')}>
+          <View className={styles.roundBtn} onClick={() => Taro.showToast({ title: '已按下方标签筛选', icon: 'none' })}>
             <Icon name='filter.svg' className={styles.roundIcon} />
           </View>
         </View>
@@ -70,7 +122,7 @@ export default function QuestionBank() {
             <Input
               className={styles.searchInput}
               value={keyword}
-              placeholder={BANK_DATA.placeholder}
+              placeholder='搜索题干、关键词'
               placeholderStyle='color:#98A1AE'
               onInput={(event) => setKeyword(event.detail.value)}
             />
@@ -79,65 +131,27 @@ export default function QuestionBank() {
       </View>
 
       <View className={styles.content}>
-        {/* 方向分类 */}
-        <View className={styles.block}>
-          <View className={`${ds.section} ${styles.blockHead}`}>
-            <Text className={ds.sectionTitle}>{BANK_DATA.categoryHeader.title}</Text>
-          </View>
-          <View className={styles.categoryRow}>
-            {BANK_DATA.categories.map((category, index) => (
-              <View
-                key={category.title}
-                className={`${styles.categoryCard}${index < BANK_DATA.categories.length - 1 ? ` ${styles.categoryGap}` : ''}`}
-                onClick={() => toast(category.title)}
-              >
-                <Icon name={category.icon} className={styles.categoryIcon} />
-                <Text className={styles.categoryLabel}>{category.title}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
-
-        {/* 筛选 chips + 排序 */}
+        {/* 分类筛选 chips：含「仅阅读」分组，场景题与普通题清晰区分 */}
         <View className={styles.filterRow}>
           <View className={styles.chips}>
-            {BANK_DATA.filters.map((filter, index) => (
+            {CATEGORY_FILTERS.map((filter, index) => (
               <View
-                key={filter}
-                className={`${styles.chip}${index === typeIndex ? ` ${styles.chipActive}` : ''}`}
-                onClick={() => setTypeIndex(index)}
+                key={filter.key}
+                className={`${styles.chip}${index === catIndex ? ` ${styles.chipActive}` : ''}`}
+                onClick={() => setCatIndex(index)}
               >
-                <Text className={index === typeIndex ? styles.chipTextActive : styles.chipText}>{filter}</Text>
+                <Text className={index === catIndex ? styles.chipTextActive : styles.chipText}>{filter.label}</Text>
               </View>
             ))}
           </View>
-          <View className={styles.sortBox} onClick={() => setSortMode((prev) => (prev === 'hot' ? 'count' : 'hot'))}>
-            <Text className={styles.sortLabel}>{sortMode === 'hot' ? BANK_DATA.sortLabel : '按题量排序'}</Text>
-            <Text className={styles.sortAction}>{BANK_DATA.sortAction}</Text>
-            <Icon name='arrowdownup.svg' className={styles.sortIcon} />
-          </View>
         </View>
 
-        {/* 题目列表 */}
+        {/* 题目列表（真实 bank 数据，含场景题） */}
         <View className={styles.groupList}>
-          {groups.map((group) => (
-            <View key={group.title} className={styles.groupCard} onClick={() => toast(group.title)}>
-              <View className={styles.countBox}>
-                <Text className={styles.countText}>{formatCount(group.count)}</Text>
-              </View>
-              <View className={styles.groupInfo}>
-                <Text className={styles.groupTitle}>{group.title}</Text>
-                <View className={styles.tagRow}>
-                  <Text className={styles.tag}>{group.category}</Text>
-                  <Text className={styles.tag}>{group.type}</Text>
-                  <Text className={styles.tag}>{group.difficulty}</Text>
-                </View>
-                <Text className={styles.groupProgress}>{group.progress}</Text>
-              </View>
-              <Icon name='chevronright.svg' className={styles.groupArrow} />
-            </View>
+          {units.map((unit) => (
+            <BankCard key={unit.unitId} unit={unit} onOpen={() => goDetail(unit.unitId)} />
           ))}
-          {groups.length === 0 && <Text className={styles.empty}>没有找到相关题目</Text>}
+          {!isLoading && units.length === 0 && <Text className={styles.empty}>没有找到相关题目</Text>}
         </View>
       </View>
 

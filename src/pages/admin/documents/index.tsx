@@ -5,7 +5,6 @@ import AdminGate from '@/components/AdminGate'
 import { SafeAreaTop, designStyles as ds } from '@/components/design'
 import {
   listDocuments,
-  parseDocument,
   setDocumentStatus,
   removeDocument,
   renameDocument
@@ -58,15 +57,6 @@ function AdminDocumentsContent() {
     refresh()
   }, [refresh])
 
-  const onParse = async (docId: string) => {
-    try {
-      await parseDocument(docId)
-      Taro.showToast({ title: '解析完成', icon: 'success' })
-    } catch {
-      Taro.showToast({ title: '解析失败，请查看报告', icon: 'none' })
-    }
-    refresh()
-  }
   const onPublish = async (docId: string) => {
     await setDocumentStatus(docId, 'published')
     refresh()
@@ -110,9 +100,6 @@ function AdminDocumentsContent() {
           <View className={styles.actions}>
             <Button size='mini' onClick={() => onRename(d)}>
               重命名
-            </Button>
-            <Button size='mini' onClick={() => onParse(d.docId)}>
-              解析
             </Button>
             <Button
               size='mini'

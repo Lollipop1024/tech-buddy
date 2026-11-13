@@ -1,0 +1,77 @@
+// 管理台「练习设置」页样式；沿用 design.scss 的 r() 换算与色板，保持与管理台其他页一致。
+@use '../../../styles/design.scss' as d;
+
+.page {
+  width: 100%;
+  padding: d.r(16);
+  @include d.column;
+  gap: d.r(12);
+}
+
+.subtitle {
+  @include d.text(12, 400, d.$muted);
+  margin-bottom: d.r(4);
+}
+
+// 配置项行：左信息 + 右步进器
+.row {
+  width: 100%;
+  padding: d.r(14);
+  border-radius: d.r(12);
+  background-color: d.$surface;
+  @include d.row;
+  justify-content: space-between;
+  gap: d.r(12);
+}
+
+.info {
+  flex: 1;
+  @include d.column;
+  gap: d.r(4);
+}
+
+.label {
+  @include d.text(14, 600, d.$text);
+}
+
+.desc {
+  @include d.text(11, 400, d.$muted);
+}
+
+.stepper {
+  @include d.row;
+  gap: d.r(6);
+  padding: d.r(4);
+  border-radius: d.r(10);
+  background-color: d.$bg;
+}
+
+.stepBtn {
+  width: d.r(28);
+  min-width: d.r(28);
+  height: d.r(28);
+  line-height: d.r(28);
+  padding: 0;
+  background-color: d.$surface;
+}
+
+.value {
+  width: d.r(30);
+  text-align: center;
+  @include d.text(14, 700, d.$text);
+}
+
+.notice {
+  padding: d.r(12);
+  border-radius: d.r(10);
+  background-color: d.$primary-soft;
+}
+
+.noticeText {
+  @include d.text(11, 400, d.$secondary);
+  line-height: 1.6;
+}
+
+.save {
+  margin-top: d.r(8);
+}

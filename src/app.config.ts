@@ -7,14 +7,17 @@ export default defineAppConfig({
     'pages/home/index',
     'pages/practice/index',
     'pages/question-bank/index',
+    'pages/question-bank/detail',
     'pages/mine/index'
   ],
   // 管理台独立分包（§4.12.1）：不占主包体积，且主包路由表不再明文列出 admin 页。
   // 分包后页面路径仍为 /pages/admin/*，导航 URL 无需改动。
+  // 注意：根页用 home/index 而非 index，避免 Taro 对分包根 index 页生成错误的
+  // usingComponents 相对路径（详见 pages/admin/home/index/index.tsx 头部注释）。
   subPackages: [
     {
       root: 'pages/admin',
-      pages: ['index', 'upload/index', 'documents/index', 'questions/index']
+      pages: ['home/index', 'upload/index', 'documents/index', 'questions/index', 'settings/index']
     }
   ],
   // 4 个设计稿页面各自在 definePageConfig 中声明 navigationStyle: 'custom'（隐藏系统导航栏）；

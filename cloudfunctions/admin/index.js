@@ -1,13 +1,12 @@
 'use strict'
 // 云函数 admin —— 唯一后端入口（§4.12.2 / §4.12.5）
-// 本文件只负责：初始化、鉴权、action 路由分发。业务逻辑见 actions/ 与 parse-handler.cjs。
+// 本文件只负责：初始化、鉴权、action 路由分发。业务逻辑见 actions/。
 // 安全模型：身份只取 cloud.getWXContext().OPENID（微信会话注入，客户端无法伪造）。
 // 数据层：微信云开发 NoSQL 文档库（cloud.database()），目标环境 tech-buddy（微信体验版）。
-//         微信会话上下文与云存储同样由 wx-server-sdk 提供（cloud.getWXContext / uploadFile / downloadFile）。
 const cloud = require('wx-server-sdk')
-const { handleParse } = require('./parse-handler.cjs')
 const documentActions = require('./actions/document')
 const questionActions = require('./actions/question')
+const { replaceBundle } = require('./actions/replaceBundle')
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 const db = cloud.database()
@@ -74,16 +73,9 @@ const ROUTES = {
   // §5.2 MVP 待接入：保持统一调用形状，返回明确结果而非不存在的 HTTP 端点
   askAI: () => ({ success: false, message: 'AI 功能待接入（§5.2）' }),
 
-  uploadDocument: (event, c) => documentActions.uploadDocument(event, c),
-  parse: (event, c) =>
-    handleParse({
-      docId: event.docId,
-      docs: c.docs,
-      questions: c.questions,
-      downloadFile: (opts) => cloud.downloadFile(opts),
-      parser: require('./parser-core.cjs')
-    }),
   listDocuments: (event, c) => documentActions.listDocuments(event, c),
+  // 解析收敛后：admin-tool 导出 bundle 上传，整包覆盖写库（云端不再解析）
+  replaceBundle: (event, c) => replaceBundle(event, c),
   renameDocument: (event, c) => documentActions.renameDocument(event, c),
   setDocumentStatus: (event, c) => documentActions.setDocumentStatus(event, c),
   removeDocument: (event, c) => documentActions.removeDocument(event, c),

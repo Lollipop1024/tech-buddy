@@ -1,26 +1,19 @@
-'use strict'
-/**
- * parser-core.cjs —— 解析核心「单一源码」（本地 CLI 与云函数共用，§4.11.3）
- *
- * 零第三方依赖：自建轻量块级 AST（代码块隔离 → 块树 → 策略分类 → 多 detector 提取
- * → 规范化 → 富化 → 校验）。接口保持 parseDocument / extractQuestions 稳定；
- * 后续升级 remark AST 时只需替换 tokenize 层（§4.9），下游不变。
- *
- * 设计原则：detect, don't assume —— 差异在解析期吸收，不修改源文档结构。
- */
-const crypto = require('node:crypto')
+// 跨端共享解析核心（单一源码 / single source of truth）。
+// 被 scripts/（Node）、apps/admin-tool（浏览器 / Vite）、cloudfunctions/admin（经 sync）共同引用。
+// 设计原则：detect, don't assume。哈希用 cyrb53（../hash），不依赖 node: 专属 API，浏览器/Node 通用。
+import { cyrb53 } from './hash'
 
-const MAX_BYTES = 2 * 1024 * 1024 // 单文档上限，超出拒绝并告警
-const MAX_KNOWLEDGE_BLOCKS = 20
-const CODE_TOKEN = (i) => `\u0000CODEBLOCK_${i}\u0000`
+export const MAX_BYTES = 2 * 1024 * 1024
+export const MAX_KNOWLEDGE_BLOCKS = 20
+const CODE_TOKEN = (i: number) => `\u0000CODEBLOCK_${i}\u0000`
 const CODE_TOKEN_RE = /\u0000CODEBLOCK_(\d+)\u0000/g
 
-// —— 配置化模式（§4.8）：调规则不改主干 ——
-const PATTERNS = {
+export const PATTERNS = {
   heading: /^(#{1,6})\s+(.+?)\s*#*\s*$/,
   qPrefix: /^(?:Q(\d+)|(\d+)|([一二三四五六七八九十百]+))\s*[\.、:：]\s*(.+)$/,
   boldQ: /^\*\*\s*(?:Q)?(\d+)\s*[:：]\s*(.+?)\s*\*\*\s*$/,
-  answer: /^(?:[-*+]\s+)?(?:\*\*)?(?:参考答|参考答案|参考要点|标准答案|答案|答)(?:\*\*)?\s*[:：]\s*(.+)$/,
+  answer:
+    /^(?:[-*+]\s+)?(?:\*\*)?(?:参考答|参考答案|参考要点|标准答案|答案|答)(?:\*\*)?\s*[:：]\s*(.+)$/,
   listItem: /^\s*(?:[-*+]|\d+\.)\s+(.+)$/,
   blockquote: /^\s*>\s?(.+)$/,
   tableRow: /^\s*\|(.+)\|\s*$/,
@@ -39,17 +32,16 @@ const PATTERNS = {
   numberedQ: /^#{1,6}\s*\d+\s*[\.、]\s*.+/
 }
 
-const EMOJI_TAGS = [
+const EMOJI_TAGS: [RegExp, string][] = [
   [/🔥/, '必考'], [/⭐/, '高频'], [/💡/, '进阶'], [/🚀/, '实战'],
   [/🎯/, '场景'], [/🌐/, '分布式'], [/🤖/, 'Agent'], [/📚/, '基础'], [/⚠️/, '易错']
 ]
 
-function sha1(value) {
-  return crypto.createHash('sha1').update(value).digest('hex')
+function sha1(value: string): string {
+  return cyrb53(value)
 }
 
-/** 由文件名推导 docId（去 A- 前缀与扩展名） */
-function normalizeDocId(fileName) {
+export function normalizeDocId(fileName: string): string {
   return String(fileName || 'unknown')
     .replace(/\.md$/i, '')
     .replace(/^A-/, '')
@@ -57,15 +49,13 @@ function normalizeDocId(fileName) {
     .replace(/[^\w\u4e00-\u9fa5-]/g, '-')
 }
 
-/** 幂等 id：hash(docId + 章节路径 + 序)，重跑不重复（§4.4 / §4.11.3） */
-function buildId(docId, path, order) {
+export function buildId(docId: string, path: string, order: number): string {
   return sha1(`${docId}|${path}|${order}`).slice(0, 16)
 }
 
-/** 岗位推断：frontmatter 优先，其次文件名（§3.2 缺字段给默认值） */
-function inferJobRole(fileName, frontmatter) {
+export function inferJobRole(fileName: string, frontmatter: Record<string, unknown>): string {
   if (frontmatter.jobRole || frontmatter.job_role) {
-    return frontmatter.jobRole || frontmatter.job_role
+    return String(frontmatter.jobRole || frontmatter.job_role)
   }
   const name = String(fileName || '')
   if (/Java/i.test(name)) return 'Java全栈'
@@ -77,25 +67,133 @@ function inferJobRole(fileName, frontmatter) {
   return '通用'
 }
 
-function inferTags(text, tags) {
+function inferTags(text: string, tags: string[]): string[] {
   const out = new Set(tags)
   for (const [re, tag] of EMOJI_TAGS) if (re.test(text)) out.add(tag)
   return [...out]
 }
 
-function inferDifficulty(text) {
+function inferDifficulty(text: string): 'easy' | 'medium' | 'hard' {
   if (/🔥|💡|源码|底层|原理|调优|深挖|设计|实现|优化|进阶/.test(text)) return 'hard'
   if (/🌱|是什么|概念|简介|定义|基础|入门/.test(text)) return 'easy'
   return 'medium'
 }
 
-// —— ① 预处理：BOM / 换行 / frontmatter / 代码围栏隔离 ——
-function preprocess(markdown) {
+function byteLength(s: string): number {
+  return new TextEncoder().encode(s).length
+}
+
+// ——— 非面试题内容过滤 ———
+// 源题库文档常混入与「可作答面试题」无关的内容：
+//  1) 求职材料章节：自我介绍 / 自我优势介绍 / 简历 / 面试流程等；
+//  2) 答案正文里的小标题：AT模式（…）、案例一：…、…最佳实践、… vs …对比；
+//  3) 示例代码里被引用块误抽的提示词：「请思考下一步应该做什么？」+ 正文全是引用代码。
+// 这些进入数据集 A 会污染题库，且②生成时会变成无意义的练习题。
+// 设计原则：保守优先 —— 带问号 / 有真实答案 / trap / knowledge 一律保留，宁可漏过滤也不误删真题。
+
+/** 默认「非技术题章节」关键词（命中 part / section 即整节过滤），可通过 options 追加或整体关闭 */
+export const DEFAULT_NON_QUIZ_SECTION_KEYWORDS = [
+  // 求职材料 / 自我介绍
+  '自我优势介绍', '自我介绍', '个人简介', '个人优势', '简历', '求职材料',
+  '面试流程', '面试礼仪', '着装', '薪资谈判', '入职准备', '备考计划', '版权声明',
+  // HR / 行为面 / 反问面试官（明确不含技术题的章节）
+  'HR面', 'HR 面', '人力资源面', '行为面', '行为面试', '反问面试官', '软技能',
+  '离职原因', '职业规划', '薪资福利', '薪酬待遇', 'offer谈判', '入职流程'
+]
+
+// 非技术面试题：HR / 行为面 / 反问面试官 / 求职话术。
+// 这类题常带问号甚至带参考答案，故需在「带问号即保留」之前判定。
+// 采用明确词表而非泛化语义，避免误伤「如何设计秒杀系统」等真正的技术场景题。
+const NON_TECHNICAL_QUESTION_PATTERNS: RegExp[] = [
+  /离职|跳槽|上一家|上家公司|为什么离开|为何离开|离开.*公司/,
+  /职业规划|职业目标|个人规划|未来.*规划|[三五]年.*规划/,
+  /期望薪资|薪资期望|薪酬|工资|待遇|加班|出差|到岗|入职时间|offer|年终奖|五险一金/i,
+  /自我介绍|介绍.*自己|说说你|谈谈你|你的优点|你的缺点|优缺点|自我评价|个人优势/,
+  /团队规模|团队分工|培养机制|技术栈是什么|公司.*发展方向|公司.*文化|公司.*前景|团队.*挑战/,
+  /为什么选择我们|为什么来我们|为何应聘|为什么应聘|为什么加入/,
+  /有什么想问|想了解.*我们|想问我们|反问面试官/,
+  /工作中.*最难|最有成就感|与.*同事|和.*领导|同事.*冲突|沟通.*矛盾/,
+  /你.*(?:能接受|如何看待|怎么看待).*(?:加班|出差|薪资|考核|管理)/
+]
+
+// 答案内小标题形态：仅在「无问号 + 无真实答案」时才参与判定
+const NON_QUIZ_TITLE_PATTERNS: RegExp[] = [
+  /^(?:具体案例|典型案例|案例[一二三四五六七八九十百\d]+|示例\d*)\s*[:：]/,
+  /[（(][^）)]*[）)]\s*$/, // 末尾括号补充说明，如「AT模式（Automatic Transaction，推荐）」
+  /(?:最佳实践|通用思路总结|思路总结|经验总结|要点总结|对比总结)$/,
+  /\bvs\b.{0,12}(?:对比|比较)$/i
+]
+
+// 示例代码中的元指令提示词（不是考察候选人的题目）
+const META_PROMPT_TITLE_RE = /^(?:请思考|请分析|请给出|请继续|请判断|下一步应该|思考下一步)/
+
+function hasRealAnswer(answer: unknown): boolean {
+  const s = String(answer ?? '').trim()
+  if (!s || s.length < 2) return false
+  // 「**」「---」等纯符号占位符不算答案（与 quiz-gen 的判定保持一致）
+  return !/^[*_#\-~·、,，。.\s]+$/.test(s)
+}
+
+// 正文是否几乎全是「> 引用的代码」：用于识别从示例代码字符串里误抽的伪题目
+function looksLikeQuotedCode(content: unknown): boolean {
+  const lines = String(content ?? '').split('\n').filter((l) => l.trim())
+  if (lines.length < 3) return false
+  const quoted = lines.filter((l) => /^\s*>/.test(l)).length
+  const codeLike = lines.filter((l) => /[;{}()]|\b(?:public|private|class|return|import|void|String)\b/.test(l)).length
+  return quoted / lines.length > 0.5 && codeLike / lines.length > 0.3
+}
+
+/**
+ * 判断一条解析单元是否属于「非面试题内容」。
+ * @returns 过滤原因；null 表示应保留
+ */
+export function classifyNonQuizUnit(
+  unit: { title?: string; answer?: string; content?: string; type?: string; part?: string; section?: string },
+  sectionKeywords: string[] = DEFAULT_NON_QUIZ_SECTION_KEYWORDS,
+  filterNonTechnical = true
+): string | null {
+  const title = String(unit.title ?? '').trim()
+  if (!title) return null
+
+  // trap（易错陷阱）与 knowledge（降级块）是合法内容，一律豁免，先于章节判定
+  if (unit.type === 'trap' || unit.type === 'knowledge') return null
+
+  // 1) 章节级：整节都是求职材料 / HR 面，与「技术场景题」无关（不受答案/问号影响）
+  const sectionText = `${unit.part ?? ''} ${unit.section ?? ''}`
+  const hit = sectionKeywords.find((k) => k && sectionText.includes(k))
+  if (hit) return `非技术题章节（含「${hit}」）`
+
+  // 后续规则仅针对 qa 单元
+  if (unit.type !== 'qa') return null
+
+  // 2) HR / 行为面 / 反问类题目：即使带问号、有参考答案也要过滤
+  if (filterNonTechnical && NON_TECHNICAL_QUESTION_PATTERNS.some((re) => re.test(title))) {
+    return 'HR / 行为面 / 反问类问题（非技术题）'
+  }
+
+  // 2) 有真实答案的单元一律保留（如「Q1. 请说明 HashMap 的底层结构」这类无问号真题）
+  if (hasRealAnswer(unit.answer)) return null
+
+  // 3) 带问号的是真题目；仅「问号形态 + 元指令词 + 正文全是引用代码」才是伪题
+  if (/[？?]/.test(title)) {
+    if (META_PROMPT_TITLE_RE.test(title) && looksLikeQuotedCode(unit.content)) {
+      return '示例代码中的提示词（非题目）'
+    }
+    return null
+  }
+
+  // 4) 无问号 + 无答案 + 小标题形态 → 答案正文的子标题
+  if (NON_QUIZ_TITLE_PATTERNS.some((re) => re.test(title))) return '答案内小标题（非题目）'
+
+  return null
+}
+
+export function preprocess(markdown: string) {
   if (typeof markdown !== 'string') throw new TypeError('markdown must be a string')
-  const warnings = []
+  const warnings: string[] = []
   let text = markdown.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
 
-  const frontmatter = {}
+  const frontmatter: Record<string, string> = {}
   if (/^---\s*\n/.test(text)) {
     const end = text.indexOf('\n---', 4)
     if (end > -1) {
@@ -109,11 +207,11 @@ function preprocess(markdown) {
     }
   }
 
-  const codeBlocks = []
-  const lines = []
+  const codeBlocks: string[] = []
+  const lines: string[] = []
   let inFence = false
   let fenceChar = ''
-  let buf = []
+  let buf: string[] = []
   for (const line of text.split('\n')) {
     if (!inFence) {
       const fence = line.match(PATTERNS.fence)
@@ -137,7 +235,6 @@ function preprocess(markdown) {
     }
   }
   if (inFence) {
-    // 未闭合围栏整体作为代码块占位，避免其中的 # 被误判为标题
     warnings.push('代码围栏未闭合，已原样保留')
     const idx = codeBlocks.length
     codeBlocks.push(buf.join('\n'))
@@ -145,7 +242,6 @@ function preprocess(markdown) {
     buf = []
   }
 
-  // 渲染归一化待办（§4.9）：仅标注，不改写正文
   for (const block of codeBlocks) {
     if (/^\s*(`{3,}|~{3,})\s*mermaid/i.test(block)) warnings.push('含 Mermaid 块，渲染归一化待处理')
   }
@@ -156,41 +252,20 @@ function preprocess(markdown) {
   return { lines, codeBlocks, frontmatter, warnings }
 }
 
-function restoreCode(text, codeBlocks) {
+function restoreCode(text: string, codeBlocks: string[]): string {
   return String(text).replace(CODE_TOKEN_RE, (_, i) => codeBlocks[Number(i)] ?? '')
 }
 
-// —— ② 策略注册表：分类只做家族级富化，不改提取逻辑（§4.9）——
 const STRATEGIES = [
-  {
-    family: 'C1 宝典式',
-    supports: (c) => c.followUp > 0 || c.trap > 0 || c.chapter > 2,
-    enrich: () => ({ tags: ['追问', '宝典'] })
-  },
-  {
-    family: 'C2 问答式',
-    supports: (c) => c.qHeading >= 1,
-    enrich: () => ({ tags: ['问答'] })
-  },
-  {
-    family: 'C3 拆解式',
-    supports: (c) => c.split > 0 || (c.mixedSub > 2 && c.numbered < 3),
-    enrich: () => ({ tags: ['拆解', '口述'] })
-  },
-  {
-    family: 'A 编号题库',
-    supports: (c) => c.numbered > 3 && c.index >= 3,
-    enrich: () => ({ tags: ['编号题库'] })
-  },
-  {
-    family: 'B 索引抽取版',
-    supports: (c) => c.numbered > 3,
-    enrich: () => ({ tags: ['索引抽取'] })
-  },
+  { family: 'C1 宝典式', supports: (c: any) => c.followUp > 0 || c.trap > 0 || c.chapter > 2, enrich: () => ({ tags: ['追问', '宝典'] }) },
+  { family: 'C2 问答式', supports: (c: any) => c.qHeading >= 1, enrich: () => ({ tags: ['问答'] }) },
+  { family: 'C3 拆解式', supports: (c: any) => c.split > 0 || (c.mixedSub > 2 && c.numbered < 3), enrich: () => ({ tags: ['拆解', '口述'] }) },
+  { family: 'A 编号题库', supports: (c: any) => c.numbered > 3 && c.index >= 3, enrich: () => ({ tags: ['编号题库'] }) },
+  { family: 'B 索引抽取版', supports: (c: any) => c.numbered > 3, enrich: () => ({ tags: ['索引抽取'] }) },
   { family: 'generic', supports: () => true, enrich: () => ({ tags: [] }) }
 ]
 
-function classify(lines) {
+export function classify(lines: string[]) {
   const c = { followUp: 0, trap: 0, chapter: 0, qHeading: 0, split: 0, mixedSub: 0, numbered: 0, index: 0 }
   for (const line of lines) {
     if (PATTERNS.followUpHeading.test(line)) c.followUp++
@@ -206,14 +281,12 @@ function classify(lines) {
   return { family: strategy.family, enrich: strategy.enrich(), features: c }
 }
 
-// —— ③ 题目 detector：任一命中即视为题单元（§4.7）——
-function matchHeading(line) {
+function matchHeading(line: string) {
   const m = line.match(PATTERNS.heading)
   return m ? { level: m[1].length, text: m[2].trim() } : null
 }
 
-/** 返回 { order, title, kind } 或 null；level>=4 且非 Q 编号视为小节，不产题 */
-function detectQuestionLine(line, context) {
+export function detectQuestionLine(line: string, context: any) {
   const heading = matchHeading(line)
   if (heading) {
     const p = heading.text.match(PATTERNS.qPrefix)
@@ -222,11 +295,8 @@ function detectQuestionLine(line, context) {
       const numeric = p[2]
       const chinese = p[3]
       const title = p[4].trim()
-      // 小数编号（1.1 小节）不算题
       if (!isQ && numeric && /^\d+\.\d/.test(heading.text)) return null
-      // 四级及以下非 Q 编号视为小节（C3 的 #### 1. 整体架构）
       if (!isQ && heading.level >= 4) return null
-      // 中文编号多用于「部分/专题」，仅问句才算题
       if (!isQ && chinese && !/[？?]\s*$/.test(title)) return null
       return { order: Number(p[1] || p[2] || 0) || null, title, kind: 'heading', level: heading.level }
     }
@@ -237,7 +307,6 @@ function detectQuestionLine(line, context) {
   const bold = line.match(PATTERNS.boldQ)
   if (bold) return { order: Number(bold[1]), title: bold[2].trim(), kind: 'boldQ', level: 3 }
 
-  // 列表项题：须带 Q 编号 / 问号结尾，或处于 ⚠️ 易错陷阱块内
   const list = line.match(PATTERNS.listItem)
   if (list) {
     const raw = list[1].trim()
@@ -248,7 +317,6 @@ function detectQuestionLine(line, context) {
     }
   }
 
-  // 引用内题
   const quote = line.match(PATTERNS.blockquote)
   if (quote) {
     const raw = quote[1].trim()
@@ -257,7 +325,6 @@ function detectQuestionLine(line, context) {
     }
   }
 
-  // 表格行题：仅在「问题/答案」对照表内生效
   const table = line.match(PATTERNS.tableRow)
   if (table && context.tableQA && !PATTERNS.tableSep.test(line)) {
     const cells = table[1].split('|').map((s) => s.trim())
@@ -274,7 +341,7 @@ function detectQuestionLine(line, context) {
   return null
 }
 
-function detectTableQA(line) {
+function detectTableQA(line: string) {
   const m = line.match(PATTERNS.tableRow)
   if (!m) return null
   const cells = m[1].split('|').map((s) => s.trim())
@@ -286,10 +353,8 @@ function detectTableQA(line) {
   return null
 }
 
-// —— ④ 规范化：映射到统一 QuestionItem Schema（§4.5 / §4.12.4）——
-function buildItem(raw, ctx) {
+function buildItem(raw: any, ctx: any) {
   const { docId, sourceFile, jobRole, familyTags, frontmatter } = ctx
-  // 题目归属其创建时的章节快照；仅 knowledge 降级块用 ctx 兜底
   const part = raw.part !== undefined ? raw.part : ctx.part
   const partOrder = raw.partOrder !== undefined ? raw.partOrder : ctx.partOrder
   const section = raw.section !== undefined ? raw.section : ctx.section || ''
@@ -320,18 +385,15 @@ function buildItem(raw, ctx) {
   }
 }
 
-/**
- * 主入口：Markdown → { questions, report }
- * 任何异常都收敛进 report，不抛出（§3.2 单文件失败不中断批处理）。
- */
-function parseDocument(markdown, options = {}) {
+export function parseDocument(markdown: string, options: any = {}) {
   const fileName = options.fileName || 'unknown.md'
   const docId = options.docId || normalizeDocId(fileName)
   const sourceFile = fileName
-  const warnings = []
-  const emptyReport = (extra = {}) => ({
+  const warnings: string[] = []
+  const emptyReport = (extra: any = {}) => ({
     sourceFile, docId, family: 'generic', questionCount: 0, qaCount: 0,
-    trapCount: 0, knowledgeCount: 0, warnings, skipped: true, ...extra
+    trapCount: 0, knowledgeCount: 0, warnings, skipped: true,
+    filteredNonQuiz: [] as { title: string; reason: string }[], ...extra
   })
 
   try {
@@ -339,7 +401,7 @@ function parseDocument(markdown, options = {}) {
       warnings.push('输入为空或非字符串')
       return { questions: [], report: emptyReport() }
     }
-    if (Buffer.byteLength(markdown, 'utf8') > MAX_BYTES) {
+    if (byteLength(markdown) > MAX_BYTES) {
       warnings.push(`文档超过 ${MAX_BYTES} 字节上限，已拒绝解析`)
       return { questions: [], report: emptyReport() }
     }
@@ -349,17 +411,16 @@ function parseDocument(markdown, options = {}) {
     const { family, enrich, features } = classify(lines)
     const jobRole = inferJobRole(fileName, frontmatter)
 
-    // 相对层级追踪：part 取最近的高层标题，section 取最近的次级标题
     let part = '未分类'
     let partOrder = 0
     let section = ''
     let trapMode = false
     let followUpMode = false
-    let tableQA = null
+    let tableQA: any = null
     let order = 0
-    const units = []
+    const units: any[] = []
 
-    let current = null
+    let current: any = null
     const closeCurrent = () => {
       if (!current) return
       current.raw.content = restoreCode(current.raw.contentLines.join('\n').trim(), codeBlocks)
@@ -372,7 +433,6 @@ function parseDocument(markdown, options = {}) {
       const line = lines[i]
       const heading = matchHeading(line)
 
-      // 表格 Q&A 表头探测
       const header = detectTableQA(line)
       if (header) { tableQA = header; continue }
       if (tableQA && !PATTERNS.tableRow.test(line)) tableQA = null
@@ -381,14 +441,15 @@ function parseDocument(markdown, options = {}) {
       const detected = detectQuestionLine(line, context)
 
       if (heading && !detected) {
-        const isIndex = PATTERNS.indexHeading.test(heading.text) && heading.level >= 2
-        const isPart = heading.level <= 2 && (PATTERNS.partHeading.test(heading.text) || /第\s*\d+\s*部分/.test(heading.text))
+        // 「第 N 部分 / 第 N 章」是正文章节，即使标题里含「高频考点」也不能当索引跳过，
+        // 否则该章节不会设置 part，其下题目会被并入上一个 part 而丢失方向归属。
+        const isPart = heading.level <= 2 && (PATTERNS.partHeading.test(heading.text) || /第\s*[0-9一二三四五六七八九十百]+\s*部分/.test(heading.text))
+        const isIndex = !isPart && PATTERNS.indexHeading.test(heading.text) && heading.level >= 2
         const isChapter = PATTERNS.chapterHeading.test(line)
         const isFollowUp = PATTERNS.followUpHeading.test(line)
         const isTrap = PATTERNS.trapHeading.test(line)
         const isSplit = PATTERNS.splitHeading.test(line)
 
-        // 任何非题标题（同级或更高级）都结束当前题单元
         if (current && heading.level <= current.level) closeCurrent()
 
         if (isIndex) {
@@ -416,10 +477,12 @@ function parseDocument(markdown, options = {}) {
 
       if (PATTERNS.hr.test(line)) { closeCurrent(); trapMode = false; followUpMode = false; continue }
 
-      if (detected && detected.kind !== 'table' && current && detected.level <= current.level) closeCurrent()
+      // 识别到新题目即结束上一题：此前用「level <= current.level」判断，
+      // 会让 heading 题（level 3）之后紧跟的 list / quote 题（level 4）直接覆盖 current，
+      // 导致前一道真题被吞掉。层级只影响标题归属，不应决定是否收束当前单元。
+      if (detected && current) closeCurrent()
 
       if (detected) {
-        if (current && detected.kind === 'table') closeCurrent()
         order += 1
         const type = trapMode ? 'trap' : 'qa'
         current = {
@@ -431,7 +494,6 @@ function parseDocument(markdown, options = {}) {
             answer: detected.answer || '',
             content: '',
             contentLines: [],
-            // 章节快照：题目归属其所在章节，而非文档末尾章节
             part,
             partOrder,
             section
@@ -450,25 +512,39 @@ function parseDocument(markdown, options = {}) {
     }
     closeCurrent()
 
-    // 规范化 + 内容哈希去重（§4.4）
-    const seen = new Set()
+    const seen = new Set<string>()
     let duplicates = 0
-    const questions = []
+    const questions: any[] = []
+    // 非题目内容过滤：默认开启；options.keepNonQuizContent=true 可整体关闭，
+    // options.extraNonQuizSectionKeywords 可追加自定义章节关键词。
+    const filterEnabled = options.keepNonQuizContent !== true
+    // 仅保留技术场景题：默认开启 HR / 行为面过滤；keepNonTechnicalContent=true 可单独保留这类题
+    const filterNonTechnical = options.keepNonTechnicalContent !== true
+    const sectionKeywords = [
+      ...DEFAULT_NON_QUIZ_SECTION_KEYWORDS,
+      ...(Array.isArray(options.extraNonQuizSectionKeywords) ? options.extraNonQuizSectionKeywords : [])
+    ]
+    const filteredNonQuiz: { title: string; reason: string }[] = []
     for (const raw of units) {
       const fingerprint = sha1(`${raw.title}|${raw.content}`)
       if (seen.has(fingerprint)) { duplicates++; continue }
       seen.add(fingerprint)
-      questions.push(buildItem(raw, {
+      const item = buildItem(raw, {
         docId, sourceFile, jobRole, part: raw.part || part,
         partOrder: raw.partOrder || partOrder, section: raw.section || section,
         familyTags: enrich.tags, frontmatter
-      }))
+      })
+      if (filterEnabled) {
+        const reason = classifyNonQuizUnit(item, sectionKeywords, filterNonTechnical)
+        if (reason) { filteredNonQuiz.push({ title: item.title, reason }); continue }
+      }
+      questions.push(item)
     }
 
-    // 无法归类内容 → 按章节降级为 knowledge 块，绝不丢弃（§3.2）
-    if (questions.length === 0 && lines.some((l) => l.trim() && !PATTERNS.hr.test(l))) {
-      const segments = []
-      let seg = { part: frontmatter.title || '未分类', section: '', lines: [] }
+    // 过滤后为空不应再降级为 knowledge 块（否则被过滤的内容会绕一圈回到题库）
+    if (questions.length === 0 && filteredNonQuiz.length === 0 && lines.some((l) => l.trim() && !PATTERNS.hr.test(l))) {
+      const segments: any[] = []
+      let seg = { part: (frontmatter as any).title || '未分类', section: '', lines: [] as string[] }
       for (const line of lines) {
         const h = matchHeading(line)
         if (h && h.level <= 2 && !PATTERNS.indexHeading.test(h.text)) {
@@ -501,6 +577,9 @@ function parseDocument(markdown, options = {}) {
     }
 
     if (duplicates > 0) warnings.push(`合并重复题 ${duplicates} 条`)
+    if (filteredNonQuiz.length > 0) {
+      warnings.push(`已过滤 ${filteredNonQuiz.length} 条非面试题内容（自我介绍 / 答案内小标题 / 代码提示词等）`)
+    }
     if (questions.length === 0) warnings.push('解析结果为空')
 
     const qaCount = questions.filter((q) => q.type === 'qa').length
@@ -508,30 +587,24 @@ function parseDocument(markdown, options = {}) {
     const knowledgeCount = questions.filter((q) => q.type === 'knowledge').length
     const report = {
       sourceFile, docId, family, questionCount: questions.length, qaCount, trapCount,
-      knowledgeCount, warnings, skipped: questions.length === 0, features
+      knowledgeCount, warnings, skipped: questions.length === 0, features,
+      filteredNonQuiz
     }
     return { questions, report }
-  } catch (error) {
+  } catch (error: any) {
     warnings.push(`解析异常：${error && error.message ? error.message : String(error)}`)
     return { questions: [], report: emptyReport({ error: warnings[warnings.length - 1] }) }
   }
 }
 
-/** 兼容旧调用：只取题目数组 */
-function extractQuestions(markdown, options = {}) {
+export function extractQuestions(markdown: string, options: any = {}) {
   return parseDocument(markdown, options).questions
 }
 
-/**
- * 幂等 upsert 计划（纯函数，便于离线测试）：
- * - 命中既有 id → update（被覆盖项回到 draft 供复核）
- * - 新 id → add
- * - 既有但本次未出现 → keep（保留原状，§4.12.3-6）
- */
-function planUpsert(newQuestions, existingQuestions = []) {
+export function planUpsert(newQuestions: any[] = [], existingQuestions: any[] = []) {
   const byId = new Map((existingQuestions || []).map((q) => [q.id, q]))
-  const toAdd = []
-  const toUpdate = []
+  const toAdd: any[] = []
+  const toUpdate: any[] = []
   for (const q of newQuestions || []) {
     const old = byId.get(q.id)
     if (old) {
@@ -545,8 +618,7 @@ function planUpsert(newQuestions, existingQuestions = []) {
   return { toAdd, toUpdate, toKeep }
 }
 
-// —— 前后端共享契约（§4.11.6）：云函数写入前校验，前端 TS 类型由测试做构建期比对 ——
-const QUESTION_SCHEMA = {
+export const QUESTION_SCHEMA = {
   required: [
     'id', 'docId', 'sourceFile', 'jobRole', 'part', 'partOrder',
     'type', 'kind', 'title', 'content', 'tags', 'status', 'order'
@@ -560,31 +632,20 @@ const QUESTION_SCHEMA = {
   arrayFields: ['tags', 'options', 'answerKeys']
 }
 
-function validateQuestionItem(item) {
-  const errors = []
-  if (!item || typeof item !== 'object') {
-    return { valid: false, errors: ['not an object'] }
-  }
+export function validateQuestionItem(item: any) {
+  const errors: string[] = []
+  if (!item || typeof item !== 'object') return { valid: false, errors: ['not an object'] }
   for (const field of QUESTION_SCHEMA.required) {
     if (item[field] === undefined || item[field] === null) errors.push(`missing ${field}`)
   }
   for (const [field, values] of Object.entries(QUESTION_SCHEMA.enums)) {
-    if (item[field] !== undefined && !values.includes(item[field])) {
+    if (item[field] !== undefined && !(values as string[]).includes(item[field])) {
       errors.push(`invalid ${field}: ${item[field]}`)
     }
   }
   for (const field of QUESTION_SCHEMA.arrayFields) {
-    if (item[field] !== undefined && !Array.isArray(item[field])) {
-      errors.push(`${field} must be array`)
-    }
+    if (item[field] !== undefined && !Array.isArray(item[field])) errors.push(`${field} must be array`)
   }
   if (typeof item.title === 'string' && !item.title.trim()) errors.push('empty title')
   return { valid: errors.length === 0, errors }
-}
-
-module.exports = {
-  MAX_BYTES, PATTERNS, QUESTION_SCHEMA,
-  normalizeDocId, buildId, inferJobRole, preprocess, classify,
-  detectQuestionLine, parseDocument, extractQuestions, planUpsert,
-  validateQuestionItem
 }

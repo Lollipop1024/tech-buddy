@@ -1,6 +1,6 @@
 import assert from 'node:assert'
 import test from 'node:test'
-import { parseDocument } from '../scripts/parser-core.mjs'
+import { parseDocument } from '../scripts/_gen/shared.mjs'
 
 test('CLI 基线：识别标题级编号题', () => {
   const md = '# 第一部分\n## 1. 什么是 JVM？\n## 2. 垃圾回收原理？\n'

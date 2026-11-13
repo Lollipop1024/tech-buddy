@@ -7,7 +7,7 @@ import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
 const { QUESTION_SCHEMA, validateQuestionItem, parseDocument } =
-  require('../scripts/parser-core.cjs')
+  require('../scripts/_gen/shared.cjs')
 const questionActions = require('../cloudfunctions/admin/actions/question.js')
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 

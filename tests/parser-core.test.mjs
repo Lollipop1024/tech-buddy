@@ -6,8 +6,14 @@ import {
   planUpsert,
   normalizeDocId,
   buildId,
-  MAX_BYTES
-} from '../scripts/parser-core.mjs'
+  MAX_BYTES,
+  classifyNonQuizUnit,
+  markdownToBundle,
+  resolveUnitDirection,
+  isMixedSection,
+  scoreDirectionByContent,
+  DIRECTIONS
+} from '../scripts/_gen/shared.mjs'
 
 const parse = (md, fileName = 'A-test.md', extra = {}) =>
   parseDocument(md, { fileName, ...extra })
@@ -242,6 +248,285 @@ test('幂等：同输入两次解析的 id 完全一致', () => {
   const b = parse(md).questions
   assert.deepStrictEqual(a.map((q) => q.id), b.map((q) => q.id))
   assert.strictEqual(new Set(a.map((q) => q.id)).size, a.length)
+})
+
+// ——— 非面试题内容过滤 ———
+
+test('过滤：自我介绍 / 自我优势等求职材料章节不进入题库', () => {
+  const md = [
+    '# Java 全栈工程师面试题',
+    '## 二、自我优势介绍',
+    '### 1. 技术全面，全栈发展',
+    '- 后端：Java核心、Spring全家桶',
+    '- 前端：Vue2/Vue3',
+    '### 2. 医疗信息化领域深耕8年',
+    '- 熟悉医院HIS系统业务流程',
+    '## 第二部分：Java基础',
+    '### 1. Java中的基本数据类型有哪些？',
+    '答案：8种基本类型。'
+  ].join('\n')
+  const { questions, report } = parse(md)
+  assert.deepStrictEqual(questions.map((q) => q.title), ['Java中的基本数据类型有哪些？'])
+  assert.strictEqual(report.filteredNonQuiz.length, 2)
+  assert.ok(report.filteredNonQuiz.every((x) => x.reason.includes('非技术题章节')))
+  assert.ok(report.warnings.some((w) => w.includes('已过滤 2 条')))
+})
+
+test('过滤：答案内小标题（模式 / 案例 / 对比 / 总结）不进入题库', () => {
+  const md = [
+    '## 第一部分：分布式事务',
+    '### 1. Seata的分布式事务模式？',
+    '答案：AT、TCC、SAGA、XA。',
+    '### 2. AT模式（Automatic Transaction，推荐）',
+    '**核心原理**：基于两阶段提交 + undo_log 自动回滚',
+    '### 3. 案例一：水表数据采集服务内存溢出崩溃问题',
+    '**S（情境）**：服务运行一段时间后频繁 OOM',
+    '### 4. Redisson vs 基本实现对比',
+    '| 维度 | 说明 |',
+    '|---|---|',
+    '| 可重入 | 支持 |',
+    '### 5. 解决问题的通用思路总结',
+    '五步法：定位、分析、方案、验证、复盘'
+  ].join('\n')
+  const { questions, report } = parse(md)
+  assert.deepStrictEqual(questions.map((q) => q.title), ['Seata的分布式事务模式？'])
+  assert.strictEqual(report.filteredNonQuiz.length, 4)
+  assert.ok(report.filteredNonQuiz.every((x) => x.reason.includes('答案内小标题')))
+})
+
+test('过滤：示例代码中的提示词伪题被剔除', () => {
+  const md = [
+    '## 第一部分：AI应用开发',
+    '### 1. 什么是MCP协议？在Java中如何应用？',
+    '答案：Model Context Protocol。',
+    '> 请思考下一步应该做什么？',
+    '> ```java',
+    '> public class Tool {',
+    '>   private String name;',
+    '>   public String execute() { return "ok"; }',
+    '> }',
+    '> ```'
+  ].join('\n')
+  const { questions, report } = parse(md)
+  assert.deepStrictEqual(questions.map((q) => q.title), ['什么是MCP协议？在Java中如何应用？'])
+  assert.ok(report.filteredNonQuiz.some((x) => x.reason.includes('提示词')))
+})
+
+test('过滤：HR / 行为面 / 反问面试官题被移除，技术场景题保留', () => {
+  const hrTitles = [
+    '为什么离开上一家公司？',
+    '你的职业规划是什么？',
+    '团队目前的技术栈是什么？',
+    '团队规模和分工如何？',
+    '公司对新人的培养机制是怎样的？',
+    '目前团队面临的主要技术挑战是什么？',
+    '公司未来的技术发展方向？',
+    '请做一下自我介绍？',
+    '你的期望薪资是多少？',
+    '工作中遇到过最难的问题是什么？如何解决的？',
+    '你有什么想问我们的？',
+    '你为什么选择我们公司？'
+  ]
+  for (const title of hrTitles) {
+    const r = classifyNonQuizUnit({ type: 'qa', title, answer: '参考答案：……' })
+    assert.ok(r && r.includes('非技术题'), `${title} 应被过滤，实际=${r}`)
+  }
+  const techTitles = [
+    '如何设计一个高并发的秒杀系统？',
+    '线上服务CPU飙升如何排查？',
+    '微服务框架如何选型？Spring Cloud vs Dubbo vs gRPC？',
+    'Redis缓存与数据库数据不一致如何处理？',
+    'Spring Boot自动配置原理？',
+    '团队如何保障服务的高可用？',
+    'MySQL慢查询如何优化？'
+  ]
+  for (const title of techTitles) {
+    assert.strictEqual(classifyNonQuizUnit({ type: 'qa', title }), null, `${title} 应保留`)
+  }
+})
+
+test('过滤：HR 题目可单独关闭（keepNonTechnicalContent）', () => {
+  const md = ['## 第一部分：Java基础', '### 1. 为什么离开上一家公司？', '答案：寻求更大平台。', '### 2. HashMap的底层原理？', '答案：数组+链表。'].join('\n')
+  const kept = parse(md)
+  assert.deepStrictEqual(kept.questions.map((q) => q.title), ['HashMap的底层原理？'])
+  const all = parse(md, 'A-test.md', { keepNonTechnicalContent: true })
+  assert.strictEqual(all.questions.length, 2)
+})
+
+test('过滤：不误伤无问号真题 / trap / knowledge / 带问号题', () => {
+  // 无问号但有真实答案的真题（fixture 的 Q1 形态）必须保留
+  assert.strictEqual(
+    classifyNonQuizUnit({ type: 'qa', title: '请说明 HashMap 的底层结构与扩容机制', answer: '数组+链表+红黑树。' }),
+    null
+  )
+  assert.strictEqual(classifyNonQuizUnit({ type: 'qa', title: 'HashMap的底层原理？' }), null)
+  assert.strictEqual(classifyNonQuizUnit({ type: 'trap', title: '把 ReAct 说成思维链', part: '二、自我优势介绍' }), null)
+  assert.strictEqual(classifyNonQuizUnit({ type: 'knowledge', title: '技术全面，全栈发展' }), null)
+  // 中文编号专题 / 小数编号小节等结构仍由 detector 负责，不在此处误判
+  assert.strictEqual(classifyNonQuizUnit({ type: 'qa', title: '1.1 Agent 定义', answer: '能自主行动的系统。' }), null)
+})
+
+test('过滤：开关与自定义章节关键词可配置，且 markdownToBundle 透传生效', () => {
+  const md = ['## 二、自我优势介绍', '### 1. 技术全面，全栈发展', '- 后端：Java核心'].join('\n')
+  // 默认：全部过滤，且不降级为 knowledge 块把内容绕回来
+  const off = parse(md)
+  assert.strictEqual(off.questions.length, 0)
+  assert.strictEqual(off.report.filteredNonQuiz.length, 1)
+  assert.ok(!off.report.warnings.some((w) => w.includes('降级')))
+  // 关闭过滤后保留
+  const on = parse(md, 'A-test.md', { keepNonQuizContent: true })
+  assert.strictEqual(on.questions.length, 1)
+  assert.strictEqual(on.report.filteredNonQuiz.length, 0)
+  // 自定义章节关键词
+  const custom = parse(['## 第十八部分：面试常见问题', '### 1. 为什么离开上一家公司？', '答案：寻求更大平台。'].join('\n'), 'A-test.md', {
+    extraNonQuizSectionKeywords: ['面试常见问题']
+  })
+  assert.strictEqual(custom.questions.length, 0)
+  // markdownToBundle 需把 options 透传给 parseDocument
+  const viaAdapter = markdownToBundle(md, { fileName: 'A-test.md', keepNonQuizContent: true })
+  assert.strictEqual(viaAdapter.questions.length, 1)
+})
+
+// ——— 章节方向归属判定 ———
+
+test('方向：章节名明确信号优先，4 方向均可命中', () => {
+  assert.strictEqual(resolveUnitDirection({ part: '第十二部分：Vue前端', declared: 'backend' }).categoryKey, 'frontend')
+  assert.strictEqual(resolveUnitDirection({ part: '第十九部分：AI应用开发', declared: 'backend' }).categoryKey, 'ai')
+  assert.strictEqual(resolveUnitDirection({ part: '第十四部分：综合场景题', declared: 'backend' }).categoryKey, 'scenario')
+  assert.strictEqual(resolveUnitDirection({ part: '第二部分：Java基础', declared: 'frontend' }).categoryKey, 'backend')
+})
+
+test('方向：三类混合章节按内容逐题判定，且不硬编码章节名', () => {
+  const mixed = ['第十五部分：架构与技术选型', '第十七部分：难题攻克与经验总结', '第二十部分：2026年新增高频考点']
+  for (const part of mixed) assert.strictEqual(isMixedSection(part), true, `${part} 应识别为混合章节`)
+  assert.strictEqual(isMixedSection('全新未见过的高级专题合集'), true, '新文档的混合章节名也应识别')
+  assert.strictEqual(isMixedSection('第二部分：Java基础'), false)
+
+  const cases = [
+    ['如何设计一个高并发的秒杀系统？', 'scenario'],
+    ['什么是RAG（检索增强生成）？如何在Java项目中实现？', 'ai'],
+    ['Spring Boot自动配置原理？', 'backend'],
+    ['Vue组件间通信方式？', 'frontend']
+  ]
+  for (const [title, expected] of cases) {
+    const a = resolveUnitDirection({ part: mixed[0], title, content: '', declared: 'backend' })
+    assert.strictEqual(a.categoryKey, expected, `${title} 应判为 ${expected}，实际 ${a.categoryKey}`)
+    assert.strictEqual(a.source, 'content')
+  }
+})
+
+test('方向：技术选型题不误判为场景题（否则会被保留而不进生成/审核）', () => {
+  const a = resolveUnitDirection({
+    part: '第十五部分：架构与技术选型',
+    title: '微服务框架如何选型？Spring Cloud vs Dubbo vs gRPC？',
+    declared: 'backend'
+  })
+  assert.strictEqual(a.categoryKey, 'backend')
+})
+
+test('方向：文档声明方向不匹配时按章节/内容校正并记录', () => {
+  // 后续文档按方向拆分：声明为前端，但混入 Java 题 → 校正为 backend
+  const a = resolveUnitDirection({ part: '补充：JVM调优参数', title: 'JVM调优参数有哪些？', declared: 'frontend' })
+  assert.strictEqual(a.categoryKey, 'backend')
+  assert.strictEqual(a.mismatch, true)
+  assert.strictEqual(a.source, 'section')
+  // 显式章节映射优先级最高
+  const b = resolveUnitDirection({ part: 'X', declared: 'frontend', categoryByPart: { X: 'ai' } })
+  assert.strictEqual(b.categoryKey, 'ai')
+  assert.strictEqual(scoreDirectionByContent('Vue组件间通信方式？')[0].key, 'frontend')
+  assert.deepStrictEqual([...DIRECTIONS], ['frontend', 'backend', 'ai', 'scenario'])
+})
+
+test('方向：buildBundle 逐题赋方向、场景题原样保留不生成选择题', () => {
+  const md = [
+    '# 混合方向文档',
+    '## 第十二部分：Vue前端',
+    '### 1. Vue组件间通信方式？',
+    '答案：props / emit / provide。',
+    '## 第十四部分：综合场景题',
+    '### 2. 如何设计一个高并发的秒杀系统？',
+    '答案：限流 + 削峰 + 缓存。',
+    '## 第二部分：Java基础',
+    '### 3. HashMap的底层原理？',
+    '答案：数组+链表+红黑树。'
+  ].join('\n')
+  const { bundle, report } = markdownToBundle(md, { fileName: 'A-Java全栈.md' })
+  const cats = {}
+  bundle.bank.forEach((u) => { cats[u.categoryKey] = (cats[u.categoryKey] || 0) + 1 })
+  assert.deepStrictEqual(cats, { frontend: 1, scenario: 1, backend: 1 })
+  // 场景题保留在 bank（原文不丢），不进入 quiz
+  assert.strictEqual(bundle.bank.find((u) => u.categoryKey === 'scenario').stem, '如何设计一个高并发的秒杀系统？')
+  assert.ok(bundle.skipped.some((s) => s.reason === 'scenario-preserved'))
+  assert.strictEqual(bundle.quiz.some((q) => q.categoryKey === 'scenario'), false)
+  // topic 引用完整性：每个 unit.topicId 都能命中 topic，且方向一致
+  const topicById = new Map(bundle.topics.map((t) => [t.id, t]))
+  for (const u of bundle.bank) {
+    assert.ok(topicById.has(u.topicId), `unit ${u.unitId} 的 topicId 应命中 topic`)
+    assert.strictEqual(topicById.get(u.topicId).categoryKey, u.categoryKey)
+  }
+  assert.strictEqual(bundle.counts.topics, bundle.topics.length)
+  assert.strictEqual(bundle.counts.units, bundle.bank.length)
+  assert.strictEqual(bundle.counts.quiz, bundle.quiz.length)
+  assert.strictEqual(bundle.counts.skipped, bundle.skipped.length)
+  // report 方向明细
+  assert.strictEqual(report.direction.declared, 'backend')
+  assert.strictEqual(report.direction.scenarioPreserved, 1)
+  assert.ok(report.direction.corrections.length >= 2, '前端/场景题相对 backend 应产生校正明细')
+})
+
+test('方向：LLM 审核修正落回 Bundle 后仍通过契约校验闸门', async () => {
+  const { loadTs } = await import('../scripts/test-helpers/load-ts.mjs')
+  const { applyDirectionCorrections } = loadTs(`
+    export { applyDirectionCorrections } from './apps/admin-tool/src/llm/reviewQuiz'
+  `)
+  const { validateBundle } = loadTs(`
+    export { validateBundle } from './shared/src/validate'
+  `)
+  const md = [
+    '# 混合方向文档',
+    '## 第十五部分：架构与技术选型',
+    '### 1. Spring Boot自动配置原理？',
+    '答案：@EnableAutoConfiguration 导入自动配置类。',
+    '### 2. 什么是RAG（检索增强生成）？如何在Java项目中实现？',
+    '答案：检索增强生成，结合向量库。'
+  ].join('\n')
+  const { bundle } = markdownToBundle(md, { fileName: 'A-Java全栈.md' })
+  // 模拟 LLM 把混合章节里第 1 题从 backend 修正为 ai
+  const target = bundle.bank[0]
+  const { bundle: corrected, applied } = applyDirectionCorrections(bundle, [{
+    id: target.unitId, stem: target.stem, part: '第十五部分：架构与技术选型',
+    from: target.categoryKey, to: 'ai', reason: 'LLM 判定归属 AI 方向', applied: true
+  }])
+  assert.strictEqual(applied.length, 1)
+  const changed = corrected.bank.find((u) => u.unitId === target.unitId)
+  assert.strictEqual(changed.categoryKey, 'ai')
+  // quiz / topics / counts 三者引用必须同步，否则导出闸门会拒
+  assert.strictEqual(corrected.quiz.find((q) => q.id === target.unitId).categoryKey, 'ai')
+  assert.ok(corrected.topics.some((t) => t.id === changed.topicId && t.categoryKey === 'ai'))
+  assert.strictEqual(corrected.counts.topics, corrected.topics.length)
+  const check = validateBundle(corrected)
+  assert.deepStrictEqual(check.errors.filter((e) => /topic|category|counts/i.test(e)), [], check.errors.join('; '))
+  // 无修正时返回同一对象，避免无谓重渲染
+  const none = applyDirectionCorrections(bundle, [])
+  assert.strictEqual(none.bundle, bundle)
+})
+
+test('方向：章节名含「高频考点」仍作为正文章节，不丢失 part 与方向', () => {
+  const md = [
+    '## 第十九部分：AI应用开发（2026年新增高频考点）（40-50分钟）',
+    '### 1. 什么是MCP协议？在Java中如何应用？',
+    '答案：模型上下文协议。',
+    '## 第二十部分：2026年新增高频考点（20-30分钟）',
+    '### 2. 虚拟线程（Virtual Thread）是什么？如何使用？',
+    '答案：JDK 21 的轻量级线程。'
+  ].join('\n')
+  const { questions } = parse(md)
+  assert.strictEqual(questions.length, 2)
+  assert.ok(String(questions[0].part).includes('AI应用开发'), `part 应为 AI 章节，实际 ${questions[0].part}`)
+  assert.ok(String(questions[1].part).includes('2026年新增高频考点'))
+  const { bundle, report } = markdownToBundle(md, { fileName: 'A-Java全栈.md' })
+  assert.strictEqual(report.direction.stats.ai, 1, 'AI 章节题应归入 ai')
+  assert.ok(bundle.bank[0].categoryKey === 'ai')
 })
 
 test('工具函数：normalizeDocId 与 buildId 稳定', () => {

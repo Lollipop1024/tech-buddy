@@ -270,7 +270,7 @@ src/app.scss       # 各 .theme-x.light / .theme-x.dark 选择器下定义 --var
 | `2:340` 题库 | `pages/question-bank/index` | 搜索 / 题型分类 / 筛选 / 5 条题目卡 |
 | `2:526` 我的 | `pages/mine/index` | 个人资料 / 学习数据 / 成就 / 更多服务（含「管理台」入口 15:184，位于通用设置下方） |
 | `15:197` 管理台（聚合页） | `pages/admin/index` | 三个管理模块入口：上传文档 / 文档管理 / 题目配置 |
-| `15:252` 上传文档 | `pages/admin/upload/index` | docId 输入 + 选择 .md + 上传按钮 |
+| `15:252` 上传文档 | `pages/admin/upload/index` | 选择 bundle JSON + 导入按钮 |
 | `15:282` 文档管理 | `pages/admin/documents/index` | 文档列表（状态标签 + 重命名/解析/题目/发布/撤销/删除） |
 | `15:335` 题目配置 | `pages/admin/questions/index` | 按 docId 列题目，题型切换 + 上/下架 |
 
@@ -281,8 +281,8 @@ src/app.scss       # 各 .theme-x.light / .theme-x.dark 选择器下定义 --var
 - **入口位置**：「我的 → 更多服务」列表，**位于「通用设置」下方**（画布节点 `15:184`），图标为 2×2 网格（`grid.svg`，色值 `#5C6572`），与「通用设置（settings.svg）」不重复。
 - **页面构成**（4 个 frame，均走分包路由）：
   0. `pages/admin/index` 管理台聚合页：三个模块入口卡（图标瓦片 + 标题 + 说明 + chevron），点击进入对应功能页。
-  1. `pages/admin/upload/index` 上传文档：docId 输入 + 选择 .md 文件 + 上传按钮。
-  2. `pages/admin/documents/index` 文档管理：文档列表（显示名/状态标签）、重命名、解析、题目、发布、撤销、删除。
+  1. `pages/admin/upload/index` 导入题库 Bundle：选择 `bundle JSON` 文件 + 导入按钮（不再上传 `.md`）。
+  2. `pages/admin/documents/index` 文档管理：文档列表（显示名/状态标签）、重命名、题目、发布、撤销、删除（不再有「解析」按钮，导入即覆盖）。
   3. `pages/admin/questions/index` 题目配置：按 docId 列出题目，题型切换（问答/单选/多选/判断）、上/下架。
 - **视觉规范（与主包一致）**：
   - 顶部统一 `SafeAreaTop` 自绘状态栏占位；不注册系统导航栏（与主包一致）。

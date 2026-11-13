@@ -434,10 +434,10 @@ interface QuestionItem {
 | `scripts/parse-md.mjs`（本地） | 仅保留为首次批量 + 测试用途，与云函数共用 `parser-core` |
 
 #### 4.11.5 实施要点
-- **部署前必做**：`npm run sync:parser`（把 `scripts/parser-core.cjs` 同步到 `cloudfunctions/admin/parser-core.cjs`，云函数目录隔离无法跨目录 require）。
+- **部署前必做**：`npm run build:shared`（用 esbuild 把 `shared/src` 编译为 `scripts/_gen/shared.{mjs,cjs}`，供 `scripts` CLI 与测试引用；解析核心单一源码在 `shared/`，不再有手维护副本）。
 - 云函数部署：`tcb fn deploy admin` 或控制台上传；环境变量配 `ADMIN_OPENID`、`ADMIN_DEV_BYPASS`（开发）、`AI_API_KEY`。
-- 触发：不绑定存储触发器，由管理台 `admin` 云函数 `parse` action 显式触发（§4.12.2）。
-- 管理页：`pages/admin/upload` 把 `.md` 读为 base64，经 `uploadDocument` action 由云函数鉴权后写入云存储并原子登记 `documents`（单份 ≤1MB；客户端不再直连云存储，`fileID` 不由客户端提交）。
+- 触发：不绑定存储触发器；题库由 `admin-tool` 解析后导出 `bundle JSON`，在管理台「导入题库 Bundle」经 `replaceBundle` action 整包上传（§4.12.2）。
+- 管理页：`pages/admin/upload` 选 `bundle JSON` 文件 → 读为文本 → `importBundle` → `replaceBundle` action（需鉴权）整包覆盖写库（云端不再解析 `.md`）。
 
 #### 4.11.6 解析实现落地与验证
 
@@ -445,14 +445,15 @@ interface QuestionItem {
 
 | 文件 | 职责 |
 |---|---|
-| `scripts/parser-core.cjs` | 唯一解析源码（预处理 / 分类 / detector / 规范化 / `planUpsert` / `QUESTION_SCHEMA`） |
-| `scripts/parser-core.mjs` | ESM 适配层（本地 CLI 与测试继续 import） |
-| `scripts/sync-parser.mjs` | 同步源码到云函数目录 + 哈希校验 |
-| `cloudfunctions/admin/parse-handler.cjs` | `parse` action 纯逻辑层（依赖注入 + 入库前契约校验） |
+| `shared/src/*` | **唯一解析源码**（预处理 / 分类 / detector / 规范化 / `planUpsert` / `QUESTION_SCHEMA` / `bundle-adapter` / `quiz-gen`），`apps/admin-tool` 与 `scripts/_gen` 共用 |
+| `scripts/sync-shared.mjs` | 用 esbuild 把 `shared/src` 编译为 `scripts/_gen/shared.{mjs,cjs}`（生成物，已被 `.gitignore` 忽略） |
+| `scripts/parser-core.*` / `bundle-adapter.mjs` / `quiz-gen.mjs` | **已删除**：解析核心统一收归 `shared/`，不再有 scripts 副本 |
+| `cloudfunctions/admin/actions/replaceBundle.js` | `replaceBundle` action 纯逻辑层（接收 bundle → 整包覆盖写库，云端不再解析） |
+| `cloudfunctions/admin/db-helpers.cjs` | 云函数共享 DB 辅助（`fetchExisting` / `runBatch` / `DOC_ID_RE`） |
 | `tests/schema-contract.test.mjs` | 前后端契约断言（TS 必填字段 ↔ `QUESTION_SCHEMA.required`） |
 | `scripts/verify-parsing.mjs` | 真实题库回归校验（每文档题数 / family / id 唯一性 / skipped） |
 
-**错误处理与边界**（均由 `parse-handler` 分阶段返回 `{ success:false, stage }`，不抛异常、不外泄堆栈）：`validate`(非法 docId) / `lookup`(文档不存在、fileID 缺失) / `download`(下载失败并回写 `lastError`) / `size`(超 2MB) / `parse`(空文档回退 `uploaded`)；写入按 20 条分批，单条失败计数后继续；既有题分页取全（单次 100 上限）避免漏判重复插入。解析侧另覆盖：空/非字符串输入、BOM、CRLF、未闭合 frontmatter 与代码围栏（围栏内 `#` 不误判、内容原样保真）、重复题合并、小数编号/中文专题标题不误判、Mermaid/脚注/公式/directive 仅标注不改写、无题文档降级 `knowledge` 不丢内容、id 幂等。
+**错误处理与边界**（解析侧由 `shared` 解析核心收敛进 `report`；上传侧 `replaceBundle` 不抛异常、返回 `{ success:false, message }`）：解析侧覆盖：空/非字符串输入、BOM、CRLF、未闭合 frontmatter 与代码围栏（围栏内 `#` 不误判、内容原样保真）、重复题合并、小数编号/中文专题标题不误判、Mermaid/脚注/公式/directive 仅标注不改写、无题文档降级 `knowledge` 不丢内容、id 幂等；`replaceBundle` 写入按 20 条分批，单条失败计数后继续；既有题分页取全（单次 100 上限）避免漏判重复插入。
 
 **验证结果**（2026-11-08）
 - `npm test` → **38/38 通过**（`pretest` 自动同步解析源码）：5 类家族 + 结构差异 + 边界 + `planUpsert` + `parse-handler` 注入 mock + 契约淘汰与字段一致性共 38 例。
@@ -484,29 +485,28 @@ interface QuestionItem {
 - **字段白名单**：`updateQuestion` 仅允许 `kind/options/answerKeys/answer/title/content/tags/difficulty/status/order/section`，防止夹带 `_openid` / `docId` 越权字段。
 
 #### 4.12.3 端到端流程（含重命名与更新文档）
-1. **上传**：admin 选 `.md` → 前端读为 base64 → `uploadDocument` action（需鉴权）→ 云函数写入云存储 `questions-raw/{docId}.md` 并**原子登记** `documents`（`status:'uploaded'`，单份 ≤1MB）。客户端不直连云存储、不提交 `fileID`，云存储孤儿文件不会进入文档清单。
-2. **重命名 / 分类**：随时改 `documents.displayName` / `category`（纯元数据，**不触发重解析**）。
-3. **确认入库 / 解析**：点「解析」→ `admin` 云函数 `parse` action 按 `documents.fileID` 读文件（不接受任意路径）→ `parser-core` 解析 → upsert `questions`（`status:'draft'`）→ `documents.status:'parsed'`。
+1. **解析与导出**：在 `admin-tool` 导入 `.md` → 本地解析生成 Bundle → 导出 `bundle JSON`（含 `quiz` 练习题与 `bank` 单元）。
+2. **导入**：管理台「导入题库 Bundle」选 `bundle JSON` → `importBundle` → `replaceBundle` action（需鉴权）整包覆盖写库（`questions` 集合填入 `quiz`、整包 `bundle` 存 `documents`、文档登记 `status:'parsed'`）。云端不再解析 `.md`。
+3. **重命名 / 分类**：随时改 `documents.displayName` / `category`（纯元数据）。
 4. **题型配置**：题目编辑页逐题/批量改 `kind`（问答→单选/多选/判断）、填 `options` / `answerKeys`、编辑答案。
 5. **发布**：点「发布」→ 该 `docId` 下 `questions` 翻 `'published'` → 前台可见（无需发版）。
-6. **更新文档**：重新上传同名 `docId` 文件 → 点「重新解析」→ 按 `id` upsert 覆盖旧题内容，被覆盖项回到 `'draft'` 供复核（未被覆盖的题保留）。
+6. **更新题库**：重新在 `admin-tool` 导出新 `bundle JSON` → 再次「导入」→ `replaceBundle` 整包覆盖（旧题移除、新题插入）。
 7. **撤销 / 删除**：「撤销」置 `archived`（前台隐藏）；「删除」按 `docId` 物理移除 `documents` + `questions`。
 
 #### 4.12.4 数据模型
-- `documents`：`{ docId, fileName, displayName, category, fileID, status:'uploaded'|'parsed'|'published'|'archived', questionCount, createdAt }`（文档级清单、分类、状态机；`fileID` 指向云存储原文）。
+- `documents`：`{ docId, fileName, displayName, category, status:'parsed'|'published'|'archived', questionCount, sourceHash, bundle, createdAt }`（文档级清单、分类、状态机；`bundle` 存储整包 JSON，`sourceHash` 用于幂等/保真校验）。
 - `questions`（§4.5 扩展）：`status:'draft'|'published'|'archived'`；新增 `kind:'essay'|'single'|'multiple'|'judge'`、`options?:{key,text}[]`、`answerKeys?:string[]`。
 - `admin_audit`：`{ action, openid, ts }`，记录非管理员的越权尝试（仅云函数可写）。
 
 #### 4.12.5 云函数清单
-> 合并为**单一 `cloudfunctions/admin`**：`index.js` 只做初始化、鉴权、`PUBLIC_ACTIONS` 白名单与 action 路由表；业务逻辑拆到 `actions/` 与 `parse-handler.cjs`。鉴权只写一处，新增 action 不会漏挂，且避免云函数目录隔离导致的公共代码复制。
+> 合并为**单一 `cloudfunctions/admin`**：`index.js` 只做初始化、鉴权、`PUBLIC_ACTIONS` 白名单与 action 路由表；业务逻辑拆到 `actions/` 与 `db-helpers.cjs`。鉴权只写一处，新增 action 不会漏挂，且避免云函数目录隔离导致的公共代码复制。
 
 | action | 鉴权 | 说明 |
 |---|---|---|
 | `checkAdmin` | 免鉴权（只读） | 返回 `{ isAdmin }`，不返回名单 |
 | `listPublishedQuestions` | 免鉴权（只读） | 前台题库：仅 `published` + 字段白名单裁剪 |
 | `askAI` | 免鉴权（计算类） | §5.2 MVP 待接入，返回明确结果 |
-| `uploadDocument` | 需鉴权 | 云端写云存储并原子登记 `documents`（单份 ≤1MB） |
-| `parse` | 需鉴权 | **已实现**：下载→契约校验→幂等 upsert→报告（§4.11.6） |
+| `replaceBundle` | 需鉴权 | 接收 admin-tool 导出的 `bundle JSON`，整包覆盖写库（`questions` 填入 `quiz`、`documents` 存整包、状态置 `parsed`）；云端不再解析 `.md` |
 | `listDocuments` / `renameDocument` / `setDocumentStatus` / `removeDocument` | 需鉴权 | 文档清单、重命名/分类、发布/撤销、删除 |
 | `listQuestions` / `updateQuestion` | 需鉴权 | 题目清单、题型配置与发布 |
 

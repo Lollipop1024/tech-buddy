@@ -65,7 +65,7 @@ const buildContext = () => ({
 })
 
 // 免鉴权白名单：仅只读 / 计算类 action；任何写操作都不在此列
-const PUBLIC_ACTIONS = new Set(['checkAdmin', 'listPublishedQuestions', 'askAI'])
+const PUBLIC_ACTIONS = new Set(['checkAdmin', 'listPublishedQuestions', 'askAI', 'getPublishedBundle'])
 
 const ROUTES = {
   checkAdmin: () => ({ success: true, data: checkAdmin() }),
@@ -73,6 +73,8 @@ const ROUTES = {
   // §5.2 MVP 待接入：保持统一调用形状，返回明确结果而非不存在的 HTTP 端点
   askAI: () => ({ success: false, message: 'AI 功能待接入（§5.2）' }),
 
+  // 公开只读：小程序用户页读取已上传数据集（最新整包 bundle）
+  getPublishedBundle: (event, c) => documentActions.getPublishedBundle(event, c),
   listDocuments: (event, c) => documentActions.listDocuments(event, c),
   // 解析收敛后：admin-tool 导出 bundle 上传，整包覆盖写库（云端不再解析）
   replaceBundle: (event, c) => replaceBundle(event, c),

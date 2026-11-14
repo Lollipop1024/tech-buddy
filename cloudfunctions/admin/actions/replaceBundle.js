@@ -31,13 +31,17 @@ function isValidBundle(bundle) {
 }
 
 /** 把 bundle.quiz（练习题）映射为与云端 questions 集合兼容的扁平题目（保留 answer 文本便于展示/判分） */
-function toQuestionItem(q, docId) {
+function toQuestionItem(q, docId, index = 0) {
   const correct = q.options.find((o) => q.answerKeys.includes(o.key))
   return {
     id: q.id,
     docId,
     unitId: q.unitId,
     question: q.stem,
+    // 与 QuestionItem 契约对齐：管理台详情页读 title/content/order，缺失会显示空白
+    title: q.stem,
+    content: q.stem,
+    order: typeof q.order === 'number' ? q.order : index,
     options: q.options,
     answer: correct ? correct.text : '',
     answerKeys: q.answerKeys,
@@ -45,7 +49,8 @@ function toQuestionItem(q, docId) {
     type: q.kind, // 兼容旧字段
     difficulty: q.difficulty || 'medium',
     tags: q.tags || [],
-    status: 'published',
+    // 上传即草稿：题目与文档状态联动，发布后才公开（listPublishedQuestions 仅取 published）
+    status: 'draft',
     generation: q.generation || null
   }
 }
@@ -62,13 +67,14 @@ async function replaceBundle(event, ctx) {
 
   const { questions, docs } = ctx
   const now = Date.now()
-  const items = bundle.quiz.map((q) => toQuestionItem(q, docId))
+  const items = bundle.quiz.map((q, i) => toQuestionItem(q, docId, i))
 
   // 1. 登记 / 更新文档元数据（含整包 bundle，便于完整回放与未来下载注入）
   const exist = await docs.where({ docId }).limit(1).get()
   const docUpdate = {
     fileName: bundle.sourceFile || `${docId}.md`,
-    status: 'parsed',
+    // 上传后为草稿（uploaded），需在题库管理「发布」后才被小程序题库查询使用
+    status: 'uploaded',
     questionCount: items.length,
     sourceHash: bundle.sourceHash,
     bundle,

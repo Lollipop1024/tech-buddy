@@ -4,27 +4,528 @@
   width: 100%;
   padding: d.r(16);
   @include d.column;
+  gap: d.r(16);
+}
+
+// ---- 页面头部：标题 + 数量 + 说明 ----
+.header {
+  width: 100%;
+  @include d.column;
+  gap: d.r(6);
+}
+
+.countChip {
+  padding: d.r(3) d.r(10);
+  border-radius: d.r(10);
+  background-color: d.$primary-soft;
+}
+
+.countText {
+  @include d.text(11, 600, d.$primary);
+}
+
+.headerSub {
+  @include d.text(12, 500, d.$muted);
+  line-height: 1.5;
+}
+
+// ---- 题库列表 ----
+.list {
+  width: 100%;
+  @include d.column;
   gap: d.r(12);
 }
 
-.row {
-  @include d.column;
-  gap: d.r(8);
-  padding: d.r(12);
-  border-radius: d.r(12);
+.doc {
+  width: 100%;
+  padding: d.r(16);
+  border-radius: d.r(18);
   background-color: d.$surface;
+  box-shadow: 0 d.r(2) d.r(10) rgba(27, 31, 39, 0.04);
+  @include d.column;
+  gap: d.r(12);
 }
 
-.name {
-  @include d.text(14, 600, d.$text);
+.docHead {
+  width: 100%;
+  @include d.row;
+  align-items: flex-start;
+  gap: d.r(12);
 }
 
-.status {
-  @include d.text(12, 500, d.$muted);
+.docMain {
+  flex: 1;
+  min-width: 0;
+  @include d.column;
+  gap: d.r(5);
 }
 
+.docName {
+  @include d.text(15, 600, d.$text);
+  line-height: 1.35;
+  word-break: break-all;
+}
+
+.metaRow {
+  @include d.row;
+  flex-wrap: wrap;
+  gap: d.r(6);
+}
+
+.meta {
+  @include d.text(11, 500, d.$muted);
+}
+
+.metaDot {
+  @include d.text(11, 500, d.$muted);
+  opacity: 0.45;
+}
+
+// 题数：蓝色软底徽标，作为关键信息突出于时间/分类之上
+.qtyTag {
+  padding: d.r(2) d.r(7);
+  border-radius: d.r(7);
+  background-color: d.$primary-soft;
+}
+
+.qtyText {
+  @include d.text(11, 600, d.$primary);
+}
+
+.chevron {
+  width: d.r(13);
+  height: d.r(13);
+  margin-left: d.r(2);
+  flex-shrink: 0;
+  opacity: 0.75;
+}
+
+// ---- 状态徽章 ----
+.badge {
+  flex-shrink: 0;
+  padding: d.r(4) d.r(9);
+  border-radius: d.r(9);
+  @include d.row;
+  gap: d.r(4);
+}
+
+.badgeOn {
+  background-color: rgba(d.$success, 0.1);
+}
+
+.badgeOff {
+  background-color: d.$bg;
+}
+
+.badgeDot {
+  width: d.r(5);
+  height: d.r(5);
+  border-radius: d.r(3);
+  background-color: d.$muted;
+}
+
+.badgeDotOn {
+  background-color: d.$success;
+}
+
+.badgeText {
+  @include d.text(10, 600, d.$muted);
+}
+
+.badgeTextOn {
+  color: d.$success;
+}
+
+// ---- 备注：引用式（左侧强调线 + 标签 chip + 正文），避免整块灰底像输入框 ----
+.noteRow {
+  position: relative;
+  width: 100%;
+  padding: d.r(3) d.r(8) d.r(3) d.r(10);
+  border-radius: d.r(8);
+  @include d.row;
+  align-items: flex-start;
+  gap: d.r(8);
+}
+
+.noteHover {
+  background-color: rgba(d.$primary, 0.05);
+}
+
+.noteEditIcon {
+  width: d.r(14);
+  height: d.r(14);
+  margin-top: d.r(2);
+  flex-shrink: 0;
+  opacity: 0.45;
+}
+
+.noteAccent {
+  position: absolute;
+  left: 0;
+  top: d.r(3);
+  bottom: d.r(3);
+  width: d.r(2);
+  border-radius: d.r(2);
+  background-color: rgba(d.$primary, 0.35);
+}
+
+// 紧凑标签：单行不折，避免被正文挤成两行
+.noteLabel {
+  flex-shrink: 0;
+  padding: d.r(1) d.r(6);
+  border-radius: d.r(6);
+  background-color: d.$primary-soft;
+  @include d.text(10, 600, d.$primary);
+  line-height: 1.7;
+  white-space: nowrap;
+}
+
+// 正文：3 行截断（完整备注见详情页），行高 1.65 保证可读性
+.noteText {
+  flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  @include d.text(12, 500, d.$secondary);
+  line-height: 1.65;
+  word-break: break-all;
+}
+
+.divider {
+  width: 100%;
+  height: d.r(1);
+  background-color: d.$border;
+}
+
+// ---- 操作区：左次要、右主操作，权重分明 ----
 .actions {
+  width: 100%;
+  @include d.row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: d.r(8);
+}
+
+.actionsLeft,
+.actionsRight {
   @include d.row;
   flex-wrap: wrap;
   gap: d.r(8);
+}
+
+.btn {
+  height: d.r(34);
+  padding: 0 d.r(14);
+  border-radius: d.r(17);
+  @include d.row;
+  justify-content: center;
+}
+
+.btnGhost {
+  background-color: d.$bg;
+}
+
+.btnGhostText {
+  @include d.text(12, 600, d.$secondary);
+}
+
+.btnPrimary {
+  background-color: d.$primary;
+}
+
+.btnPrimaryText {
+  @include d.text(12, 600, d.$surface);
+}
+
+.btnSoft {
+  background-color: d.$primary-soft;
+}
+
+.btnSoftText {
+  @include d.text(12, 600, d.$primary);
+}
+
+.btnDanger {
+  padding: 0 d.r(13);
+  background-color: rgba(d.$danger, 0.06);
+  border: d.r(1) solid rgba(d.$danger, 0.28);
+}
+
+.btnDangerText {
+  @include d.text(12, 600, d.$danger);
+}
+
+// ---- 编辑弹层（重命名 / 备注）----
+.mask {
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 100;
+  @include d.column;
+  justify-content: flex-end;
+}
+
+.backdrop {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(11, 20, 36, 0.45);
+}
+
+.sheet {
+  position: relative;
+  width: 100%;
+  padding: d.r(20) d.r(16) calc(#{d.r(24)} + env(safe-area-inset-bottom));
+  border-radius: d.r(20) d.r(20) 0 0;
+  background-color: d.$surface;
+  @include d.column;
+  gap: d.r(10);
+}
+
+.sheetTitle {
+  @include d.text(16, 700, d.$text);
+}
+
+.sheetDesc {
+  @include d.text(12, 400, d.$muted);
+  line-height: 1.5;
+}
+
+.input {
+  box-sizing: border-box;
+  width: 100%;
+  height: d.r(44);
+  margin-top: d.r(4);
+  padding: 0 d.r(12);
+  border-radius: d.r(12);
+  background-color: d.$bg;
+  @include d.text(14, 500, d.$text);
+}
+
+.sheetActions {
+  @include d.row;
+  gap: d.r(10);
+  margin-top: d.r(8);
+}
+
+.sheetBtn {
+  flex: 1;
+  height: d.r(44);
+  border-radius: d.r(22);
+  @include d.row;
+  justify-content: center;
+}
+
+.sheetCancel {
+  background-color: d.$bg;
+}
+
+.sheetCancelText {
+  @include d.text(14, 600, d.$secondary);
+}
+
+.sheetSave {
+  background-color: d.$primary;
+}
+
+.sheetSaveText {
+  @include d.text(14, 600, d.$surface);
+}
+
+.sheetBtnDisabled {
+  opacity: 0.6;
+}
+
+// ---- 加载骨架 ----
+.skeleton {
+  width: 100%;
+  padding: d.r(16);
+  border-radius: d.r(18);
+  background-color: d.$surface;
+  @include d.column;
+  gap: d.r(14);
+}
+
+.skeletonHead {
+  @include d.row;
+  gap: d.r(12);
+}
+
+.skeletonTile {
+  width: d.r(40);
+  height: d.r(40);
+  flex-shrink: 0;
+  border-radius: d.r(12);
+  background-color: d.$track;
+}
+
+.skeletonLines {
+  flex: 1;
+  @include d.column;
+  gap: d.r(8);
+}
+
+.skeletonLineWide {
+  width: 46%;
+  height: d.r(12);
+  border-radius: d.r(6);
+  background-color: d.$track;
+}
+
+.skeletonLineNarrow {
+  width: 28%;
+  height: d.r(10);
+  border-radius: d.r(5);
+  background-color: d.$track;
+}
+
+.skeletonBtnRow {
+  @include d.row;
+  gap: d.r(8);
+}
+
+.skeletonBtn {
+  width: d.r(56);
+  height: d.r(34);
+  border-radius: d.r(17);
+  background-color: d.$track;
+}
+
+.skeletonBtnWide {
+  width: d.r(72);
+  height: d.r(34);
+  margin-left: auto;
+  border-radius: d.r(17);
+  background-color: d.$track;
+}
+
+// ---- 空状态：柔和光晕 + 图标浮层 + 引导文案 + 主按钮 + 步骤指引 ----
+.empty {
+  width: 100%;
+  @include d.column;
+  align-items: center;
+  text-align: center;
+  padding: d.r(28) d.r(20) d.r(24);
+  border-radius: d.r(18);
+  background-color: d.$surface;
+  gap: d.r(12);
+}
+
+.emptyVisual {
+  position: relative;
+  width: d.r(104);
+  height: d.r(104);
+  margin-bottom: d.r(2);
+  @include d.row;
+  justify-content: center;
+}
+
+.emptyHalo {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: d.r(104);
+  height: d.r(104);
+  border-radius: d.r(52);
+  background-color: d.$primary-soft;
+  opacity: 0.7;
+}
+
+.emptyTile {
+  position: relative;
+  width: d.r(68);
+  height: d.r(68);
+  border-radius: d.r(22);
+  background-color: d.$surface;
+  box-shadow: 0 d.r(6) d.r(16) rgba(47, 107, 255, 0.16);
+  @include d.row;
+  justify-content: center;
+}
+
+.emptyIcon {
+  width: d.r(32);
+  height: d.r(32);
+}
+
+.emptyDot {
+  position: absolute;
+  top: d.r(8);
+  right: d.r(10);
+  width: d.r(8);
+  height: d.r(8);
+  border-radius: d.r(4);
+  background-color: d.$primary;
+  opacity: 0.5;
+}
+
+.emptyDotSm {
+  position: absolute;
+  bottom: d.r(10);
+  left: d.r(8);
+  width: d.r(6);
+  height: d.r(6);
+  border-radius: d.r(3);
+  background-color: d.$success;
+  opacity: 0.5;
+}
+
+.emptyTitle {
+  @include d.text(16, 700, d.$text);
+}
+
+.emptyText {
+  max-width: d.r(250);
+  @include d.text(12, 400, d.$muted);
+  line-height: 1.7;
+}
+
+.emptyBtn {
+  margin-top: d.r(4);
+  height: d.r(42);
+  padding: 0 d.r(26);
+  border-radius: d.r(21);
+  background-color: d.$primary;
+  @include d.row;
+  justify-content: center;
+}
+
+.emptyBtnText {
+  @include d.text(14, 600, d.$surface);
+}
+
+.steps {
+  width: 100%;
+  margin-top: d.r(6);
+  padding-top: d.r(14);
+  border-top: d.r(1) solid d.$border;
+  @include d.column;
+  gap: d.r(10);
+  text-align: left;
+}
+
+.step {
+  @include d.row;
+  gap: d.r(10);
+}
+
+.stepNo {
+  width: d.r(20);
+  height: d.r(20);
+  flex-shrink: 0;
+  border-radius: d.r(10);
+  background-color: d.$primary-soft;
+  @include d.text(11, 700, d.$primary);
+  text-align: center;
+  line-height: d.r(20);
+}
+
+.stepText {
+  @include d.text(12, 500, d.$secondary);
+  line-height: 1.5;
 }

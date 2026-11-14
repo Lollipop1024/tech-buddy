@@ -1,7 +1,7 @@
-import { View, Text, Button } from '@tarojs/components'
+import { View, Text } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import AdminGate from '@/components/AdminGate'
-import { SafeAreaTop, designStyles as ds } from '@/components/design'
+import { Icon, designStyles as ds } from '@/components/design'
 import { usePracticeConfig } from '@/hooks/useAppData'
 import { QUIZ_COUNT_MAX, QUIZ_COUNT_MIN } from '@/services/repository'
 import styles from './index.module.scss'
@@ -28,10 +28,14 @@ interface StepperProps {
 
 /**
  * 题量步进器：在 [QUIZ_COUNT_MIN, QUIZ_COUNT_MAX] 内增减，边界自动禁用。
+ * 用 View 自绘按钮，避免微信原生 button 默认配色/描边破坏品牌一致性。
  * @param props - 见 StepperProps
  * @returns 步进器视图
  */
 function Stepper({ label, desc, value, onChange }: StepperProps) {
+  const atMin = value <= QUIZ_COUNT_MIN
+  const atMax = value >= QUIZ_COUNT_MAX
+
   /**
    * 按步长调整，并夹在合法范围内。
    * @param delta - 增量（+1 / -1）
@@ -48,23 +52,23 @@ function Stepper({ label, desc, value, onChange }: StepperProps) {
         <Text className={styles.desc}>{desc}</Text>
       </View>
       <View className={styles.stepper}>
-        <Button
-          size='mini'
-          className={styles.stepBtn}
-          disabled={value <= QUIZ_COUNT_MIN}
-          onClick={() => step(-1)}
+        <View
+          className={`${styles.stepBtn} ${atMin ? styles.stepBtnDisabled : ''}`}
+          onClick={() => {
+            if (!atMin) step(-1)
+          }}
         >
-          −
-        </Button>
+          <Text className={styles.stepGlyph}>−</Text>
+        </View>
         <Text className={styles.value}>{value}</Text>
-        <Button
-          size='mini'
-          className={styles.stepBtn}
-          disabled={value >= QUIZ_COUNT_MAX}
-          onClick={() => step(1)}
+        <View
+          className={`${styles.stepBtn} ${atMax ? styles.stepBtnDisabled : ''}`}
+          onClick={() => {
+            if (!atMax) step(1)
+          }}
         >
-          +
-        </Button>
+          <Text className={styles.stepGlyph}>+</Text>
+        </View>
       </View>
     </View>
   )
@@ -82,35 +86,38 @@ export default function AdminSettingsPage() {
   return (
     <AdminGate>
       <View className={`${ds.page} ${styles.page}`}>
-        <SafeAreaTop />
         <View className={ds.section}>
           <Text className={ds.sectionTitle}>练习设置</Text>
         </View>
         <Text className={styles.subtitle}>全局生效 · 两项独立 · 无需发版</Text>
 
-        <Stepper
-          label='每日刷题条数'
-          desc='首页每日刷题 · 当日题集固定可复现'
-          value={config.dailyQuizCount}
-          onChange={(dailyQuizCount) => updateConfig({ dailyQuizCount })}
-        />
-        <Stepper
-          label='开始练习条数'
-          desc='小试牛刀即时抽题 · 每次重新随机'
-          value={config.sessionQuizCount}
-          onChange={(sessionQuizCount) => updateConfig({ sessionQuizCount })}
-        />
+        <View className={styles.group}>
+          <Stepper
+            label='每日刷题条数'
+            desc='首页每日刷题 · 当日题集固定可复现'
+            value={config.dailyQuizCount}
+            onChange={(dailyQuizCount) => updateConfig({ dailyQuizCount })}
+          />
+          <View className={styles.divider} />
+          <Stepper
+            label='开始练习条数'
+            desc='小试牛刀即时抽题 · 每次重新随机'
+            value={config.sessionQuizCount}
+            onChange={(sessionQuizCount) => updateConfig({ sessionQuizCount })}
+          />
+        </View>
 
         <View className={styles.notice}>
+          <Icon name='circlehelp.svg' className={styles.noticeIcon} />
           <Text className={styles.noticeText}>
             取值范围 {QUIZ_COUNT_MIN}–{QUIZ_COUNT_MAX} 条。每日卷按「日期 + 配置快照」生成，
             同日重复进入返回同一份；修改配置后次日生效。
           </Text>
         </View>
 
-        <Button type='primary' className={styles.save} onClick={save}>
-          保存设置
-        </Button>
+        <View className={styles.save} onClick={save}>
+          <Text className={styles.saveText}>保存设置</Text>
+        </View>
       </View>
     </AdminGate>
   )

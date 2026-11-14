@@ -1,7 +1,7 @@
 import { View, Text } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import AdminGate from '@/components/AdminGate'
-import { Icon, SafeAreaTop, designStyles as ds } from '@/components/design'
+import { Icon, designStyles as ds } from '@/components/design'
 import styles from './index.module.scss'
 
 /**
@@ -25,9 +25,8 @@ interface AdminModule {
 }
 
 const MODULES: AdminModule[] = [
-  { key: 'upload', title: '上传文档', desc: '上传并解析 .md 题库', icon: 'upload.svg', url: '/pages/admin/upload/index' },
-  { key: 'documents', title: '文档管理', desc: '查看 / 发布 / 下架题库', icon: 'filequestion.svg', url: '/pages/admin/documents/index' },
-  { key: 'questions', title: '题目配置', desc: '切换题型 / 上下架题目', icon: 'listchecks.svg', url: '/pages/admin/questions/index' },
+  { key: 'upload', title: '上传题库', desc: '上传题库 bundle（.json 数据集）', icon: 'upload.svg', url: '/pages/admin/upload/index' },
+  { key: 'documents', title: '题库管理', desc: '查看 / 重命名 / 备注 / 发布 / 下架', icon: 'filequestion.svg', url: '/pages/admin/documents/index' },
   { key: 'settings', title: '练习设置', desc: '每日刷题 / 开始练习条数', icon: 'settings.svg', url: '/pages/admin/settings/index' }
 ]
 
@@ -40,7 +39,6 @@ export default function AdminHubPage() {
   return (
     <AdminGate>
       <View className={`${ds.page} ${styles.page}`}>
-        <SafeAreaTop />
         <View className={ds.section}>
           <Text className={ds.sectionTitle}>管理台</Text>
         </View>

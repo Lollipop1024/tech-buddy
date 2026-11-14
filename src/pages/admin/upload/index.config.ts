@@ -1,3 +1,3 @@
 export default definePageConfig({
-  navigationBarTitleText: '管理台·上传文档'
+  navigationBarTitleText: '管理台·上传题库'
 })

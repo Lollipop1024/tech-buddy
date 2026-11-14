@@ -1,3 +1,3 @@
 export default definePageConfig({
-  navigationBarTitleText: '管理台·题目配置'
+  navigationBarTitleText: '管理台·题目详情'
 })

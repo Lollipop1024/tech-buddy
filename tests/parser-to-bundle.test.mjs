@@ -35,7 +35,7 @@ test('适配层：jobRole → 一级分类映射', () => {
 })
 
 test('适配层：正文拆分为 text/code/table 块且 order 严格递增', () => {
-  const blocks = splitContentBlocks('段落一\n\n```java\nint x=1;\n```\n\n| a | b |\n| --- | --- |\n| 1 | 2 |', 'u1')
+  const { blocks } = splitContentBlocks('段落一\n\n```java\nint x=1;\n```\n\n| a | b |\n| --- | --- |\n| 1 | 2 |', 'u1')
   const kinds = blocks.map((b) => b.kind)
   assert.ok(kinds.includes('text'))
   assert.ok(kinds.includes('code'))

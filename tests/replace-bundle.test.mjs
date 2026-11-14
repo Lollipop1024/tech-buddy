@@ -88,7 +88,7 @@ test('replaceBundle：整包写入——questions 填入 quiz、文档被登记�
   // 文档被登记且整包存储
   assert.strictEqual(docs.records.length, 1)
   assert.strictEqual(docs.records[0].docId, 'd1')
-  assert.strictEqual(docs.records[0].status, 'parsed')
+  assert.strictEqual(docs.records[0].status, 'uploaded')
   assert.strictEqual(docs.records[0].bundle.docId, 'd1')
 })
 

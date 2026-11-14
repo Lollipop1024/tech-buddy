@@ -2,6 +2,7 @@
 // 被 scripts/（Node）、apps/admin-tool（浏览器 / Vite）、cloudfunctions/admin（经 sync）共同引用。
 // 设计原则：detect, don't assume。哈希用 cyrb53（../hash），不依赖 node: 专属 API，浏览器/Node 通用。
 import { cyrb53 } from './hash'
+import { DIRECTIONS, DIRECTION_NAMES } from './direction'
 
 export const MAX_BYTES = 2 * 1024 * 1024
 export const MAX_KNOWLEDGE_BLOCKS = 20
@@ -41,12 +42,39 @@ function sha1(value: string): string {
   return cyrb53(value)
 }
 
+/**
+ * 由源文件名推导文档 docId（ASCII 安全标识符）。
+ *
+ * 设计要点（与云端 replaceBundle 闸门协作，见 cloudfunctions/admin/db-helpers.cjs 的 DOC_ID_RE）：
+ * 1. 去扩展名、去历史 `A-` 前缀、转小写，得到可读 slug；
+ * 2. 用方向的「类型编码」（CategoryKey，纯 ASCII：frontend/backend/ai/scenario）替换中文方向名
+ *    （前端/后端/AI/场景题），使 docId 天然编码方向，且导出文件名（bundle-<docId>.json）与类型编码一一对应；
+ * 3. 其余非 ASCII / 非法字符折叠为 `-`，确保 docId 全程 ASCII、长度 ≤ 64。
+ *
+ * 说明：新导出约定「优先」使用 ASCII 类型编码（标识符 / URL 更安全、跨系统一致）；
+ * 但云端闸门仍兼容历史中文 docId（如 `1-前端`），以满足新旧数据集方案的衔接与端到端跑通。
+ *
+ * 示例：`1.前端.md` → `1-frontend`；`A-Java全栈工程师面试题.md` → `java`。
+ *
+ * @param fileName - 源 Markdown 文件名（含或不合扩展名）
+ * @returns ASCII docId，作为云端幂等键与导出文件名核心段
+ */
 export function normalizeDocId(fileName: string): string {
-  return String(fileName || 'unknown')
+  let docId = String(fileName || 'unknown')
     .replace(/\.md$/i, '')
     .replace(/^A-/, '')
     .toLowerCase()
-    .replace(/[^\w\u4e00-\u9fa5-]/g, '-')
+  // 步骤 2：中文方向名 → 类型编码（保证方向被编码且为 ASCII）
+  for (const key of DIRECTIONS) {
+    const name = DIRECTION_NAMES[key]
+    if (name && docId.includes(name)) docId = docId.split(name).join(key)
+  }
+  // 步骤 3：清理剩余非 ASCII / 非法字符，折叠连字符并截断
+  docId = docId
+    .replace(/[^A-Za-z0-9_-]+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-+|-+$/g, '')
+  return docId.slice(0, 64)
 }
 
 export function buildId(docId: string, path: string, order: number): string {

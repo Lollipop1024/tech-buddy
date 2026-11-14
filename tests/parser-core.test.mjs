@@ -530,7 +530,10 @@ test('方向：章节名含「高频考点」仍作为正文章节，不丢失 p
 })
 
 test('工具函数：normalizeDocId 与 buildId 稳定', () => {
-  assert.strictEqual(normalizeDocId('A-Java全栈工程师面试题.md'), 'java全栈工程师面试题')
+  // 中文方向名应被类型编码（CategoryKey）替换，整体为 ASCII，满足云端 DOC_ID_RE
+  assert.strictEqual(normalizeDocId('1.前端.md'), '1-frontend')
+  // 无方向中文名的文件：仅保留 ASCII 段，非 ASCII 折叠为分隔符
+  assert.strictEqual(normalizeDocId('A-Java全栈工程师面试题.md'), 'java')
   assert.strictEqual(buildId('d', 'p', 1), buildId('d', 'p', 1))
   assert.notStrictEqual(buildId('d', 'p', 1), buildId('d', 'p', 2))
 })

@@ -5,11 +5,89 @@ import { chatCompletion, extractJson, LLMRequestError, type LLMError } from './c
 import { isLLMConfigured, type LLMSettings } from './settings'
 import { DIRECTIONS, isMixedSection } from '../../../../shared/src/direction'
 
-const SYSTEM = `你是题库质量审核员。给定若干选择题的题目、选项、标准答案，以及对应真题原文答案，请逐题判断质量。
+const SYSTEM = `你是题库质量审核员。给定若干选择题的题目、选项、标准答案与对应真题原文答案，请逐题判断质量。
 检查项：题型是否合理（单选须有且仅有 1 个正确项，多选须有 2 个及以上正确项）；正确项是否确实正确、多选题是否漏标了其他同样成立的情形；干扰项是否偏离题意、是否与正确项同义/重复、是否引入题外概念；是否泄题（正确项文本泄露在题干中）；内容是否安全合规；方向归属(categoryKey)是否与题目实际考点相符。
-方向取值仅四种：frontend(前端：Vue/React/CSS/浏览器)、backend(后端：Java/JVM/Spring/数据库/中间件)、ai(AI：大模型/RAG/Agent/Prompt)、scenario(场景题：系统设计/高并发/故障排查等开放设计题)。对混合章节的题需依据「题干+答案」实际内容判断方向；若与给定方向不符，输出你认为正确的 categoryKey，否则原样返回给定方向。
-输入含两类条目：#Q 开头是选择题质量审核（需给 verdict 与 reason）；#D 开头是混合章节方向复核（verdict 固定给 pass，重点是依据内容给出正确 categoryKey）。
-请为输入的每一个 id 输出一项，仅输出 JSON 数组：[{"id":"题id","verdict":"pass|warn|fail","reason":"简短理由","categoryKey":"四选一"} ]。不要额外解释。请直接作答、无需逐步推理。`
+方向取值仅四种：frontend(前端：Vue/React/CSS/浏览器)、backend(后端：Java/JVM/Spring/数据库/中间件)、ai(AI：大模型/RAG/Agent/Prompt)、scenario(场景题：系统设计/高并发/故障排查等开放设计题)。对混合章节题依据「题干+答案」实际内容判断方向；不符则输出正确 categoryKey，否则原样返回。
+
+输入含两类条目：#Q 开头是选择题质量审核；#D 开头是混合章节方向复核（verdict 固定 pass，重点是按内容给出正确 categoryKey）。
+
+对每个 #Q 项输出一项，字段如下：
+- "id": 题 id
+- "verdict": pass | warn | fail
+- "severity": S1 | S2 | S3，定义：
+    S1 提示：不影响正确性的质量瑕疵（如干扰项略偏离题意），仍可导出的低优先级问题；
+    S2 可修复：客观、可机械修正且不改变正确答案语义的缺陷；
+    S3 阻断：答案错误或缺失、与真题原文冲突、内容安全违规、无法判定——禁止自动修正，必须人工或重生成。
+- "issues": 问题列表，每项 {"code": 问题码, "severity": 同 severity, "message": 简短描述, "fixable": 布尔}。
+    允许的问题码：direction-mismatch, answer-key-mismatch, multi-missing-correct, extra-wrong-key, dup-option, same-meaning-option, option-count, kind-mismatch, stem-leak, distractor-offtopic, source-conflict, no-correct-option, content-safety, missing-review。
+    fixable 仅当 severity=S2 且属于可机械修正的问题码时为 true；distractor-offtopic、source-conflict、no-correct-option、content-safety 永远 false（即使 severity 同值）。
+- "reason": 简短理由。
+verdict=pass 可不给 issues；verdict=warn 对应 severity=S1；verdict=fail 对应 severity=S2（可修复）或 S3（阻断），按上述定义判定。
+
+对 #D 项：verdict 固定 pass；若与给定方向不同，输出正确 categoryKey，并在 issues 给 [{"code":"direction-mismatch","severity":"S2","message":"方向归属与内容不符","fixable":true}]。
+仅输出 JSON 数组，不要额外解释。请直接作答、无需逐步推理。`
+
+export type ReviewSeverity = 'S1' | 'S2' | 'S3'
+
+export type IssueCode =
+  | 'direction-mismatch'
+  | 'answer-key-mismatch'
+  | 'multi-missing-correct'
+  | 'extra-wrong-key'
+  | 'dup-option'
+  | 'same-meaning-option'
+  | 'option-count'
+  | 'kind-mismatch'
+  | 'stem-leak'
+  | 'distractor-offtopic'
+  | 'source-conflict'
+  | 'no-correct-option'
+  | 'content-safety'
+  | 'missing-review'
+
+export interface ReviewIssue {
+  code: IssueCode
+  severity: ReviewSeverity
+  message: string
+  /** 是否可机械修正（仅 S2 且属白名单问题码时为 true） */
+  fixable: boolean
+}
+
+export interface QuizPatch {
+  stem?: string
+  options?: { key: string; text: string }[]
+  answerKeys?: string[]
+  kind?: 'single' | 'multiple'
+}
+
+export interface ReviewFix {
+  id: string
+  code: IssueCode
+  before: QuizPatch
+  after: QuizPatch
+  evidence: string
+  confidence: number
+  applied: boolean
+  rollback?: { at: number; reason: string }
+}
+
+const SEVERITIES = ['S1', 'S2', 'S3'] as const
+const ISSUE_CODES = new Set<IssueCode>([
+  'direction-mismatch',
+  'answer-key-mismatch',
+  'multi-missing-correct',
+  'extra-wrong-key',
+  'dup-option',
+  'same-meaning-option',
+  'option-count',
+  'kind-mismatch',
+  'stem-leak',
+  'distractor-offtopic',
+  'source-conflict',
+  'no-correct-option',
+  'content-safety',
+  'missing-review'
+])
 
 export interface ReviewItem {
   id: string
@@ -21,6 +99,14 @@ export interface ReviewItem {
   suggestedCategory?: string
   /** 方向判定依据 */
   directionReason?: string
+  /** 最高严重等级（取 issues 中最高，或按 verdict 推导） */
+  severity?: ReviewSeverity
+  /** 结构化问题列表（Phase 1 起提供） */
+  issues?: ReviewIssue[]
+  /** 是否存在可机械修正的问题（S2） */
+  fixable?: boolean
+  /** 是否已被自动修正（Phase 2 落地） */
+  fixed?: boolean
 }
 
 /** 方向校验与修正明细 */
@@ -42,6 +128,42 @@ export interface ReviewResult {
   errorsDetail: LLMError[]
   /** LLM 对混合章节题的方向校验/修正结果 */
   directionReviews: DirectionReview[]
+  /** 分级汇总（S1/S2/S3 处置计数），Phase 1 起提供 */
+  summary?: {
+    pass: number
+    warn: number
+    failFixable: number
+    failBlocking: number
+    autoFixed: number
+    rolledBack: number
+  }
+  /** 导出闸门：存在未处理 S3 阻断时 canExport=false（Phase 3 才真正拦截导出） */
+  gate?: { canExport: boolean; blockingIds: string[] }
+  /** 自动修正记录（Phase 2 落地），Phase 1 暂为空 */
+  fixes?: ReviewFix[]
+}
+
+/** 由 reviews 推导分级汇总与导出闸门（S3 视为阻断） */
+export function buildSummaryAndGate(reviews: ReviewItem[]) {
+  let pass = 0
+  let warn = 0
+  let failFixable = 0
+  let failBlocking = 0
+  const blockingIds: string[] = []
+  for (const r of reviews) {
+    if (r.verdict === 'pass') pass++
+    else if (r.verdict === 'warn') warn++
+    else if (r.verdict === 'fail') {
+      if (r.severity === 'S3') {
+        failBlocking++
+        blockingIds.push(r.id)
+      } else failFixable++
+    }
+  }
+  return {
+    summary: { pass, warn, failFixable, failBlocking, autoFixed: 0, rolledBack: 0 },
+    gate: { canExport: blockingIds.length === 0, blockingIds }
+  }
 }
 
 export async function reviewQuizForBundle(
@@ -138,17 +260,52 @@ export async function reviewQuizForBundle(
       for (const r of parsed) map.set(String((r as any).id ?? ''), r)
       reviews = items.map((it) => {
         const raw = map.get(it.id) as any
-        if (!raw) return { id: it.id, verdict: 'warn', reason: '未返回审核结果', stem: it.stem }
+        if (!raw)
+          return {
+            id: it.id,
+            verdict: 'warn' as const,
+            reason: '未返回审核结果',
+            stem: it.stem,
+            severity: 'S1' as const,
+            issues: [{ code: 'missing-review', severity: 'S1', message: '模型漏判', fixable: false }]
+          }
         const v = String(raw.verdict ?? 'warn')
         const verdict = (['pass', 'warn', 'fail'].includes(v) ? v : 'warn') as ReviewItem['verdict']
         const reason = String(raw.reason ?? '')
         const suggested = String(raw.categoryKey ?? '')
         const validSuggestion = DIRECTIONS.includes(suggested as any)
+        const sevRaw = String(raw.severity ?? '')
+        const severity = (SEVERITIES as readonly string[]).includes(sevRaw)
+          ? (sevRaw as ReviewSeverity)
+          : verdict === 'pass' || verdict === 'warn'
+          ? 'S1'
+          : 'S2'
+        const issues: ReviewIssue[] = []
+        if (Array.isArray(raw.issues)) {
+          for (const it2 of raw.issues as any[]) {
+            const code = String(it2?.code ?? '')
+            if (!ISSUE_CODES.has(code as IssueCode)) continue
+            const is = String(it2?.severity ?? severity)
+            const iss = (SEVERITIES as readonly string[]).includes(is) ? (is as ReviewSeverity) : severity
+            issues.push({
+              code: code as IssueCode,
+              severity: iss,
+              message: String(it2?.message ?? ''),
+              fixable: Boolean(it2?.fixable) && iss === 'S2'
+            })
+          }
+        }
+        const fixable =
+          (typeof raw.fixable === 'boolean' ? raw.fixable : issues.some((i) => i.fixable)) &&
+          severity === 'S2'
         return {
           id: it.id,
           verdict,
           reason,
           stem: it.stem,
+          severity,
+          issues: issues.length ? issues : undefined,
+          fixable: fixable || undefined,
           ...(validSuggestion ? { suggestedCategory: suggested } : {})
         } as ReviewItem
       })
@@ -209,8 +366,9 @@ export async function reviewQuizForBundle(
     errorsDetail.push({ kind, message: msg, context: {} })
     reviews = items.map((it) => ({ id: it.id, verdict: 'warn', reason: '调用失败', stem: it.stem }))
   }
+  const { summary, gate } = buildSummaryAndGate(reviews)
   onProgress?.(1, 1)
-  return { reviews, usedLLM: true, errors, errorsDetail, directionReviews }
+  return { reviews, usedLLM: true, errors, errorsDetail, directionReviews, summary, gate }
 }
 
 /**

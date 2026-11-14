@@ -2,8 +2,9 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import type { ParseOutput, GenerateOutput, ReviewOutput, ValidationOutput } from '../core/pipeline'
 import { runParse, runGenerate, runReview, runValidate } from '../core/pipeline'
 import { loadSettings, saveSettings, isLLMConfigured, type LLMSettings } from '../llm/settings'
+import type { BundleManifest, BankUnit, Category } from '../../../../shared/src/types'
 
-export type StepKey = 'parse' | 'generate' | 'review' | 'export' | 'settings'
+export type StepKey = 'parse' | 'bank' | 'generate' | 'review' | 'export' | 'settings'
 
 // —— 结构化运行日志 ——
 // 每条日志带「阶段 / 级别 / 时间戳 / 可选详情」，便于在 LogPanel 按色调与分组快速定位问题，
@@ -57,6 +58,20 @@ function clearWorkspace() {
   }
 }
 
+// 题库管理会增删题目：统一重算派生统计，避免 counts 与实际数据漂移导致导出/展示不一致
+function recalc(b: BundleManifest): BundleManifest {
+  return {
+    ...b,
+    counts: {
+      ...b.counts,
+      units: b.bank.length,
+      quiz: b.quiz.length,
+      media: b.media.length,
+      topics: b.topics.length
+    }
+  }
+}
+
 interface AppContextValue {
   step: StepKey
   setStep: (s: StepKey) => void
@@ -76,6 +91,12 @@ interface AppContextValue {
   doGenerate: (onProgress?: (d: number, t: number) => void) => Promise<void>
   doReview: (onProgress?: (d: number, t: number) => void) => Promise<void>
   doValidate: () => void
+  // —— 题库管理（编辑/新增/删除题目、分类维护）——
+  updateBankUnit: (unitId: string, patch: Partial<BankUnit>) => void
+  addBankUnit: (unit: BankUnit) => void
+  deleteBankUnits: (unitIds: string[]) => void
+  deleteQuizItems: (ids: string[]) => void
+  updateCategories: (categories: Category[]) => void
   updateSettings: (s: LLMSettings) => void
   reset: () => void
   exportProgress: () => WorkspaceSnapshot
@@ -172,7 +193,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           )
         }
       }
-      setStep('generate')
+      // 解析后先进入「题库管理」，让用户确认/编辑题目后再生成练习题
+      setStep('bank')
     } catch (e) {
       addLog(`解析失败：${(e as Error).message}`, { phase: 'parse', level: 'error' })
     } finally {
@@ -297,6 +319,66 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [genResult, addLog])
 
+  // —— 题库管理：同时作用于 parseResult 与 genResult 的 bundle，保证两侧数据一致 ——
+  const mutateBundles = useCallback((fn: (b: BundleManifest) => BundleManifest) => {
+    setParseResult((prev) => (prev ? { ...prev, bundle: fn(prev.bundle) } : prev))
+    setGenResult((prev) => (prev ? { ...prev, bundle: fn(prev.bundle) } : prev))
+    // 题目变更后校验结果失效，清空以免展示过期的「已通过」
+    setValidation(null)
+  }, [])
+
+  const updateBankUnit = useCallback(
+    (unitId: string, patch: Partial<BankUnit>) => {
+      mutateBundles((b) =>
+        recalc({ ...b, bank: b.bank.map((u) => (u.unitId === unitId ? { ...u, ...patch } : u)) })
+      )
+      addLog(`已更新题目 ${unitId}`, { phase: 'system' })
+    },
+    [mutateBundles, addLog]
+  )
+
+  const addBankUnit = useCallback(
+    (unit: BankUnit) => {
+      mutateBundles((b) => recalc({ ...b, bank: [...b.bank, unit] }))
+      addLog(`已新增题目 ${unit.unitId}`, { phase: 'system' })
+    },
+    [mutateBundles, addLog]
+  )
+
+  const deleteBankUnits = useCallback(
+    (unitIds: string[]) => {
+      const set = new Set(unitIds)
+      mutateBundles((b) =>
+        recalc({
+          ...b,
+          bank: b.bank.filter((u) => !set.has(u.unitId)),
+          // 题目删除后，其派生练习题与 skipped 记录一并清理，避免悬挂引用
+          quiz: b.quiz.filter((q) => !set.has(q.unitId)),
+          skipped: b.skipped.filter((s) => !set.has(s.unitId))
+        })
+      )
+      addLog(`已删除 ${unitIds.length} 道题目`, { phase: 'system', level: 'warn' })
+    },
+    [mutateBundles, addLog]
+  )
+
+  const deleteQuizItems = useCallback(
+    (ids: string[]) => {
+      const set = new Set(ids)
+      mutateBundles((b) => recalc({ ...b, quiz: b.quiz.filter((q) => !set.has(q.id)) }))
+      addLog(`已删除 ${ids.length} 道练习题`, { phase: 'system', level: 'warn' })
+    },
+    [mutateBundles, addLog]
+  )
+
+  const updateCategories = useCallback(
+    (categories: Category[]) => {
+      mutateBundles((b) => ({ ...b, categories }))
+      addLog('分类已更新', { phase: 'system' })
+    },
+    [mutateBundles, addLog]
+  )
+
   const updateSettings = useCallback(
     (s: LLMSettings) => {
       setSettings(s)
@@ -366,6 +448,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     doGenerate,
     doReview,
     doValidate,
+    updateBankUnit,
+    addBankUnit,
+    deleteBankUnits,
+    deleteQuizItems,
+    updateCategories,
     updateSettings,
     reset,
     exportProgress,

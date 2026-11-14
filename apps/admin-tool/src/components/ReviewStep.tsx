@@ -13,6 +13,26 @@ const KIND_TONE: Record<string, 'fail' | 'warn' | 'info'> = {
   unknown: 'warn'
 }
 
+// 审核严重等级 → 中文标签 / 色调（S1 提示 / S2 可修复 / S3 阻断）
+const SEV_LABEL: Record<string, string> = { S1: 'S1·提示', S2: 'S2·可修复', S3: 'S3·阻断' }
+const SEV_TONE = { S1: 'info' as const, S2: 'warn' as const, S3: 'fail' as const }
+const ISSUE_LABEL: Record<string, string> = {
+  'direction-mismatch': '方向不符',
+  'answer-key-mismatch': '答案key不符',
+  'multi-missing-correct': '多选漏标',
+  'extra-wrong-key': '多选多标',
+  'dup-option': '选项重复',
+  'same-meaning-option': '选项同义',
+  'option-count': '选项数不符',
+  'kind-mismatch': '题型不符',
+  'stem-leak': '题干泄题',
+  'distractor-offtopic': '干扰项偏离',
+  'source-conflict': '与原文冲突',
+  'no-correct-option': '无正确项',
+  'content-safety': '内容安全',
+  'missing-review': '漏判'
+}
+
 interface DetailGroup {
   kind: string
   count: number
@@ -47,11 +67,26 @@ export function ReviewStep() {
   const reviews = reviewResult?.reviews ?? []
   const reviewMap = new Map(reviews.map((r) => [r.id, r]))
   const details = reviewResult?.errorsDetail ?? []
-  const counts = {
-    pass: reviews.filter((r) => r.verdict === 'pass').length,
-    warn: reviews.filter((r) => r.verdict === 'warn').length,
-    fail: reviews.filter((r) => r.verdict === 'fail').length
-  }
+  const sum = reviewResult?.summary ?? (() => {
+    let pass = 0
+    let warn = 0
+    let ff = 0
+    let fb = 0
+    for (const r of reviews) {
+      if (r.verdict === 'pass') pass++
+      else if (r.verdict === 'warn') warn++
+      else if (r.verdict === 'fail') {
+        if (r.severity === 'S3') fb++
+        else ff++
+      }
+    }
+    return { pass, warn, failFixable: ff, failBlocking: fb, autoFixed: 0, rolledBack: 0 }
+  })()
+  const blockingIds =
+    sum.failBlocking > 0
+      ? reviews.filter((r) => r.verdict === 'fail' && r.severity === 'S3').map((r) => r.id)
+      : []
+  const gate = reviewResult?.gate ?? { canExport: blockingIds.length === 0, blockingIds }
 
   return (
     <div className="step">
@@ -70,21 +105,30 @@ export function ReviewStep() {
         {reviewResult && (
           <div className="stats">
             <div className="stat stat--pass">
-              <div className="stat__value">{counts.pass}</div>
+              <div className="stat__value">{sum.pass}</div>
               <div className="stat__label">通过</div>
             </div>
+            <div className="stat stat--info">
+              <div className="stat__value">{sum.warn}</div>
+              <div className="stat__label">警示 S1</div>
+            </div>
             <div className="stat stat--warn">
-              <div className="stat__value">{counts.warn}</div>
-              <div className="stat__label">警示</div>
+              <div className="stat__value">{sum.failFixable}</div>
+              <div className="stat__label">可修复 S2</div>
             </div>
             <div className="stat stat--fail">
-              <div className="stat__value">{counts.fail}</div>
-              <div className="stat__label">不通过</div>
+              <div className="stat__value">{sum.failBlocking}</div>
+              <div className="stat__label">阻断 S3</div>
             </div>
             <div className="stat">
               <div className="stat__value">{reviewResult.usedLLM ? 'LLM' : '跳过'}</div>
               <div className="stat__label">审核模式</div>
             </div>
+          </div>
+        )}
+        {gate && !gate.canExport && (
+          <div className="warnbox">
+            检测到 {gate.blockingIds.length} 题阻断（S3，如答案与原文冲突 / 内容安全），导出前需人工处理或重生成；明细见下方。
           </div>
         )}
         {details.length ? (
@@ -141,7 +185,18 @@ export function ReviewStep() {
                   <div className="reviewitem__head">
                     <span className="reviewitem__stem">{q.stem}</span>
                     {r ? <VerdictBadge verdict={r.verdict} /> : <Tag>未审核</Tag>}
+                    {r?.severity && <Tag tone={SEV_TONE[r.severity]}>{SEV_LABEL[r.severity]}</Tag>}
                   </div>
+                  {r?.issues && r.issues.length > 0 && (
+                    <div className="reviewitem__issues">
+                      {r.issues.map((it, i) => (
+                        <Tag key={i} tone={it.fixable ? 'warn' : it.severity === 'S3' ? 'fail' : 'info'}>
+                          {ISSUE_LABEL[it.code] ?? it.code}
+                          {it.fixable ? '·可修' : ''}
+                        </Tag>
+                      ))}
+                    </div>
+                  )}
                   {r?.reason && <div className="reviewitem__reason">{r.reason}</div>}
                 </div>
               )

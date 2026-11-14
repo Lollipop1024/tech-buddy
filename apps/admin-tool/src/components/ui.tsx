@@ -134,63 +134,39 @@ const PHASE_LABEL: Record<string, string> = {
   export: '导出',
   system: '系统'
 }
-// 日志级别对应的左边框色，便于一眼区分严重程度
-const LEVEL_COLOR: Record<string, string> = {
-  info: '#3b82f6',
-  debug: '#64748b',
-  warn: '#f59e0b',
-  error: '#ef4444'
+// 日志阶段徽章配色（阶段对应流水线步骤）
+const PHASE_BG: Record<string, string> = {
+  parse: '#3b82f6',
+  generate: '#7c4dff',
+  review: '#0ea5a4',
+  export: '#15a85f',
+  system: '#64748b'
 }
 
-export function LogPanel({ logs }: { logs: import('../state/store').LogEntry[] }) {
+export function LogPanel({ logs, style }: { logs: import('../state/store').LogEntry[]; style?: React.CSSProperties }) {
   return (
-    <div className="logpanel">
-      <div className="logpanel__title">运行日志</div>
+    <div className="logpanel" style={style}>
+      <div className="logpanel__title">
+        <span className="logpanel__dot" />
+        运行日志
+        <span className="logpanel__count">{logs.length}</span>
+      </div>
       <div className="logpanel__body">
         {logs.length ? (
           logs.map((l) => (
-            <div
-              key={l.id}
-              style={{
-                borderLeft: `3px solid ${LEVEL_COLOR[l.level] ?? '#64748b'}`,
-                padding: '4px 8px',
-                marginBottom: 4,
-                fontSize: 12,
-                lineHeight: 1.5,
-                background: '#0f172a'
-              }}
-            >
+            <div key={l.id} className={`logline logline--${l.level}`}>
               <span className="logpanel__time">{l.time}</span>
               <span
-                style={{
-                  display: 'inline-block',
-                  padding: '0 6px',
-                  borderRadius: 4,
-                  fontSize: 11,
-                  color: '#0b1220',
-                  background: LEVEL_COLOR[l.level] ?? '#64748b',
-                  marginRight: 6
-                }}
+                className="logpanel__phase"
+                style={{ background: PHASE_BG[l.phase] ?? '#64748b' }}
               >
                 {PHASE_LABEL[l.phase] ?? l.phase}
               </span>
-              <span>{l.message}</span>
+              <span className="logline__msg">{l.message}</span>
               {l.detail && (
-                <details style={{ marginTop: 2 }}>
-                  <summary style={{ cursor: 'pointer', color: '#94a3b8' }}>详情</summary>
-                  <pre
-                    style={{
-                      whiteSpace: 'pre-wrap',
-                      wordBreak: 'break-word',
-                      margin: '4px 0 0',
-                      padding: 8,
-                      borderRadius: 4,
-                      background: '#1e293b',
-                      color: '#e2e8f0'
-                    }}
-                  >
-                    {l.detail}
-                  </pre>
+                <details className="logline__detail">
+                  <summary>详情</summary>
+                  <pre>{l.detail}</pre>
                 </details>
               )}
             </div>

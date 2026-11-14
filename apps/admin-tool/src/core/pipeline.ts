@@ -57,6 +57,17 @@ export interface ReviewOutput {
   errorsDetail: LLMError[]
   /** LLM 对混合章节题的方向校验/修正明细 */
   directionReviews: DirectionReview[]
+  /** 分级汇总（S1/S2/S3 处置计数） */
+  summary?: {
+    pass: number
+    warn: number
+    failFixable: number
+    failBlocking: number
+    autoFixed: number
+    rolledBack: number
+  }
+  /** 导出闸门：存在未处理 S3 阻断时 canExport=false */
+  gate?: { canExport: boolean; blockingIds: string[] }
   /** 应用方向修正后的 Bundle（无修正时与输入同一对象） */
   bundle: BundleManifest
 }
@@ -76,6 +87,8 @@ export async function runReview(
     errors: res.errors,
     errorsDetail: res.errorsDetail,
     directionReviews: res.directionReviews,
+    summary: res.summary,
+    gate: res.gate,
     bundle: corrected
   }
 }

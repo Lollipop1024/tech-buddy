@@ -28,7 +28,7 @@ export function ExportStep() {
     <div className="step">
       <Card
         title="④ 校验与导出"
-        desc="L2 校验闸门（保真 / 题型 / 选项 / 计数一致）。导出两类数据：题库 JSON（保真阅读层）+ 练习题 JSON（生成层），云端仅接收这两类。"
+        desc="L2 校验闸门（保真 / 题型 / 选项 / 计数一致）。可导出题库 JSON（保真阅读层）与练习题 JSON（生成层）留档；云端通过管理台小程序「导入题库 Bundle」整包接收合并 Bundle（BundleManifest），无需单独上传这两类。"
         actions={<Button onClick={doValidate} disabled={!!running}>{running || '校验'}</Button>}
       >
         {running && <ProgressBar indeterminate />}
@@ -77,7 +77,7 @@ export function ExportStep() {
           本工具只需「下载 合并 Bundle」，再由管理员在管理台小程序「导入题库 Bundle」选文件导入即可，无需在此直传凭证。
         </div>
         <div className="muted">
-          文档：docs/data-model.md §9.1（解析管线）· 取消人工审核（fidelity-spec §8）· 云端仅接收两类数据。
+          文档：docs/data-model.md §9.1（解析管线）· 取消人工审核（fidelity-spec §8）· 云端以 replaceBundle 整包接收 Bundle。
         </div>
       </Card>
     </div>

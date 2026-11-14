@@ -1,18 +1,21 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useApp, type StepKey } from './state/store'
 import { ParseStep } from './components/ParseStep'
+import { QuestionBankStep } from './components/QuestionBankStep'
 import { GenerateStep } from './components/GenerateStep'
 import { ReviewStep } from './components/ReviewStep'
 import { ExportStep } from './components/ExportStep'
 import { SettingsStep } from './components/SettingsStep'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { LogPanel, Button } from './components/ui'
+import { Splitter } from './components/Splitter'
 
 const STEPS: { key: StepKey; label: string; title: string }[] = [
   { key: 'parse', label: '① 解析', title: '解析真题' },
-  { key: 'generate', label: '② 生成', title: '生成练习题' },
-  { key: 'review', label: '③ 审核', title: 'LLM 审核' },
-  { key: 'export', label: '④ 导出', title: '校验与导出' },
+  { key: 'bank', label: '② 题库管理', title: '题库管理' },
+  { key: 'generate', label: '③ 生成', title: '生成练习题' },
+  { key: 'review', label: '④ 审核', title: 'LLM 审核' },
+  { key: 'export', label: '⑤ 导出', title: '校验与导出' },
   { key: 'settings', label: '⚙ 配置', title: 'LLM 配置' }
 ]
 
@@ -20,6 +23,36 @@ export default function App() {
   const { step, setStep, logs, running, reset, exportProgress, importProgress } = useApp()
   const fileRef = useRef<HTMLInputElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
+
+  // —— 可拖拽分隔条：侧边栏宽度 / 日志区高度（会话内记忆，不落盘）——
+  const SIDEBAR = { min: 180, max: 360, def: 236 }
+  const LOG = { min: 96, max: 480, def: 176 }
+  const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
+  const [sidebarW, setSidebarW] = useState(SIDEBAR.def)
+  const [logH, setLogH] = useState(LOG.def)
+  const [dragging, setDragging] = useState<null | 'sidebar' | 'log'>(null)
+  // 窄屏（≤900px）下外壳改为纵向堆叠，侧边栏宽度拖拽无意义，故隐藏该分隔条
+  const [isNarrow, setIsNarrow] = useState(
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches
+  )
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 900px)')
+    const handler = () => setIsNarrow(mq.matches)
+    mq.addEventListener('change', handler)
+    return () => mq.removeEventListener('change', handler)
+  }, [])
+  const startDrag = (which: 'sidebar' | 'log') => {
+    setDragging(which)
+    document.body.style.userSelect = 'none'
+    document.body.style.cursor = which === 'sidebar' ? 'col-resize' : 'row-resize'
+  }
+  const endDrag = () => {
+    setDragging(null)
+    document.body.style.userSelect = ''
+    document.body.style.cursor = ''
+  }
+  const onSidebarResize = (d: number) => setSidebarW((w) => clamp(w + d, SIDEBAR.min, SIDEBAR.max))
+  const onLogResize = (d: number) => setLogH((h) => clamp(h - d, LOG.min, LOG.max))
 
   // 内容区是复用的同一个滚动容器：从很长的生成页（推理面板）切到短页面时，
   // scrollTop / scrollLeft 会残留，导致新页面看起来错位、空白。切页时归零。
@@ -34,7 +67,10 @@ export default function App() {
   return (
     <ErrorBoundary resetKey={step}>
       <div className="app">
-      <aside className="sidebar">
+      <aside
+        className="sidebar"
+        style={isNarrow ? undefined : { width: sidebarW, flex: `0 0 ${sidebarW}px` }}
+      >
         <div className="brand">
           <div className="brand__logo">TB</div>
           <div>
@@ -100,6 +136,16 @@ export default function App() {
         </div>
       </aside>
 
+      {!isNarrow && (
+        <Splitter
+          orientation="vertical"
+          active={dragging === 'sidebar'}
+          onResizeStart={() => startDrag('sidebar')}
+          onResize={onSidebarResize}
+          onResizeEnd={endDrag}
+        />
+      )}
+
       <main className="main">
         <header className="topbar">
           <h1 className="topbar__title">{STEPS.find((s) => s.key === step)?.title}</h1>
@@ -107,12 +153,20 @@ export default function App() {
         </header>
         <div className="content" ref={contentRef}>
           {step === 'parse' && <ParseStep key="parse" />}
+          {step === 'bank' && <QuestionBankStep key="bank" />}
           {step === 'generate' && <GenerateStep key="generate" />}
           {step === 'review' && <ReviewStep key="review" />}
           {step === 'export' && <ExportStep key="export" />}
           {step === 'settings' && <SettingsStep key="settings" />}
         </div>
-        <LogPanel logs={logs} />
+        <Splitter
+          orientation="horizontal"
+          active={dragging === 'log'}
+          onResizeStart={() => startDrag('log')}
+          onResize={onLogResize}
+          onResizeEnd={endDrag}
+        />
+        <LogPanel logs={logs} style={{ height: logH }} />
       </main>
       </div>
     </ErrorBoundary>

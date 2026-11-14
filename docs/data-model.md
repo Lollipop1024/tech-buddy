@@ -33,7 +33,7 @@ A 不带题型，B 不带富原文；LLM 不改写 A 的任何字符。
 | 字段 | 类型 | 必填 | 唯一 | 取值 / 约束 | 说明 |
 |---|---|---|---|---|---|
 | `schemaVersion` | `string` | ✓ | — | 语义化版本 `^\d+\.\d+\.\d+$`，当前 `1.0.0` | 主版本不匹配时端上拒绝渲染 |
-| `docId` | `string` | ✓ | ✓ | `^[a-z0-9\u4e00-\u9fa5-]{1,64}$` | 文档 slug，幂等键组成部分 |
+| `docId` | `string` | ✓ | ✓ | `^[A-Za-z0-9\u4e00-\u9fa5_-]{1,64}$` | 文档 slug，幂等键组成部分；**新导出约定优先用 ASCII 类型编码（CategoryKey：frontend/backend/ai/scenario）承载方向**，历史中文 docId（如 `1-前端`）仍被云端闸门 `db-helpers.cjs` 的 `DOC_ID_RE` 兼容接受，新旧数据集方案均可上传与展示 |
 | `sourceFile` | `string` | ✓ | — | 非空 | 原文件名，溯源 |
 | `sourceHash` | `string` | ✓ | — | SHA-256 hex(64) | 原文指纹，去重与保真基准 |
 | `parserVersion` | `string` | ✓ | — | 非空 | 解析器版本，保证规则可复现 |

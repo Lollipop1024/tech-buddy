@@ -13,10 +13,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   loadBundle,
+  replaceBundle,
   loadUserState,
   saveUserState,
   resetUserState
 } from '@/services/repository'
+import { fetchPublishedBundle } from '@/services/admin.api'
 import {
   buildCategoryTree,
   buildDailyQuiz,
@@ -58,12 +60,32 @@ export function getTodayKey(): string {
 
 /**
  * Bundle 只读数据源（全局单例，TanStack Query 缓存）。
+ *
+ * 新方案（云端数据集）：优先从云端拉取最新**已发布**的整包 bundle，
+ * 经 replaceBundle 复核契约并重建索引；
+ * 旧方案兼容：云端无数据集 / 网络或鉴权异常时，回退到本地样本 BUNDLE_SAMPLE，
+ * 保证离线、未配置云端或开发期仍可端到端跑通。
+ *
  * @returns query 结果，data 为 BundleIndex
  */
 export function useBundleIndex() {
   return useQuery({
     queryKey: ['bundle-index'],
-    queryFn: () => loadBundle(),
+    queryFn: async () => {
+      try {
+        const bundle = await fetchPublishedBundle()
+        if (bundle) {
+          try {
+            return replaceBundle(bundle)
+          } catch (e) {
+            console.warn('[bundle] 云端数据集未通过契约校验，回退本地样本', e)
+          }
+        }
+      } catch (e) {
+        console.warn('[bundle] 云端数据集读取失败，回退本地样本', e)
+      }
+      return loadBundle()
+    },
     staleTime: Infinity
   })
 }

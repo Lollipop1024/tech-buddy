@@ -3,7 +3,8 @@ import Taro from '@tarojs/taro'
 import { useState } from 'react'
 import { Icon, SafeAreaTop, TabBar, designStyles as ds } from '@/components/design'
 import { isBankUnitReadonly, useBankUnits, useCatalog, useFavorites } from '@/hooks/useAppData'
-import type { BankQuery, BankUnit, CategoryKey, Difficulty } from '@/types'
+import type { BankUnit, CategoryKey, Difficulty } from '@/types'
+import type { BankQuery } from '@/services/logic'
 import styles from './index.module.scss'
 
 /** 分类筛选：全部 / 各方向 / 仅阅读（场景题）。scenario 单元不提供作答入口，单独成组便于识别 */

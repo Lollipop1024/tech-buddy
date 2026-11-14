@@ -1,5 +1,6 @@
 import { callCloud } from './cloud'
 import type {
+  Bundle,
   CheckAdminResult,
   DocumentMeta,
   DocumentStatus,
@@ -13,11 +14,17 @@ export function checkAdmin() {
 }
 
 // —— 导入 bundle（解析收敛）：admin-tool 导出 BundleManifest JSON，小程序选文件后整包上传 ——
-/** replaceBundle 返回：整包写入的新增 / 移除题数 */
+/**
+ * replaceBundle 的返回体。
+ * 注意：callCloud 已把云函数的 `result.data` 解包返回，因此这里是「data 本身」而非外层包裹；
+ * 失败会以 CloudError 抛出（message 为云函数给出的原因），不会以 success:false 返回。
+ */
 export interface ImportBundleResult {
-  success: boolean
-  message?: string
-  data: { added: number; removed: number }
+  docId: string
+  sourceHash: string
+  removed: number
+  added: number
+  failed: number
 }
 
 export function importBundle(bundle: unknown) {
@@ -29,12 +36,19 @@ export function listDocuments() {
   return callCloud<DocumentMeta[]>('listDocuments')
 }
 
+// —— 读取已发布数据集（公开）：小程序用户页拉取最新上传的整包 bundle ——
+// 返回 null 表示云端尚无数据集，调用方回退到本地样本（旧方案兼容）。
+export function fetchPublishedBundle() {
+  return callCloud<Bundle | null>('getPublishedBundle')
+}
+
 export function renameDocument(
   docId: string,
   displayName: string,
-  category: string
+  category: string,
+  note?: string
 ) {
-  return callCloud('renameDocument', { docId, displayName, category })
+  return callCloud('renameDocument', { docId, displayName, category, note })
 }
 
 export function setDocumentStatus(docId: string, status: DocumentStatus) {

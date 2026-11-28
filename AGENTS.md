@@ -3,7 +3,7 @@
 本文件定义 `lollipop-mini-pat`（面试小程序）项目的开发规范，供团队成员与 AI 编码助手共同遵循。
 项目技术栈：**Taro 4 + React 18 + TypeScript（strict）+ SCSS + 微信云开发（cloudfunctions）**。
 
-> 与《`docs/interview-miniprogram-plan.md`》互为补充：本文定义「代码级规范」，规划文档定义「架构与业务约定」。涉及 §4.x 章节的内容以规划文档为准。
+> 与《`docs/tech-buddy-plan.md`》互为补充：本文定义「代码级规范」，规划文档定义「架构与业务约定」。涉及 §4.x 章节的内容以规划文档为准。
 
 ---
 
@@ -23,16 +23,16 @@
 
 | 对象 | 风格 | 示例 |
 | --- | --- | --- |
-| 文件/目录 | kebab-case | `request.ts`、`question-bank/` |
-| 变量/函数 | camelCase | `fetchQuestions`、`rawList` |
-| 常量 | UPPER_SNAKE_CASE | `STORAGE_RAW_PREFIX` |
-| 类型/接口/枚举 | PascalCase | `QuestionItem`、`QuestionType` |
-| React 组件 | PascalCase，与文件同名 | `QuestionCard.tsx` → `QuestionCard` |
-| 自定义 Hook | camelCase，必须 `use` 开头 | `useInterview`、`useNetwork` |
-| 云函数 | kebab-case | `parseOnUpload` |
-| 云数据库集合 | 小写蛇形 | `questions`、`jobs` |
-| 存储 key | 段式前缀 `用途/` | `questions-raw/<id>` |
-| 测试文件 | `<subject>.test.ts(x)` | `parser-core.test.mjs` |
+| 文件/目录 | kebab-case | `knowledge.ts`、`category-card/` |
+| 变量/函数 | camelCase | `fetchCatalog`、`rawList` |
+| 常量 | UPPER_SNAKE_CASE | `STORAGE_KNOWLEDGE_STATE` |
+| 类型/接口/枚举 | PascalCase | `KnowledgeEntry`、`CategoryKey` |
+| React 组件 | PascalCase，与文件同名 | `EntryListItem.tsx` → `EntryListItem` |
+| 自定义 Hook | camelCase，必须 `use` 开头 | `useKnowledge`、`useNetwork` |
+| 云函数 | kebab-case | `admin` |
+| 云数据库集合 | 小写蛇形 | `knowledge_catalog`、`knowledge_entries`、`admin_audit` |
+| 存储 key | 段式前缀 `用途/` | `app:knowledge-state` |
+| 测试文件 | `<subject>.test.mjs` | `knowledge-catalog.test.mjs` |
 
 - 命名须语义清晰、可搜索，禁止 `data1`、`tmp`、`fn` 等无意义命名。
 - 布尔变量用 `is/has/can/should` 前缀：`isLoading`、`hasError`。
@@ -47,34 +47,33 @@
 ```
 lollipop-mini-pat/
 ├── src/
-│   ├── pages/         # 页面（按业务域分子目录：history/ interview/ question-bank/）
-│   ├── components/    # 跨页面复用组件
-│   ├── hooks/         # 自定义 Hooks（use* 命名）
-│   ├── services/      # 云函数/API 封装（唯一网络出口）
-│   ├── store/         # zustand 全局状态
-│   ├── types/         # 领域模型与共享类型
+│   ├── pages/         # 页面（home/ categories/ category/ entry/ favorites/ mine/ admin/）
+│   ├── components/    # 跨页面复用组件（layout/ knowledge/ design/ ui/）
+│   ├── hooks/         # 自定义 Hooks（useKnowledge 等）
+│   ├── services/      # 云函数封装（唯一网络出口）+ 知识库检索/校验
+│   ├── store/         # zustand 全局状态（仅 UI/用户态）
+│   ├── types/         # 领域模型（knowledge.ts 为权威）
 │   ├── utils/         # 纯函数、常量、格式化
 │   ├── router/        # 路由配置
 │   ├── styles/        # 全局样式、变量、mixin
 │   ├── theme/         # 主题系统
 │   ├── config/        # 云开发等运行时配置
-│   ├── mock/          # Mock 与种子数据（不含真实用户数据）
+│   ├── mock/          # 种子知识目录 JSON（不含真实用户数据）
 │   ├── assets/        # 静态资源（图标、图片）
-│   ├── app.tsx        # 应用入口（Provider 装配）
+│   ├── app.tsx        # 应用入口（主题/错误边界装配）
 │   └── app.config.ts  # 小程序全局配置
-├── cloudfunctions/    # 微信云函数（每个函数独立目录 + 独立 package.json）
-├── cloudbase/         # 云数据库迁移脚本（migrations/*.sql）
+├── cloudfunctions/    # 微信云函数（admin：鉴权 + catalog action）
+├── cloudbase/         # 云数据库初始化脚本
 ├── config/            # Taro/构建配置（dev/index/prod）
-├── scripts/           # 构建/解析/校验脚本（node mjs）
-├── tests/             # 单元测试与集成测试
+├── tests/             # node:test 契约与逻辑测试
 ├── docs/              # 规划与架构文档
 └── AGENTS.md          # 本文档
 ```
 
-- 新增业务域：在 `pages/` 下建 kebab-case 子目录，页面由 `index.tsx` + `index.scss` 组成。
-- 新增云函数：在 `cloudfunctions/` 下建独立目录，含 `index.js/ts` 与 `package.json`。
+- 新增业务域：在 `pages/` 下建 kebab-case 子目录，页面由 `index.tsx` + `index.module.scss` 组成。
+- 内容只允许一种实体形态：知识点条目；禁止引入题型、选项、判分或组卷概念。
 - 公共能力优先放进 `utils/` / `components/`，避免散落在页面内。
-- 迁移脚本按时间戳命名（`YYYYMMDDHHMMSS_描述.sql`），保证执行顺序可溯。
+- 新页面样式必须写移动端优先的响应式断点（见 `docs/tech-buddy-plan.md` §3）。
 
 ---
 
@@ -265,10 +264,10 @@ refactor(utils): 抽离格式化函数并补充 JSDoc
 1. **改动必带测试**：新增/修改公共函数、解析逻辑、领域模型、服务层契约时，必须补或改对应测试。
 2. **测试框架**：Node 内置测试运行器（`node --test tests`）；测试文件命名 `<subject>.test.mjs/ts`，置于 `tests/`。
 3. **测试分层**：
-   - 单元测试：纯函数 / `utils` / `parser-core` 等核心逻辑；
-   - 集成测试：`services` 与云函数的契约一致性；
-   - 契约测试：`schema-contract` 校验领域模型与云数据库 schema 对齐。
-4. **覆盖率门槛**：核心逻辑（`utils/`、`scripts/parser-*`、`services/`）须有测试覆盖；新增公共函数必带测试。
+   - 单元测试：目录校验 / 检索 / `utils` 等纯逻辑；
+   - 集成测试：`services/knowledge.ts` 与 `cloudfunctions/admin` 的 action 契约一致性；
+   - 契约测试：`knowledge-catalog.test.mjs` 校验种子 JSON、类型字段与分类引用。
+4. **覆盖率门槛**：核心逻辑（`services/knowledge.ts`、`utils/`）须有测试覆盖；新增公共函数必带测试。
 5. 提交前 `npm test` 必须全绿；CI 失败禁止合并（见 §11）。
 6. **Mock 数据**集中放 `src/mock/`，禁止提交真实用户隐私数据。
 7. 推荐「红-绿-重构」节奏：先写失败测试，再实现，最后重构。
@@ -277,8 +276,8 @@ refactor(utils): 抽离格式化函数并补充 JSDoc
 
 ## 13. 文档更新约定
 
-1. 架构/业务约定统一沉淀到 `docs/interview-miniprogram-plan.md`，新增能力先补文档再实现。
-2. 领域模型（如 `QuestionItem`、存储前缀、集合名）的变更必须同步 `types/` 与 `utils/constants.ts`，并在文档对应 § 章节更新（当前约定见 §4.5 / §4.10 / §4.11）。
+1. 架构/业务约定统一沉淀到 `docs/tech-buddy-plan.md`，数据契约沉淀到 `docs/data-model.md`；新增能力先补文档再实现。
+2. 领域模型（如 `KnowledgeEntry`、存储键、集合名）的变更必须同步 `src/types/knowledge.ts` 与 `src/mock/knowledge-catalog.json`，并在文档对应章节更新。
 3. 重要设计决策、约束边界在文档中记录「为什么」，避免后人误改。
 4. `AGENTS.md` 与 `docs/` 出现冲突时，以最新决策为准并同步修正两处。
 5. README/规划文档随功能迭代更新，不保留过期示例与废弃接口说明；本文档章节调整时同步修订内部交叉引用。
@@ -302,34 +301,42 @@ refactor(utils): 抽离格式化函数并补充 JSDoc
 - 生成代码默认满足本规范（注释、命名、分层、无 `any`、类型与错误处理约定）。
 - 涉及云函数/API/领域模型的改动，先检索 `docs/` 与现有 `types/` 是否已有约定，复用而非新建。
 - 变更后主动运行 `npm run type-check && npm run lint && npm test`，确保全绿再交付。
-- 不确定既有约定时，优先查阅 `docs/interview-miniprogram-plan.md` 或询问维护者，不臆造契约。
+- 不确定既有约定时，优先查阅 `docs/tech-buddy-plan.md` 与 `docs/data-model.md` 或询问维护者，不臆造契约。
 - 扩展/修订本文档时保持三大类别（代码规范 / 提交规范 / 协作与质量保障）结构，新增规则须清晰、可执行、与既有规则无冲突。
 
 ---
 
-## 16. 管理平面（apps/admin-tool / shared）适用范围与例外
+## 16. 内容管理平面（小程序内 admin 分包）
 
-> 本节为通用规范的「适用范围澄清与例外」，不改变上述三大类别主体结构。涉及管理平面前端的改动，先读本节能界。
+> 本节明确重构后的管理端边界；旧版 `apps/` / `shared/` 与旧出题流水线已整体删除，禁止恢复。当前 `scripts/` 仅允许放置内容解析与数据集构建工具。
 
 ### 16.1 适用范围
-- **`apps/admin-tool/`**：题库管理平面前端（Vite + React 18 + TypeScript），独立包、独立 `package.json` / `node_modules`，与小程序（`src/`）无构建耦合。职责：解析 Markdown → 规则/LLM 生成题 → LLM 审核 → 导出 `bank.json` + `quiz.json` → 上传 `cloudfunctions/admin`。
-- **`shared/`**：跨端解析核心（单一源码 / single source of truth），被 `apps/admin-tool`、`scripts/`、`cloudfunctions/admin` 共同消费。属「共享层」，受全仓库通用规范约束（注释、契约、测试）。
+- **管理端**仅在 `src/pages/admin/` 分包中实现，复用同一套 Taro + React 技术栈与设计组件，不再维护独立 Vite 子应用。
+- 管理端职责：查看内容统计、维护专题分类与知识点条目、整包 JSON 导入/导出与发布、用户反馈管理（查看/筛选/状态标记）、站点展示设置。
+- `cloudfunctions/admin` 是唯一云端入口，提供目录与反馈两组 action：目录侧 `checkAdmin` / `getCatalog` / `getEntries` / `replaceCatalog` / `replaceDirection` / `clearCatalog`；反馈侧公开 `submitFeedback` / `getMyFeedback`，管理端 `getFeedback` / `updateFeedbackStatus`。骨架存 `knowledge_catalog` 单文档，正文按方向分片存 `knowledge_entries`，用户反馈逐条存 `feedback` 集合，不存在条目级集合。`clearCatalog` 为破坏性操作：必须显式 `confirm: true`，管理台入口需二次确认，无论成败都写审计；反馈的读取与处理不在公开白名单内，云函数侧二次鉴权，联系方式仅管理员可见。
 
-### 16.2 规范例外（仅限 `apps/admin-tool/`）
-- **格式化**：采用 4 空格缩进 + 分号（以其自身 `.prettierrc` 为准），与小程序「2 空格无分号」并存；以各自配置文件为最终依据，禁止跨项目套用。
-- **`any` 使用**：`apps/admin-tool/src/core` 解析中间结构动态性强，允许在核心解析层局部使用 `any`；对外导出与 UI 层仍优先具体类型。其余模块遵循通用「禁 `any`」原则。
-- **导入路径**：允许相对路径 `../../../shared/src`（跨 `apps/admin-tool` → `shared`），不强制 `@/*` 别名；根小程序 `src/` 仍须用 `@/*`。
+### 16.2 数据与契约边界
+- 内容数据源为 `src/mock/knowledge-catalog.json`（本地种子，结构完整的最小样本）与云端 `knowledge_catalog`（骨架）+ `knowledge_entries`（正文按方向分片），类型契约在 `src/types/knowledge.ts`。
+- 内容格式、字段约束、存储键与迁移规则见 `docs/data-model.md`；任何字段变更必须先改文档与 JSON，再改类型与页面。
+- 目录写入由 `services/knowledge.ts` 的 `normalizeCatalog` 与云函数 `actions/catalog.js` 双重校验；不允许部分更新或绕过校验。
 
-### 16.3 共享核心铁律（阻断性）
-- `shared/src` 下的 `parser-core` / `bundle-adapter` / `quiz-gen` / `validate` / `types` / `hash` 为**唯一权威实现**。`apps/admin-tool` 与 `scripts/` 必须引用 `shared/`，**禁止**在各自目录复制解析核心。
-- **哈希单一实现**：统一使用 `shared/src/hash`（cyrb53，输出 14 位 hex），禁止在 `apps/admin-tool`、`scripts/` 另行实现或改用 `sha256`/`md5` 等，确保同一源文档三端 `sourceHash` 完全一致（幂等回归与端上校验的前提）。
-- `scripts/` 不存放任何解析核心实现；通过 `scripts/sync-shared.mjs`（esbuild）把 `shared/` 编译为 `scripts/_gen/shared.{mjs,cjs}`（生成物，已被 `.gitignore` 忽略），由 CLI / 测试统一引用。**禁止**在 `scripts/` 手维护 `parser-core` / `bundle-adapter` / `quiz-gen` 等解析副本。
-- **云函数已收敛**：云端 `parse` action、`parse-handler.cjs`、`parser-core.cjs`（手维护副本）已随「解析只留 shared + admin-tool 上传 bundle」下线移除；云端仅保留 `replaceBundle` action（接收 bundle 整包覆盖写库）。`cloudfunctions/admin` 不再含任何解析核心副本，共享核心铁律已完全落地。
+### 16.3 禁止引入的概念
+- 不得新增题型、选项、正确答案、判分、组卷、练习会话、每日任务、错题本等相关字段、组件、路由或依赖。
+- 不得重新引入 `apps/`、`shared/` 或任何题型/判分流水线；当前 `scripts/` 仅保留 `parse-interview-md.mjs`、`keyword-match.mjs`、`render-mermaid.mjs`、`build-dataset.mjs` 等内容整理工具，渲染器实现统一放在 `scripts/lib/`，端上不引入 Mermaid 运行时。
+- 不得引入模型生成的结构化大纲、条目级正文存储或模型密钥配置；原文逐字展示，内容组织只来自源文档标题与四方向配置。
+- 管理端写操作必须经 `AdminGate` 鉴权；开发期可用 `ADMIN_DEV_BYPASS=1`，生产必须配置 `ADMIN_OPENID`。
 
-### 16.4 命名澄清
-- `apps/admin-tool`（管理平面前端）与 `cloudfunctions/admin`（管理平面云端接收端）是一对，共享 `docs/data-model.md` 的 `bank` / `quiz` 契约；其余 `cloudfunctions/*` 属消费平面。
-- `shared/` 与 `scripts/` 分工：`shared/` 是跨端纯逻辑，`scripts/` 是 Node 下的编排/CLI/同步（引用 `shared/`）。
+---
 
-### 16.5 workspace 与 CI
-- 根 `package.json` 已声明 `workspaces: ["apps/*", "shared/*"]`；各子包独立安装依赖。
-- CI 须分别对各包执行 `type-check` / `lint` / `build`（含 `apps/admin-tool`），禁止只在根小程序维度漏检管理平面。
+## 17. 内容解析与发布约定
+
+- 源文档正本/派生关系与四方向配置统一登记在 `scripts/sources.json`；参考站 25 类映射放在 `scripts/reference-category-map.json`，只作为可选对齐标签，不作为主分类。禁止把索引或手册当题库直接导入。
+- 主分类是管理员上传时选定的四方向：`frontend / backend / ai / scenario`；解析器可按章节标题自动纠正混装文档中的方向，并在报告中留下警告。关键词匹配统一走 `scripts/keyword-match.mjs`：英文按 token 边界匹配（禁止 `ai` 命中 `chain`），中文按规范化短语匹配，弱证据/平票沿用文件方向；禁止在解析脚本里另写一套 `includes` 匹配。
+- 章节层级来自原文标题（如 `第一部分：Java基础（40-50分钟）`）自动解析，保留 `timeBudget`；解析器不得改写原文 `answer`，也不得生成任何派生讲解。
+- `scripts/parse-interview-md.mjs` 负责切题、去重、生成 `sourceHash` 与 chunk，`scripts/build-dataset.mjs` 只输出单包目录（`manifest + catalog`），不得再产出条目分包或其他派生内容。
+- 端上唯一内容形态是原文：详情页使用 `AnswerContent` 渲染受限 Markdown，不提供任何结构化版本切换；目录字段中不得再出现大纲标记。
+- 本机 Web 控制台位于 `tools/console/`，只监听本机；默认 `npm run console` 使用 Vite HMR + API watch，不再需要改代码后手动重启。源目录、sources 路径、页面标题、预览条数与轮询/日志上限等运行参数统一从 `tools/console/console-config.json` 读取，禁止在页面或服务端新增同类写死常量；控制台不保存任何密钥或模型配置。
+- 控制台生成临时 `scripts/_gen/console-sources.json` 驱动解析器，必须继承用户 `sources.json` 中同名文件的关键词与 profile，新上传文件回退到所选方向关键词；禁止写入空 `matchKeywords` 造成方向不匹配误报。恢复默认源必须清理该文件。
+- 解析范围必须绑定用户勾选文件；解析成功后自动构建数据集。内容重置必须显式确认，只清除解析结果、构建产物与任务历史，不得删除运行参数。预览只读，不修改解析产物。
+- 稳定发布路径：控制台解析文档 → 下载数据集 JSON → 小程序管理台「批量导入数据包」发布目录。支持一次选择多个文件（`chooseMessageFile` 的 `count` 上限 100），逐文件独立解析后按方向发布：单方向包走 `replaceDirection` 增量更新该方向（其余方向线上内容保持不变），四方向齐全的整包走 `replaceCatalog` 整包发布；因此更新单个方向无需先把所有方向合并成整包。批量导入时单个文件失败不影响其它文件，同一方向多文件后选者覆盖先选者。Web 直传云端为后续扩展，需先解决微信运行时云环境的本机凭据与调用链。
+- 本地种子仅作离线兜底，体积受主包预算约束：`npm run dataset:slim-seed` 按「保留全部分类与章节、每章节保留 2 条代表性条目、剔除 diagrams 与 highlightedBlocks」的口径瘦身。种子瘦身不得削减构建期产物能力的测试覆盖——图表与高亮改用固定 fixture 验证。

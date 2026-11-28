@@ -1,0 +1,311 @@
+[
+  {
+    "id": "java-basic",
+    "keywords": [
+      "string",
+      "stringbuilder",
+      "stringbuffer",
+      "java基础",
+      "面向对象",
+      "泛型",
+      "异常",
+      "反射",
+      "annotation",
+      "java 17",
+      "虚拟线程"
+    ]
+  },
+  {
+    "id": "java-collection",
+    "keywords": [
+      "hashmap",
+      "arraylist",
+      "linkedlist",
+      "concurrenthashmap",
+      "集合",
+      "红黑树",
+      "list",
+      "map"
+    ]
+  },
+  {
+    "id": "mysql",
+    "keywords": [
+      "mysql",
+      "索引",
+      "b+树",
+      "回表",
+      "事务",
+      "mvcc",
+      "innodb",
+      "myisam",
+      "慢查询",
+      "分表后"
+    ]
+  },
+  {
+    "id": "redis",
+    "keywords": [
+      "redis",
+      "缓存",
+      "热点key",
+      "深分页",
+      "持久化",
+      "rdb",
+      "aof",
+      "zset",
+      "bitmap",
+      "hyperloglog"
+    ]
+  },
+  {
+    "id": "rocketmq",
+    "keywords": [
+      "rocketmq",
+      "事务消息",
+      "顺序消息"
+    ]
+  },
+  {
+    "id": "mybatis",
+    "keywords": [
+      "mybatis",
+      "#{}",
+      "${}",
+      "mapper",
+      "一级缓存",
+      "二级缓存",
+      "resultmap"
+    ]
+  },
+  {
+    "id": "spring-cloud",
+    "keywords": [
+      "spring cloud",
+      "nacos",
+      "gateway",
+      "eureka",
+      "feign",
+      "sentinel",
+      "配置中心",
+      "注册发现"
+    ]
+  },
+  {
+    "id": "java-concurrency",
+    "keywords": [
+      "threadlocal",
+      "线程池",
+      "synchronized",
+      "volatile",
+      "aqs",
+      "lock",
+      "cas",
+      "并发",
+      "死锁",
+      "jmm"
+    ]
+  },
+  {
+    "id": "design-pattern",
+    "keywords": [
+      "设计模式",
+      "单例模式",
+      "工厂模式",
+      "策略模式",
+      "代理模式",
+      "观察者模式",
+      "设计原则"
+    ]
+  },
+  {
+    "id": "spring",
+    "keywords": [
+      "spring",
+      "ioc",
+      "aop",
+      "bean",
+      "自动配置",
+      "事务传播",
+      "循环依赖"
+    ]
+  },
+  {
+    "id": "tomcat",
+    "keywords": [
+      "tomcat",
+      "servlet",
+      "过滤器",
+      "拦截器",
+      "类加载"
+    ]
+  },
+  {
+    "id": "zookeeper",
+    "keywords": [
+      "zookeeper",
+      "zab",
+      "watcher",
+      "脑裂",
+      "cp",
+      "分布式锁"
+    ]
+  },
+  {
+    "id": "rabbitmq",
+    "keywords": [
+      "rabbitmq",
+      "死信队列",
+      "延迟队列",
+      "镜像队列"
+    ]
+  },
+  {
+    "id": "kafka",
+    "keywords": [
+      "kafka",
+      "isr",
+      "重平衡",
+      "分区",
+      "consumer group"
+    ]
+  },
+  {
+    "id": "jvm",
+    "keywords": [
+      "jvm",
+      "gc",
+      "垃圾回收",
+      "oom",
+      "full gc",
+      "类加载",
+      "内存结构",
+      "堆",
+      "元空间",
+      "jstack"
+    ]
+  },
+  {
+    "id": "network",
+    "keywords": [
+      "tcp",
+      "http",
+      "https",
+      "cookie",
+      "session",
+      "token",
+      "跨域",
+      "三次握手",
+      "四次挥手",
+      "网络"
+    ]
+  },
+  {
+    "id": "os",
+    "keywords": [
+      "操作系统",
+      "进程",
+      "线程",
+      "内核态",
+      "用户态",
+      "零拷贝",
+      "epoll",
+      "select",
+      "poll",
+      "cpu"
+    ]
+  },
+  {
+    "id": "dubbo",
+    "keywords": [
+      "dubbo",
+      "rpc",
+      "spi",
+      "负载均衡"
+    ]
+  },
+  {
+    "id": "rag",
+    "keywords": [
+      "rag",
+      "retrieval",
+      "embedding",
+      "向量",
+      "rerank",
+      "重排序",
+      "检索增强",
+      "chunking"
+    ]
+  },
+  {
+    "id": "ai-agent",
+    "keywords": [
+      "agent",
+      "智能体",
+      "react",
+      "tool calling",
+      "mcp",
+      "a2a",
+      "multi-agent",
+      "多智能体",
+      "记忆机制"
+    ]
+  },
+  {
+    "id": "netty",
+    "keywords": [
+      "netty",
+      "粘包",
+      "拆包",
+      "channel",
+      "零拷贝"
+    ]
+  },
+  {
+    "id": "sharding",
+    "keywords": [
+      "分库",
+      "分表",
+      "shardingjdbc",
+      "全局id",
+      "雪花算法",
+      "分片"
+    ]
+  },
+  {
+    "id": "high-concurrency",
+    "keywords": [
+      "高并发",
+      "限流",
+      "熔断",
+      "秒杀",
+      "令牌桶",
+      "漏桶",
+      "乐观锁",
+      "悲观锁"
+    ]
+  },
+  {
+    "id": "high-availability",
+    "keywords": [
+      "高可用",
+      "异地多活",
+      "冷备",
+      "热备",
+      "容灾"
+    ]
+  },
+  {
+    "id": "elasticsearch",
+    "keywords": [
+      "elasticsearch",
+      "倒排索引",
+      "es ",
+      "搜索一致性"
+    ]
+  },
+  {
+    "id": "other",
+    "keywords": []
+  }
+]

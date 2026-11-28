@@ -1,0 +1,159 @@
+{
+  "version": "2.0.0",
+  "sourceDir": "C:/Users/Lollipop/Nutstore/1/Lollipop/面试",
+  "directions": [
+    {
+      "id": "frontend",
+      "name": "前端",
+      "order": 1,
+      "summary": "Vue、前端工程化等前端方向面试题",
+      "matchKeywords": ["前端", "vue", "vue router", "vuex", "pinia", "react", "typescript", "javascript", "css", "html", "vite", "webpack", "前端工程化"],
+      "sectionProfiles": {
+        "part": {
+          "headingLevel": 1,
+          "pattern": "^第(?<order>[一二三四五六七八九十百]+)部分[：:](?<title>.+?)(?:（(?<timeBudget>[^）]+)）)?$",
+          "entryLevel": 2,
+          "entryPattern": "^(?:\\d+[.、](?!\\d)\\s*)?(?<title>.+)$",
+          "entryQuestionOnly": true
+        }
+      }
+    },
+    {
+      "id": "backend",
+      "name": "后端",
+      "order": 2,
+      "summary": "Java 基础、并发、JVM、Spring、数据库、缓存与中间件",
+      "matchKeywords": ["后端", "java", "spring", "mysql", "数据库", "redis", "jvm", "并发", "mybatis", "docker", "elasticsearch", "设计模式"],
+      "sectionProfiles": {
+        "part": {
+          "headingLevel": 1,
+          "pattern": "^第(?<order>[一二三四五六七八九十百]+)部分[：:](?<title>.+?)(?:（(?<timeBudget>[^）]+)）)?$",
+          "entryLevel": 2,
+          "entryPattern": "^(?:\\d+[.、](?!\\d)\\s*)?(?<title>.+)$",
+          "entryQuestionOnly": true
+        }
+      }
+    },
+    {
+      "id": "ai",
+      "name": "AI",
+      "order": 3,
+      "summary": "智能体、RAG、多 Agent 编排与大模型应用",
+      "matchKeywords": ["ai", "agent", "rag", "大模型", "智能体", "mcp"],
+      "sectionProfiles": {
+        "chapter": {
+          "headingLevel": 2,
+          "pattern": "^(?<order>[一二三四五六七八九十百]+)、(?<title>.+?)(?:（(?<tier>Tier\\s*\\d+)）)?$",
+          "entryLevel": 3,
+          "entryPattern": "^(?<index>\\d+(?:\\.\\d+)+)\\s*(?<title>.+)$",
+          "entryQuestionOnly": false
+        },
+        "mock": {
+          "headingLevel": 2,
+          "pattern": "^(?<order>[一二三四五六七八九十百]+)、(?<title>.+)$",
+          "entryLevel": 3,
+          "entryPattern": "^(?<index>\\d+(?:\\.\\d+)+)\\s*【(?<kind>[^】]+)】\\s*(?<title>.+)$",
+          "entryQuestionOnly": false
+        }
+      }
+    },
+    {
+      "id": "scenario",
+      "name": "场景",
+      "order": 4,
+      "summary": "高并发、分布式、项目深挖与系统设计场景题",
+      "matchKeywords": ["场景", "系统设计", "架构与技术选型", "高并发", "秒杀", "分布式", "难题攻克"],
+      "sectionProfiles": {
+        "part": {
+          "headingLevel": 1,
+          "pattern": "^第(?<order>[一二三四五六七八九十百]+)部分[：:](?<title>.+?)(?:（(?<timeBudget>[^）]+)）)?$",
+          "entryLevel": 2,
+          "entryPattern": "^(?:\\d+[.、](?!\\d)\\s*)?(?<title>.+)$",
+          "entryQuestionOnly": true
+        }
+      }
+    }
+  ],
+  "files": [
+    {
+      "file": "1.前端.md",
+      "role": "canonical",
+      "directionId": "frontend",
+      "profile": "part",
+      "matchKeywords": ["前端", "vue"],
+      "enabled": true
+    },
+    {
+      "file": "A-Java全栈工程师面试题.md",
+      "role": "canonical",
+      "directionId": "backend",
+      "profile": "part",
+      "matchKeywords": ["java", "全栈", "第一部分"],
+      "enabled": true
+    },
+    {
+      "file": "2.后端.md",
+      "role": "derived",
+      "directionId": "backend",
+      "profile": "part",
+      "matchKeywords": ["后端", "核心考察领域"],
+      "enabled": true
+    },
+    {
+      "file": "3.AI.md",
+      "role": "canonical",
+      "directionId": "ai",
+      "profile": "chapter",
+      "matchKeywords": ["agent", "智能体", "tier"],
+      "enabled": true
+    },
+    {
+      "file": "Java-AI应用方向模拟面试题.md",
+      "role": "canonical",
+      "directionId": "ai",
+      "profile": "mock",
+      "matchKeywords": ["ai", "react agent", "rag"],
+      "enabled": true
+    },
+    {
+      "file": "4.场景题.md",
+      "role": "derived",
+      "directionId": "scenario",
+      "profile": "part",
+      "matchKeywords": ["场景", "秒杀", "分布式"],
+      "enabled": true
+    },
+    {
+      "file": "A-Java全栈工程师面试题-第1份.md",
+      "role": "derived",
+      "directionId": "backend",
+      "profile": "part",
+      "matchKeywords": ["java", "第1份"],
+      "enabled": true
+    },
+    {
+      "file": "A-Java全栈工程师面试题-第2份.md",
+      "role": "derived",
+      "directionId": "backend",
+      "profile": "part",
+      "matchKeywords": ["java", "第2份"],
+      "enabled": true
+    },
+    {
+      "file": "A-面试重点速查索引-内容抽取.md",
+      "role": "index",
+      "directionId": "backend",
+      "profile": "skip",
+      "matchKeywords": ["速查", "索引"],
+      "enabled": false
+    },
+    {
+      "file": "A-简历技术点深度拆解与面试口述手册.md",
+      "role": "reference",
+      "directionId": "backend",
+      "profile": "skip",
+      "matchKeywords": ["简历", "口述"],
+      "enabled": false
+    }
+  ]
+}

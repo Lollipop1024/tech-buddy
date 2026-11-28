@@ -1,0 +1,10 @@
+{
+  "title": "Tech Buddy 内容控制台",
+  "subtitle": "本地目录 / Markdown → 四方向解析 → 小程序可发布数据集",
+  "sourcesFile": "scripts/sources.json",
+  "sourceDir": "",
+  "previewLimit": 20,
+  "refreshIntervalMs": 1500,
+  "jobHistoryLimit": 50,
+  "jobLogLines": 300
+}

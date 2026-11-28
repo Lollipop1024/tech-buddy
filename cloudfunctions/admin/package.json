@@ -1,9 +1,10 @@
 {
   "name": "admin",
   "version": "1.0.0",
-  "description": "管理台唯一后端入口：统一鉴权 + 文档/题目/解析 action 分发",
+  "description": "唯一后端入口：统一鉴权 + 知识目录读写 + 反馈邮件推送 action 分发",
   "main": "index.js",
   "dependencies": {
+    "nodemailer": "^6.9.16",
     "wx-server-sdk": "~2.6.3"
   }
 }

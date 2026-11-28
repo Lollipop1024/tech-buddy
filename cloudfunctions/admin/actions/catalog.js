@@ -1,0 +1,503 @@
+'use strict'
+/**
+ * 知识目录 action：公开读取 + 管理员发布。
+ *
+ * 存储模型（docs/data-model.md §6）：
+ * - `knowledge_catalog` 单文档 `_id='main'` 保存「骨架」：meta / categories / directions / sections
+ *   以及条目元信息（标题、摘要、标签、序号、方向章节归属），不含正文。
+ * - `knowledge_entries` 集合按方向分片保存正文：文档 `_id='<directionId>'`，
+ *   内容为该方向的条目正文映射。更新单个方向只需覆盖该方向一个文档。
+ *
+ * 正文与骨架分离的原因：正文总量远大于骨架，合并成一个文档会超过云函数 1MB 返回上限；
+ * 按方向分片后每个分片独立可发布，「只更新某方向」也不再需要整包合并。
+ */
+const COLLECTION = 'knowledge_catalog'
+const DOC_ID = 'main'
+const ENTRIES_COLLECTION = 'knowledge_entries'
+const SCHEMA_VERSION = '1.0.0'
+const DIRECTION_IDS = ['frontend', 'backend', 'ai', 'scenario']
+const MAX_DIAGRAMS_PER_ENTRY = 20
+const MAX_DIAGRAM_SVG_CHARS = 256 * 1024
+const DIAGRAM_SVG_PREFIX = 'data:image/svg+xml;charset=utf-8,'
+const HIGHLIGHT_RENDERER_VERSION = '1.0.0'
+const MAX_HIGHLIGHTED_BLOCKS = 50
+/** 单块 token 上限：与构建期 code-highlight.mjs、端上 knowledge.ts 三处对齐 */
+const MAX_HIGHLIGHT_TOKENS = 2000
+const MAX_HIGHLIGHT_TEXT_CHARS = 64 * 1024
+
+const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v)
+const isNonEmpty = (v) => typeof v === 'string' && v.trim().length > 0
+const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
+const isPositiveInt = (v) => Number.isInteger(v) && v >= 1
+
+/** 可选方向数据：非法项跳过，保持旧目录兼容 */
+function normalizeDirections(raw) {
+  if (!Array.isArray(raw)) return undefined
+  return raw
+    .filter((item) => isObject(item) && DIRECTION_IDS.includes(item.id) && isNonEmpty(item.name))
+    .map((item, index) => ({
+      id: item.id,
+      name: item.name,
+      order: isPositiveInt(item.order) ? item.order : index + 1,
+      summary: typeof item.summary === 'string' ? item.summary : '',
+      entryCount: isPositiveInt(item.entryCount) ? item.entryCount : undefined,
+      sectionCount: isPositiveInt(item.sectionCount) ? item.sectionCount : undefined
+    }))
+    .sort((a, b) => a.order - b.order)
+}
+
+/** 可选章节数据：非法项跳过，不参与旧版必填校验 */
+function normalizeSections(raw) {
+  if (!Array.isArray(raw)) return undefined
+  return raw
+    .filter((item) => isObject(item) && isNonEmpty(item.id) && isNonEmpty(item.title) && DIRECTION_IDS.includes(item.directionId))
+    .map((item, index) => ({
+      id: item.id,
+      directionId: item.directionId,
+      title: item.title,
+      order: isPositiveInt(item.order) ? item.order : index + 1,
+      timeBudget: typeof item.timeBudget === 'string' ? item.timeBudget : undefined,
+      tier: typeof item.tier === 'string' ? item.tier : undefined,
+      sourcePath: typeof item.sourcePath === 'string' ? item.sourcePath : undefined,
+      sourceHash: typeof item.sourceHash === 'string' ? item.sourceHash : undefined
+    }))
+    .sort((a, b) => a.order - b.order)
+}
+
+/**
+ * 校验构建期图表产物；非法项跳过而不是拒绝整包，保证旧目录仍可发布。
+ * index 必须唯一且非负，svg 必须是限定前缀的 data URI 且不超过体积上限。
+ */
+function normalizeDiagrams(raw) {
+  if (!Array.isArray(raw)) return undefined
+  const diagrams = []
+  const usedIndexes = new Set()
+  for (const item of raw) {
+    if (!isObject(item)) continue
+    if (!Number.isInteger(item.index) || item.index < 0 || usedIndexes.has(item.index)) continue
+    if (!isNonEmpty(item.sourceHash) || !isNonEmpty(item.rendererVersion)) continue
+    if (typeof item.svg !== 'string' || !item.svg.startsWith(DIAGRAM_SVG_PREFIX)) continue
+    if (item.svg.length > MAX_DIAGRAM_SVG_CHARS) continue
+    if (!isPositiveInt(item.width) || !isPositiveInt(item.height)) continue
+    usedIndexes.add(item.index)
+    diagrams.push({
+      index: item.index,
+      sourceHash: item.sourceHash,
+      rendererVersion: item.rendererVersion,
+      svg: item.svg,
+      width: item.width,
+      height: item.height
+    })
+    if (diagrams.length >= MAX_DIAGRAMS_PER_ENTRY) break
+  }
+  return diagrams.length ? diagrams : undefined
+}
+
+/**
+ * 校验代码高亮产物：只接受纯文本 token 与白名单颜色，非法项跳过而不拒绝整包。
+ */
+function normalizeHighlightedBlocks(raw) {
+  if (!Array.isArray(raw)) return undefined
+  const blocks = []
+  const usedIndexes = new Set()
+  for (const item of raw) {
+    if (!isObject(item)) continue
+    if (!Number.isInteger(item.index) || item.index < 0 || usedIndexes.has(item.index)) continue
+    if (!isNonEmpty(item.lang) || item.rendererVersion !== HIGHLIGHT_RENDERER_VERSION) continue
+    if (!Array.isArray(item.tokens) || !item.tokens.length || item.tokens.length > MAX_HIGHLIGHT_TOKENS) continue
+    const tokens = []
+    let isValid = true
+    for (const token of item.tokens) {
+      if (!isObject(token) || typeof token.text !== 'string') {
+        isValid = false
+        break
+      }
+      if (typeof token.color !== 'string' || !/^#[\da-fA-F]{6}$/.test(token.color)) {
+        isValid = false
+        break
+      }
+      tokens.push({ text: token.text, color: token.color })
+    }
+    if (!isValid || tokens.reduce((sum, token) => sum + token.text.length, 0) > MAX_HIGHLIGHT_TEXT_CHARS) continue
+    usedIndexes.add(item.index)
+    blocks.push({
+      index: item.index,
+      lang: item.lang,
+      tokens,
+      rendererVersion: item.rendererVersion
+    })
+    if (blocks.length >= MAX_HIGHLIGHTED_BLOCKS) break
+  }
+  return blocks.length ? blocks : undefined
+}
+
+/**
+ * 校验并归一化条目骨架（不含正文）。
+ * 正文由 knowledge_entries 分片保存，此处只校验元信息。
+ * @param {unknown} raw 客户端传入的条目
+ * @returns {object} 归一化后的条目骨架
+ */
+function normalizeEntryMeta(item) {
+  if (!isObject(item) || !isNonEmpty(item.id) || !isNonEmpty(item.title)) throw new Error('条目缺少 ID 或标题')
+  if (!isPositiveInt(item.order) || !isPositiveInt(item.minutes)) throw new Error('条目 order/minutes 非法')
+  return {
+    id: item.id,
+    categoryId: typeof item.categoryId === 'string' ? item.categoryId : '',
+    title: item.title,
+    summary: typeof item.summary === 'string' ? item.summary : '',
+    tags: Array.isArray(item.tags) ? item.tags.filter((tag) => typeof tag === 'string') : [],
+    order: item.order,
+    minutes: item.minutes,
+    updatedAt: isDate(item.updatedAt) ? item.updatedAt : '',
+    source: typeof item.source === 'string' ? item.source : '',
+    sourceHash: typeof item.sourceHash === 'string' ? item.sourceHash : undefined,
+    directionId: DIRECTION_IDS.includes(item.directionId) ? item.directionId : undefined,
+    sectionId: typeof item.sectionId === 'string' ? item.sectionId : undefined,
+    sectionTitle: typeof item.sectionTitle === 'string' ? item.sectionTitle : undefined,
+    timeBudget: typeof item.timeBudget === 'string' ? item.timeBudget : undefined,
+    referenceCategoryId: typeof item.referenceCategoryId === 'string' ? item.referenceCategoryId : undefined,
+    diagrams: normalizeDiagrams(item.diagrams),
+    highlightedBlocks: normalizeHighlightedBlocks(item.highlightedBlocks)
+  }
+}
+
+/**
+ * 校验并归一化目录；不通过时抛错，由 index.js 统一转成 success:false。
+ *
+ * 兼容两种入参：
+ * - 新版骨架目录：条目不含正文（answer 可缺省）；
+ * - 旧版整包目录：条目含正文，正文会被剥离并单独发布到分片。
+ * @param {unknown} raw 客户端传入的整包目录
+ * @returns {{meta:object,categories:Array,entries:Array,directions:Array,sections:Array}} 归一化骨架目录
+ */
+function validateCatalog(raw) {
+  if (!isObject(raw)) throw new Error('目录根节点必须是对象')
+  const meta = raw.meta
+  if (!isObject(meta) || !isNonEmpty(meta.title) || !isNonEmpty(meta.description)) {
+    throw new Error('目录 meta 缺少标题或介绍')
+  }
+  if (meta.schemaVersion !== SCHEMA_VERSION) throw new Error('目录版本不兼容')
+  if (!Array.isArray(raw.categories) || !Array.isArray(raw.entries)) {
+    throw new Error('目录缺少 categories 或 entries')
+  }
+
+  const categoryIds = new Set()
+  const categories = raw.categories.map((item) => {
+    if (!isObject(item) || !/^[a-z0-9-]+$/.test(String(item.id || ''))) throw new Error('分类 ID 非法')
+    if (!isNonEmpty(item.name) || !isPositiveInt(item.order)) throw new Error('分类缺少名称或顺序')
+    if (categoryIds.has(item.id)) throw new Error('分类 ID 重复：' + item.id)
+    categoryIds.add(item.id)
+    return {
+      id: item.id,
+      name: item.name,
+      summary: typeof item.summary === 'string' ? item.summary : '',
+      order: item.order,
+      icon: typeof item.icon === 'string' ? item.icon : ''
+    }
+  })
+
+  const entryIds = new Set()
+  const orders = new Map()
+  const entries = raw.entries.map((item) => {
+    const normalized = normalizeEntryMeta(item)
+    if (!categoryIds.has(normalized.categoryId)) throw new Error('条目引用不存在的分类：' + normalized.categoryId)
+    if (entryIds.has(normalized.id)) throw new Error('条目 ID 重复：' + normalized.id)
+    entryIds.add(normalized.id)
+    const used = orders.get(normalized.categoryId) || new Set()
+    if (used.has(normalized.order)) throw new Error('分类内序号重复：' + normalized.categoryId + '/' + normalized.order)
+    used.add(normalized.order)
+    orders.set(normalized.categoryId, used)
+    return normalized
+  })
+
+  return {
+    meta: {
+      title: meta.title,
+      description: meta.description,
+      updatedAt: isDate(meta.updatedAt) ? meta.updatedAt : '',
+      schemaVersion: SCHEMA_VERSION
+    },
+    categories: categories.sort((a, b) => a.order - b.order),
+    entries,
+    directions: normalizeDirections(raw.directions),
+    sections: normalizeSections(raw.sections)
+  }
+}
+
+/**
+ * 从目录中按方向拆分正文。
+ * @param {Array} entries - 归一化后的条目
+ * @returns {Record<string, Record<string, object>>} directionId → (entryId → 正文载荷)
+ */
+function splitAnswersByDirection(entries) {
+  const result = {}
+  for (const entry of entries) {
+    const directionId = entry.directionId || 'backend'
+    if (!result[directionId]) result[directionId] = {}
+    result[directionId][entry.id] = {
+      answer: entry.answer,
+      diagrams: entry.diagrams,
+      highlightedBlocks: entry.highlightedBlocks
+    }
+  }
+  return result
+}
+
+/**
+ * 确保所需集合已创建（幂等）。
+ *
+ * 微信云开发的集合需要先在控制台手动创建，否则读写会抛
+ * -502005 DATABASE_COLLECTION_NOT_EXIST。云函数首次部署后往往忘记建表，
+ * 因此在写入前自动补建；集合已存在时 createCollection 会抛「already exist」，
+ * 捕获后视为成功。
+ * @param {object} db - 云数据库实例
+ * @param {string[]} names - 待确保的集合名列表
+ */
+async function ensureCollections(db, names) {
+  for (const name of names) {
+    try {
+      await db.createCollection(name)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      // 已存在视为成功；其它错误（如权限不足）继续抛出。
+      if (!/exist/i.test(message)) throw error
+    }
+  }
+}
+
+/** 写入路径依赖的集合：骨架、正文分片与审计 */
+const REQUIRED_COLLECTIONS = [COLLECTION, ENTRIES_COLLECTION]
+
+/**
+ * 公开只读：返回已发布的骨架目录；尚未发布时返回 null。
+ * 骨架不含正文，正文由 getEntries 按方向单独拉取。
+ */
+async function getCatalog(event, context) {
+  const res = await context.db.collection(COLLECTION).doc(DOC_ID).get().catch(() => null)
+  const data = res ? res.data : null
+  if (!data) return { success: true, data: null }
+  return {
+    success: true,
+    data: {
+      meta: data.meta,
+      categories: data.categories || [],
+      entries: data.entries || [],
+      directions: data.directions || [],
+      sections: data.sections || []
+    }
+  }
+}
+
+/**
+ * 公开只读：按方向拉取正文分片；该方向未发布时返回空映射。
+ * @param {object} event - 事件体，需带 directionId
+ * @returns {Promise<{success:boolean,data:object}>} directionId → (entryId → 正文载荷)
+ */
+async function getEntries(event, context) {
+  const directionId = String(event.directionId || '')
+  if (!DIRECTION_IDS.includes(directionId)) throw new Error('方向 ID 非法')
+  // 集合尚未创建（首次部署）或该方向未发布时都返回空映射，不向前端抛错。
+  const res = await context.db.collection(ENTRIES_COLLECTION).doc(directionId).get().catch(() => null)
+  const data = res ? res.data : null
+  if (!data) return { success: true, data: { directionId, entries: {} } }
+  return {
+    success: true,
+    data: {
+      directionId,
+      entries: data.entries || {}
+    }
+  }
+}
+
+/**
+ * 管理员写入：校验后覆盖骨架文档与各方向正文分片。
+ * 兼容旧版整包入参：条目中的正文会被剥离并写入对应方向分片。
+ * @param {object} event - 事件体，需带 catalog
+ */
+async function replaceCatalog(event, context) {
+  const raw = event.catalog
+  const validated = validateCatalog(raw)
+  // 旧版整包含正文时在此剥离，正文按方向单独落库。
+  const answers = splitAnswersByDirection(raw.entries)
+  const payload = { ...validated, publishedAt: Date.now() }
+  // 集合不存在（首次部署未建表）时自动补建，避免 -502005 报错。
+  await ensureCollections(context.db, REQUIRED_COLLECTIONS)
+  const collection = context.db.collection(COLLECTION)
+  try {
+    await collection.doc(DOC_ID).set({ data: payload })
+  } catch {
+    // 文档不存在时 set 可能失败，改用 add 显式指定 _id 完成首次发布
+    await collection.add({ data: { _id: DOC_ID, ...payload } })
+  }
+
+  // 正文按方向分片写入：只覆盖本次包涉及的方向，其余方向的分片保持不变。
+  const entriesCollection = context.db.collection(ENTRIES_COLLECTION)
+  for (const [directionId, entries] of Object.entries(answers)) {
+    const shard = { directionId, entries, publishedAt: payload.publishedAt }
+    try {
+      await entriesCollection.doc(directionId).set({ data: shard })
+    } catch {
+      await entriesCollection.add({ data: { _id: directionId, ...shard } })
+    }
+  }
+
+  return {
+    success: true,
+    data: {
+      categories: validated.categories.length,
+      entries: validated.entries.length,
+      directions: Object.keys(answers).length,
+      publishedAt: payload.publishedAt
+    }
+  }
+}
+
+/**
+ * 管理员按方向增量发布：只替换指定方向的分类、章节、条目与正文分片。
+ *
+ * 这是「单独更新某个方向」的能力：其它方向的骨架条目与正文分片原样保留，
+ * 不需要在发布前把全部方向合并成一个整包。
+ * @param {object} event - 事件体，需带 catalog 与 directionId
+ */
+async function replaceDirection(event, context) {
+  const directionId = String(event.directionId || '')
+  if (!DIRECTION_IDS.includes(directionId)) throw new Error('方向 ID 非法')
+  const raw = event.catalog
+  const validated = validateCatalog(raw)
+
+  // 只取属于该方向的骨架内容，避免误覆盖其它方向。
+  const directionEntries = validated.entries.filter((item) => item.directionId === directionId)
+  const directionCategoryIds = new Set(directionEntries.map((item) => item.categoryId))
+  const directionCategories = validated.categories.filter((item) => directionCategoryIds.has(item.id))
+  // 集合不存在（首次部署未建表）时自动补建，避免 -502005 报错。
+  await ensureCollections(context.db, REQUIRED_COLLECTIONS)
+
+  // 读取现有骨架文档，做方向级替换后再整包写回。
+  const collection = context.db.collection(COLLECTION)
+  const current = await collection.doc(DOC_ID).get().catch(() => ({ data: null }))
+  const base = current.data || {}
+  const baseCategories = Array.isArray(base.categories) ? base.categories : []
+  const baseEntries = Array.isArray(base.entries) ? base.entries : []
+  const baseSections = Array.isArray(base.sections) ? base.sections : []
+  const baseDirections = Array.isArray(base.directions) ? base.directions : []
+
+  // 分类与章节一一对应（categoryId 取 sectionId）：按被替换方向整体移除旧内容。
+  const keptCategories = baseCategories.filter((item) => !directionCategoryIds.has(item.id))
+  const keptEntries = baseEntries.filter((item) => item.directionId !== directionId)
+  const keptSections = baseSections.filter((item) => item.directionId !== directionId)
+
+  const mergedCategories = [...keptCategories, ...directionCategories].sort((a, b) => a.order - b.order)
+  const mergedEntries = [...keptEntries, ...directionEntries]
+  const mergedSections = [...keptSections, ...(validated.sections || []).filter((item) => item.directionId === directionId)]
+  // 方向中文名优先取本次包的元信息（解析产物始终自带），云端骨架只是兜底。
+  const mergedDirections = mergeDirectionStats(validated.directions || [], baseDirections, mergedEntries, mergedSections)
+
+  const payload = {
+    meta: base.meta || validated.meta,
+    categories: mergedCategories,
+    entries: mergedEntries,
+    directions: mergedDirections,
+    sections: mergedSections,
+    publishedAt: Date.now()
+  }
+  try {
+    await collection.doc(DOC_ID).set({ data: payload })
+  } catch {
+    await collection.add({ data: { _id: DOC_ID, ...payload } })
+  }
+
+  // 正文分片：只覆盖该方向，其它方向分片保持不变。
+  const answers = splitAnswersByDirection(raw.entries)
+  const shardEntries = answers[directionId] || {}
+  const entriesCollection = context.db.collection(ENTRIES_COLLECTION)
+  const shard = { directionId, entries: shardEntries, publishedAt: payload.publishedAt }
+  try {
+    await entriesCollection.doc(directionId).set({ data: shard })
+  } catch {
+    await entriesCollection.add({ data: { _id: directionId, ...shard } })
+  }
+
+  return {
+    success: true,
+    data: {
+      directionId,
+      categories: directionCategories.length,
+      entries: directionEntries.length,
+      totalEntries: mergedEntries.length,
+      publishedAt: payload.publishedAt
+    }
+  }
+}
+
+/**
+ * 合并方向统计：保留方向中文名等元信息，按合并后的条目与章节重算计数。
+ *
+ * 名称来源优先级：本次发布包 > 云端既有骨架 > 方向 ID（最后手段）。
+ * 解析产物的 directions 自带中文名（前端/后端/AI/场景），首次发布时云端骨架
+ * 还是空的，只看骨架会导致方向卡片显示英文 ID。
+ * @param {Array} incomingDirections - 本次发布包携带的方向元信息（可为空数组）
+ * @param {Array} baseDirections - 云端既有骨架的方向元信息
+ * @param {Array} entries - 合并后的全部条目
+ * @param {Array} sections - 合并后的全部章节
+ * @returns {Array} 方向元信息（含重算后的 entryCount / sectionCount）
+ */
+function mergeDirectionStats(incomingDirections, baseDirections, entries, sections) {
+  const result = DIRECTION_IDS.map((id, index) => {
+    const incoming = (Array.isArray(incomingDirections) ? incomingDirections : [])
+      .find((item) => item && item.id === id)
+    const existing = (Array.isArray(baseDirections) ? baseDirections : [])
+      .find((item) => item && item.id === id)
+    // 中文名优先取本次包（解析产物始终带完整方向元信息），其次云端骨架。
+    const source = incoming || existing
+    const directionEntries = entries.filter((item) => item.directionId === id)
+    const directionSections = sections.filter((item) => item.directionId === id)
+    return {
+      id,
+      name: source && isNonEmpty(source.name) ? source.name : id,
+      order: source && isPositiveInt(source.order) ? source.order : index + 1,
+      summary: source && typeof source.summary === 'string' ? source.summary : '',
+      entryCount: directionEntries.length,
+      sectionCount: directionSections.length
+    }
+  })
+  return result.sort((a, b) => a.order - b.order)
+}
+
+/**
+ * 管理员清空：删除骨架文档与全部方向的正文分片。
+ *
+ * 破坏性操作：云端内容全部移除后，小程序回退展示本地种子。
+ * 必须带 confirm: true 才执行，且无论成败都写 admin_audit 审计。
+ * @param {object} event - 事件体，需带 { confirm: true }
+ */
+async function clearCatalog(event, context) {
+  if (event.confirm !== true) throw new Error('清空操作必须显式确认（confirm: true）')
+  const removed = { catalog: false, directions: [] }
+  // 删骨架：文档不存在时视为已清空，不报错。
+  await context.db.collection(COLLECTION).doc(DOC_ID).remove().catch(() => null)
+  removed.catalog = true
+  // 删全部方向的正文分片：集合缺失或文档不存在都视为已清空。
+  for (const directionId of DIRECTION_IDS) {
+    const res = await context.db.collection(ENTRIES_COLLECTION).doc(directionId).remove().catch(() => null)
+    if (res && res.stats && res.stats.removed > 0) removed.directions.push(directionId)
+  }
+  return {
+    success: true,
+    data: {
+      removed,
+      clearedAt: Date.now()
+    }
+  }
+}
+
+module.exports = {
+  getCatalog,
+  getEntries,
+  replaceCatalog,
+  replaceDirection,
+  clearCatalog,
+  validateCatalog,
+  splitAnswersByDirection,
+  ensureCollections,
+  REQUIRED_COLLECTIONS
+}

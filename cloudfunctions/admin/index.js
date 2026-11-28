@@ -1,55 +1,52 @@
 'use strict'
-// 云函数 admin —— 唯一后端入口（§4.12.2 / §4.12.5）
-// 本文件只负责：初始化、鉴权、action 路由分发。业务逻辑见 actions/。
-// 安全模型：身份只取 cloud.getWXContext().OPENID（微信会话注入，客户端无法伪造）。
-// 数据层：微信云开发 NoSQL 文档库（cloud.database()），目标环境 tech-buddy（微信体验版）。
+/**
+ * 云函数 admin —— 唯一后端入口。
+ * 只负责初始化、鉴权与 action 路由；目录逻辑见 actions/catalog.js。
+ * 身份仅取 cloud.getWXContext().OPENID（客户端无法伪造）。
+ */
 const cloud = require('wx-server-sdk')
-const documentActions = require('./actions/document')
-const questionActions = require('./actions/question')
-const { replaceBundle } = require('./actions/replaceBundle')
+const catalogActions = require('./actions/catalog')
+const feedbackActions = require('./actions/feedback')
+const notifyActions = require('./actions/notify')
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 const db = cloud.database()
 
-// 环境变量（云开发控制台配置，不进代码包）
-const DEV_BYPASS = process.env.ADMIN_DEV_BYPASS === '1' // 仅开发环境置 1，上线前必须关闭
+// 开发期置 1 跳过鉴权；生产必须关闭并配置 ADMIN_OPENID（二选一，不可同时生效）
+const DEV_BYPASS = process.env.ADMIN_DEV_BYPASS === '1'
 const ADMIN_OPENID = process.env.ADMIN_OPENID || ''
 
 const currentOpenid = () => cloud.getWXContext().OPENID || ''
 
 function isAdmin() {
   if (DEV_BYPASS) return true
-  return !!ADMIN_OPENID && currentOpenid() === ADMIN_OPENID
+  return Boolean(ADMIN_OPENID) && currentOpenid() === ADMIN_OPENID
 }
 
-// 非管理员调用写审计日志（不提示、不泄漏接口信息）
+/** 非管理员写操作写审计，不向客户端暴露权限细节 */
 async function audit(action) {
   try {
     await db.collection('admin_audit').add({
       data: { action, openid: currentOpenid(), ts: Date.now() }
     })
-  } catch (e) {
-    console.warn('[admin] audit write failed', e)
+  } catch (error) {
+    console.warn('[admin] audit write failed', error)
   }
 }
 
-// 首次绑定辅助：ADMIN_OPENID 尚未配置时，把第一个带有效 openid 的调用者的 openid 写入审计集合，
-// 便于在开发者工具「数据库 → admin_audit」中查到后回填 ADMIN_OPENID 并关闭 ADMIN_DEV_BYPASS。
-// 一旦 ADMIN_OPENID 已配置即停止写入，避免重复刷集合。
+/** 首次绑定辅助：未配置 ADMIN_OPENID 时记录调用者 openid 供回填 */
 async function recordBootstrapOpenid() {
   if (ADMIN_OPENID) return
   const openid = currentOpenid()
   if (!openid) return
   try {
-    await db.collection('admin_audit').add({
-      data: { action: 'bootstrap', openid, ts: Date.now() }
-    })
-  } catch (e) {
-    console.warn('[admin] bootstrap record failed', e)
+    await db.collection('admin_audit').add({ data: { action: 'bootstrap', openid, ts: Date.now() } })
+  } catch (error) {
+    console.warn('[admin] bootstrap record failed', error)
   }
 }
 
-// 只读：不返回任何管理员名单，仅返回布尔；未配置时返回调用者自己的 openid 供初始化
+/** 只读：仅返回布尔与初始化提示，不返回管理员名单 */
 function checkAdmin() {
   if (DEV_BYPASS) return { isAdmin: true, openid: currentOpenid() }
   if (ADMIN_OPENID) return { isAdmin: isAdmin(), openid: currentOpenid() }
@@ -57,52 +54,62 @@ function checkAdmin() {
   return { isAdmin: false, needsSetup: true, openid: currentOpenid() }
 }
 
-const buildContext = () => ({
-  cloud,
-  db,
-  docs: db.collection('documents'),
-  questions: db.collection('questions')
-})
+const buildContext = () => ({ cloud, db, actions: { ensureCollections: catalogActions.ensureCollections } })
 
-// 免鉴权白名单：仅只读 / 计算类 action；任何写操作都不在此列
-const PUBLIC_ACTIONS = new Set(['checkAdmin', 'listPublishedQuestions', 'askAI', 'getPublishedBundle'])
+// 免鉴权白名单：目录只读 + 反馈公开提交/自查；反馈的读取与处理仍限管理员
+const PUBLIC_ACTIONS = new Set(['checkAdmin', 'getCatalog', 'getEntries', 'submitFeedback', 'getMyFeedback'])
+
+// 普通用户提交反馈不应触发管理员 openid 探测审计，避免审计表被反馈流量污染
+const BOOTSTRAP_SKIP_ACTIONS = new Set(['submitFeedback', 'getMyFeedback'])
 
 const ROUTES = {
   checkAdmin: () => ({ success: true, data: checkAdmin() }),
-  listPublishedQuestions: (event, c) => questionActions.listPublishedQuestions(event, c),
-  // §5.2 MVP 待接入：保持统一调用形状，返回明确结果而非不存在的 HTTP 端点
-  askAI: () => ({ success: false, message: 'AI 功能待接入（§5.2）' }),
-
-  // 公开只读：小程序用户页读取已上传数据集（最新整包 bundle）
-  getPublishedBundle: (event, c) => documentActions.getPublishedBundle(event, c),
-  listDocuments: (event, c) => documentActions.listDocuments(event, c),
-  // 解析收敛后：admin-tool 导出 bundle 上传，整包覆盖写库（云端不再解析）
-  replaceBundle: (event, c) => replaceBundle(event, c),
-  renameDocument: (event, c) => documentActions.renameDocument(event, c),
-  setDocumentStatus: (event, c) => documentActions.setDocumentStatus(event, c),
-  removeDocument: (event, c) => documentActions.removeDocument(event, c),
-
-  listQuestions: (event, c) => questionActions.listQuestions(event, c),
-  updateQuestion: (event, c) => questionActions.updateQuestion(event, c)
+  getCatalog: (event, context) => catalogActions.getCatalog(event, context),
+  getEntries: (event, context) => catalogActions.getEntries(event, context),
+  replaceCatalog: (event, context) => catalogActions.replaceCatalog(event, context),
+  replaceDirection: (event, context) => catalogActions.replaceDirection(event, context),
+  clearCatalog: (event, context) => catalogActions.clearCatalog(event, context),
+  submitFeedback: (event, context) => feedbackActions.submitFeedback(event, context),
+  getMyFeedback: (event, context) => feedbackActions.getMyFeedback(event, context),
+  getFeedback: (event, context) => feedbackActions.getFeedback(event, context),
+  updateFeedbackStatus: (event, context) => feedbackActions.updateFeedbackStatus(event, context)
 }
 
+// 破坏性 action 清单：成功执行后额外写审计，保证可追溯
+const DESTRUCTIVE_ACTIONS = new Set(['clearCatalog'])
+
 exports.main = async (event) => {
+  // 定时触发器：flush 待发队列并汇总发送邮件。
+  // 定时器事件没有 action 也没有用户身份，必须在鉴权与 action 路由之前处理。
+  if (event && event.Type === 'Timer') {
+    try {
+      return { success: true, data: await notifyActions.flush(buildContext()) }
+    } catch (error) {
+      console.error('[admin] timer flush failed', error)
+      return { success: false, message: error instanceof Error ? error.message : 'timer failed' }
+    }
+  }
+
   const action = event && event.action
   if (!action || !ROUTES[action]) return { success: false }
 
-  // —— 安全边界：非白名单 action 一律强制鉴权 ——
   if (!PUBLIC_ACTIONS.has(action) && !isAdmin()) {
     await audit(action)
-    return { success: false } // 静默失败，不提示「非管理员」
+    return { success: false }
   }
 
-  // 开发期首次调用记录 openid，便于回填 ADMIN_OPENID（见 recordBootstrapOpenid；ADMIN_OPENID 配置后自动停止）
-  await recordBootstrapOpenid()
+  if (!BOOTSTRAP_SKIP_ACTIONS.has(action)) await recordBootstrapOpenid()
 
   try {
-    return await ROUTES[action](event, buildContext())
-  } catch (e) {
-    console.error('[admin] action failed', action, e)
-    return { success: false, message: 'action failed' }
+    const result = await ROUTES[action](event, buildContext())
+    // 破坏性操作无论成败都留痕（reject 场景走 catch 分支的 audit）
+    if (DESTRUCTIVE_ACTIONS.has(action) && result && result.success) {
+      await audit(action)
+    }
+    return result
+  } catch (error) {
+    console.error('[admin] action failed', action, error)
+    if (DESTRUCTIVE_ACTIONS.has(action)) await audit(action)
+    return { success: false, message: error instanceof Error ? error.message : 'action failed' }
   }
 }

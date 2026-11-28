@@ -1,0 +1,76 @@
+// 阅读日历：7 列网格；compact 两行摘要，month 整月视图。
+// 颜色只取主题变量，热力用透明度分级，避免为三主题维护多套色值。
+.calendar {
+  width: 100%;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px 4px;
+}
+
+// 首页摘要：格子更矮，只放日期与细条，不侵占主内容空间。
+.compact .cell {
+  min-height: 36px;
+}
+
+// 我的页整月：格子略高，便于逐日查看。
+.month .cell {
+  min-height: 46px;
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 8px;
+}
+
+// 今天用主色浅底描边，跨主题复用 --primary-soft。
+.today {
+  background: var(--primary-soft, #eef2ff);
+  box-shadow: inset 0 0 0 1px var(--primary, #4f46e5);
+}
+
+.label {
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--text-sub, #6b7280);
+  font-variant-numeric: tabular-nums;
+}
+
+.dot {
+  width: 70%;
+  min-width: 12px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--primary, #4f46e5);
+}
+
+// 月初占位：保留格子宽度但不渲染内容，保证周对齐。
+.blank {
+  min-height: 36px;
+}
+
+.weekRow {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.weekLabel {
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-weak, #9ca3af);
+}
+
+@media (min-width: 640px) {
+  .grid,
+  .weekRow {
+    gap: 8px 6px;
+  }
+}

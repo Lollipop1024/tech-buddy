@@ -1,0 +1,97 @@
+// 方向卡片：移动端单列、平板两列、桌面四列；进度轨道使用主题令牌。
+// 卡片自动使用当前方向的行内 CSS 变量（--dir-*），与其他卡片形成差异化色彩。
+.card {
+  padding: 16px;
+  border: 1px solid var(--dir-soft-border, var(--border, #e5e7eb));
+  border-radius: 16px;
+  background: var(--surface, #fff);
+  cursor: pointer;
+  transition:
+    transform 0.18s cubic-bezier(0.22, 0.61, 0.36, 1),
+    box-shadow 0.18s ease;
+}
+
+.card:active {
+  transform: scale(0.98);
+  box-shadow: var(--shadow, 0 4rpx 24rpx rgba(31, 41, 55, 0.06));
+}
+
+.iconTile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: var(--dir-soft, var(--primary-soft, #eef2ff));
+}
+
+.icon {
+  width: 22px;
+  height: 22px;
+}
+
+.count {
+  flex-shrink: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--dir, var(--primary, #4f46e5));
+}
+
+.fill {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--dir, var(--success, #10b981));
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text, #1f2937);
+}
+
+.summary {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-sub, #6b7280);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track {
+  height: 6px;
+  margin-top: 14px;
+  border-radius: 3px;
+  background: var(--surface-2, #f9fafb);
+  overflow: hidden;
+}
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-sub, #6b7280);
+}
+
+@media (min-width: 640px) {
+  .card {
+    padding: 18px;
+  }
+}

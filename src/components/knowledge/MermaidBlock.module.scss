@@ -1,0 +1,94 @@
+// Mermaid 图表块：外框与正文卡片同色系，图内白底由 SVG 自身绘制，暗色主题下仍可读。
+.block {
+  margin: 14px 0;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface, #fff);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  background: var(--surface-2, #f9fafb);
+}
+
+.hint {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-sub, #6b7280);
+}
+
+.action {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--primary, #4f46e5);
+}
+
+// 默认按容器宽度等比缩放；容器两侧留白由页面 .main 的 16px 提供。
+.fitImage {
+  display: block;
+  width: 100%;
+}
+
+.scroller {
+  width: 100%;
+}
+
+.originalImage {
+  display: block;
+}
+
+.placeholder {
+  margin: 14px 0;
+  padding: 24px 12px;
+  border: 1px dashed var(--border, #e5e7eb);
+  border-radius: 12px;
+  text-align: center;
+}
+
+.placeholderText {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-weak, #9ca3af);
+}
+
+.toggle {
+  padding: 8px 10px;
+  border-top: 1px solid var(--border, #e5e7eb);
+}
+
+.toggleText {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--primary, #4f46e5);
+}
+
+// 源码降级区：小程序端用 ScrollView 实现横向滚动，不依赖 CSS overflow-x。
+// 底色与 AnswerContent 的代码块一致（参考手册 pre 的深蓝板岩 #1E293B）。
+.codeScroller {
+  width: 100%;
+  padding: 12px;
+  background: var(--code-block-bg, #1e293b);
+}
+
+.codeInner {
+  display: inline-block;
+}
+
+.codeLang {
+  display: block;
+  margin-bottom: 6px;
+  color: #94a3b8;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.codeText {
+  color: var(--code-block-color, #e2e8f0);
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre;
+}

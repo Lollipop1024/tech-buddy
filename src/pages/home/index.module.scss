@@ -1,364 +1,526 @@
-// 首页（Pixso 2:1）专属样式；所有数值均为设计稿 px，经 d.r() 换算为 rpx
-@use '../../styles/design.scss' as d;
+// 首页 v2：移动端单列，桌面端方向区与日历区并排。
+// 卡片与按钮统一复用 styles/interactions.scss 的 mixin，避免各页风格漂移。
+@use '../../styles/interactions.scss' as ui;
 
-.page {
-  width: 100%;
-}
-
-// ---- 头部：状态栏 44 + 标题行 40 + 底部 20，白底 ----
-.header {
-  width: 100%;
-  padding-bottom: d.r(20);
-  background-color: d.$surface;
-  @include d.column;
-}
-
-.titleRow {
-  width: 100%;
-  height: d.r(40);
-  padding: 0 d.r(20);
-  @include d.row;
-  justify-content: space-between;
-}
-
-.titleLeft {
-  @include d.row;
-}
-
-.avatar {
-  width: d.r(40);
-  height: d.r(40);
-  border-radius: d.r(20);
-  background-color: d.$primary-soft;
-}
-
-.greetingBox {
-  width: d.r(108);
-  margin-left: d.r(10);
-  @include d.column;
-}
-
-.greeting {
-  @include d.text(12, 400, d.$muted);
-}
-
-.nickname {
-  margin-top: d.r(2);
-  @include d.text(17, 700);
-}
-
-.actionRow {
-  @include d.row;
-}
-
-.roundBtn {
+.hero {
   position: relative;
-  @include d.round-button(34);
+  overflow: hidden;
+  padding: 24px 22px 22px;
+  border-radius: 24px;
+  background: var(--hero-gradient, linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%));
+  color: #fff;
+  box-shadow: 0 12px 32px rgba(31, 41, 55, 0.18);
 }
 
-.roundBtnGap {
-  margin-left: d.r(8);
-}
-
-.roundIcon {
-  width: d.r(18);
-  height: d.r(18);
-}
-
-.redDot {
+// 柔光装饰：两层径向渐变替代旧式硬边大圆。纯装饰、无交互、不承载信息。
+.heroGlow {
   position: absolute;
-  left: d.r(22);
-  top: d.r(6);
-  width: d.r(7);
-  height: d.r(7);
+  right: -70px;
+  top: -90px;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 70%);
+  pointer-events: none;
+  z-index: 0;
 }
 
-// ---- 内容区：16/20 内边距、区块间距 20、底部为 tabBar 留白 ----
-.content {
-  width: 100%;
-  padding: d.r(16) d.r(20) d.r(110);
-  @include d.column;
+.heroGlowSoft {
+  position: absolute;
+  right: 40px;
+  bottom: -110px;
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 70%);
+  pointer-events: none;
+  z-index: 0;
 }
 
-.block {
-  width: 100%;
-  margin-bottom: d.r(20);
+// 日期胶囊：小圆点 + 日期，弱化装饰感、强化信息层级。
+.dateLine {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 12px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.86);
 }
 
-.blockHead {
-  margin-bottom: d.r(12);
+.dateDot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  flex-shrink: 0;
 }
 
-// ---- 学习概览卡：167 = 18*2 + 54 + 16 + 8 + 16 + 37 ----
-.overviewCard {
-  width: 100%;
-  height: d.r(167);
-  padding: d.r(18);
-  @include d.card(18);
-  @include d.column;
+// 问候语：内容不变，用细竖线轻声引入，避免称呼与建议生硬并排。
+.greeting {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  margin-top: 16px;
 }
 
-.overviewTop {
-  width: 100%;
-  height: d.r(54);
-  @include d.row;
-  justify-content: space-between;
+.greetingBar {
+  width: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.55);
+  flex-shrink: 0;
+}
+
+.greetingText {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.7;
+  color: rgba(255, 255, 255, 0.96);
+}
+
+.title {
+  position: relative;
+  z-index: 1;
+  display: block;
+  margin-top: 14px;
+  @include ui.type-hero;
+  line-height: 1.3;
+}
+
+.description {
+  position: relative;
+  z-index: 1;
+  display: block;
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.todayStats {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  margin-top: 20px;
+}
+
+.todayStat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   align-items: center;
 }
 
-.todayBox {
-  @include d.column;
+// 统计分隔线：三列等宽，用发丝线替代大间距，排版更精致。
+.statDivider {
+  width: 1px;
+  height: 28px;
+  background: rgba(255, 255, 255, 0.2);
+  flex-shrink: 0;
+}
+
+.todayValue {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .todayLabel {
-  @include d.text(12, 400, d.$secondary);
+  margin-top: 4px;
+  @include ui.type-caption;
+  color: rgba(255, 255, 255, 0.8);
 }
 
-.todayValueRow {
-  margin-top: d.r(6);
-  @include d.row;
-  align-items: flex-end;
+// 云端降级提示：面向用户的可读文案，提高与卡片背景的对比。
+.notice {
+  position: relative;
+  z-index: 1;
+  display: block;
+  margin-top: 14px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.24);
+  font-size: 13px;
+  line-height: 1.6;
+  color: #fff;
 }
 
-.todayDone {
-  line-height: 110%;
-  @include d.text(30, 700);
-}
-
-.todayTotal {
-  margin-left: d.r(4);
-  @include d.text(13, 400, d.$muted);
-}
-
-.checkinTag {
-  height: d.r(24);
-  padding: 0 d.r(10);
-  border-radius: d.r(12);
-  background-color: d.$primary-soft;
-  @include d.row;
-  justify-content: center;
-}
-
-.checkinText {
-  @include d.text(11, 600, d.$primary);
-}
-
-.overviewTrack {
-  margin-top: d.r(16);
-}
-
-.statsRow {
-  width: 100%;
-  margin-top: d.r(16);
-  @include d.row;
-  justify-content: space-between;
-}
-
-.statItem {
-  @include d.column;
-  align-items: flex-start;
-}
-
-.statValue {
-  @include d.text(16, 700);
-}
-
-.statLabel {
-  margin-top: d.r(3);
-  @include d.text(11, 400, d.$muted);
-}
-
-// ---- 三个快捷入口：101px 白卡，横向 10px 间距 ----
-.quickRow {
-  width: 100%;
-  margin-bottom: d.r(20);
-  @include d.row;
-}
-
-.quickCard {
-  flex: 1;
-  height: d.r(101);
-  padding: d.r(14);
-  @include d.card(16);
-  @include d.column;
-  align-items: flex-start;
-}
-
-.quickGap {
-  margin-right: d.r(10);
-}
-
-.quickIconBox {
-  width: d.r(32);
-  height: d.r(32);
-  margin-bottom: d.r(10);
-  border-radius: d.r(10);
-  background-color: d.$primary-soft;
-  @include d.row;
-  justify-content: center;
-}
-
-.quickIcon {
-  width: d.r(17);
-  height: d.r(17);
-}
-
-.quickTitle {
-  @include d.text(13, 700);
-}
-
-.quickSub {
-  margin-top: d.r(2);
-  @include d.text(10, 400, d.$muted);
-}
-
-// ---- 继续学习卡：100px，72px 封面 + 文案 + 蓝色播放钮 ----
-.continueCard {
-  width: 100%;
-  height: d.r(100);
-  padding: d.r(14);
-  @include d.card(18);
-  @include d.row;
-}
-
-.cover {
-  width: d.r(72);
-  height: d.r(72);
-  border-radius: d.r(12);
-  background-color: d.$primary-soft;
-}
-
-.continueInfo {
-  flex: 1;
-  margin-left: d.r(14);
-  @include d.column;
-}
-
-.continueTop {
-  width: 100%;
-  height: d.r(35);
-  @include d.row;
-  justify-content: space-between;
+// 搜索入口：首页不内嵌输入框，整行跳转专题页搜索，视觉保持输入框样式以便识别。
+.searchEntry {
+  display: flex;
   align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 14px;
+  background: var(--surface, #fff);
+  @include ui.pressable;
 }
 
-.continueText {
+.searchPlaceholder {
+  font-size: 14px;
+  color: var(--text-weak, #9ca3af);
+}
+
+// 今日推荐卡：与阅读记录卡完全同款白卡，唯一区别是内部主行动按钮。
+.dailyCard {
+  @include ui.surface-card;
+  margin-top: 16px;
+}
+
+.dailyHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dailyLabel {
+  @include ui.card-label;
+}
+
+.dailyShuffle {
+  @include ui.btn-secondary;
+  min-width: 72px;
+  min-height: 32px;
+  font-size: 13px;
+}
+
+// 主文案是题目标题，最多两行；摘要与来源另起副文案，杜绝把答案表格塞进卡片。
+.dailyPoint {
+  display: -webkit-box;
+  margin-top: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.65;
+  color: var(--text, #1f2937);
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.dailySummary {
+  display: -webkit-box;
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-sub, #6b7280);
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+// 来源信息行：来源徽标在左，元信息在右；窄屏时自动换行，两行都不截断来源名。
+.dailySourceRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 10px;
+}
+
+// 来源徽标：浅主色底 + 图标，明确标识「出处」，与章节/时长等元信息区分层级。
+.dailySourceBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--primary-soft, #eef2ff);
+  color: var(--primary, #4f46e5);
+}
+
+.dailySourceLabel {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--primary, #4f46e5);
+}
+
+// 元信息：弱化处理，作为来源之外的补充上下文。
+.dailyMeta {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-sub, #6b7280);
+}
+
+.dailyPrimary {
+  @include ui.btn-primary;
+  width: 100%;
+  margin-top: 14px;
+}
+
+// 当前阅读记录：与今日推荐卡同款白卡，右侧三个按钮共用统一按钮 mixin。
+.continue {
+  @include ui.surface-card;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.continueBody {
   flex: 1;
-  @include d.column;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.sectionLabel {
+  @include ui.card-label;
+  display: block;
 }
 
 .continueTitle {
-  overflow: hidden;
-  white-space: nowrap;
-  @include d.text(14, 700);
+  display: block;
+  margin-top: 6px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--text, #1f2937);
 }
 
+// 章节与篇数快照：让用户不点进去也知道上次读到哪里。
 .continueMeta {
-  margin-top: d.r(4);
-  overflow: hidden;
-  white-space: nowrap;
-  @include d.text(11, 400, d.$muted);
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-sub, #6b7280);
 }
 
-.playBtn {
+.continueActions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
   flex-shrink: 0;
-  width: d.r(30);
-  height: d.r(30);
-  margin-left: d.r(8);
-  border-radius: d.r(15);
-  background-color: d.$primary;
-  @include d.row;
+}
+
+.continueAction {
+  @include ui.btn-primary;
+  min-width: 72px;
+}
+
+.textAction {
+  @include ui.btn-secondary;
+  min-width: 72px;
+  font-size: 13px;
+}
+
+.overview {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin-top: 24px;
+}
+
+.directionPane,
+.calendarPane {
+  min-width: 0;
+}
+
+.section {
+  margin-top: 24px;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+// 区块标题统一字阶与主色，标题前的小图标增强分区识别，与主题风格匹配
+.sectionTitle {
+  @include ui.type-section;
+}
+
+.sectionIcon {
+  display: flex;
+  align-items: center;
   justify-content: center;
+  width: 18px;
+  height: 18px;
+  color: var(--primary, #4f46e5);
+  flex-shrink: 0;
 }
 
-.playIcon {
-  width: d.r(13);
-  height: d.r(13);
+.sectionMore {
+  @include ui.btn-link;
+  // 有图标时把右侧操作推到行尾，标题保持左对齐
+  margin-left: auto;
 }
 
-.continueTrack {
+// 回头看看的说明文字：明确它不是任务，只是历史条目的重新呈现。
+.sectionHint {
+  display: block;
+  margin: -4px 0 10px;
+  font-size: 12px;
+  color: var(--text-sub, #6b7280);
+}
+
+.grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+// 卡片宽度必须由具体类名控制：编译产物会丢弃 .grid > * 通配规则。
+.gridItem {
   width: 100%;
-  height: d.r(5);
-  margin-top: d.r(8);
-  border-radius: d.r(5);
-  background-color: d.$track;
+  box-sizing: border-box;
+}
+
+.calendarCard {
+  @include ui.surface-card;
+  padding: 14px;
+}
+
+.calendarSummary {
+  display: block;
+  margin-top: 10px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--text-sub, #6b7280);
+}
+
+.list {
+  @include ui.surface-card;
+  padding: 0;
   overflow: hidden;
 }
 
-.continueFill {
-  height: 100%;
-  border-radius: d.r(5);
-  background-color: d.$primary;
-}
-
-// ---- 面试高频：75px 卡，左侧 4px 色条 + 标题 + 进度 ----
-.recommendList {
-  width: 100%;
-}
-
-.recommendCard {
-  width: 100%;
-  height: d.r(75);
-  padding: d.r(14);
-  margin-bottom: d.r(10);
-  @include d.card(16);
-  @include d.row;
-}
-
-.recommendBar {
-  width: d.r(4);
-  height: d.r(44);
-  margin-right: d.r(12);
-  border-radius: d.r(2);
-  background-color: d.$primary;
-}
-
-.barGreen {
-  background-color: d.$success;
-}
-
-.recommendInfo {
-  flex: 1;
-  height: d.r(47);
-  @include d.column;
-}
-
-.recommendTitle {
-  overflow: hidden;
-  white-space: nowrap;
-  @include d.text(14, 700);
-}
-
-.recommendMetaRow {
-  width: 100%;
-  margin-top: d.r(6);
-  @include d.row;
+// 最近更新入口：与内容卡同款白卡，整行可点，箭头与主按钮同色。
+.updateEntry {
+  @include ui.surface-card;
+  @include ui.pressable;
+  display: flex;
+  align-items: center;
   justify-content: space-between;
+  gap: 12px;
+  margin-top: 24px;
 }
 
-.recommendMeta {
-  @include d.text(11, 400, d.$muted);
+// 图标槽：36×36 主色浅底圆角方块，与全站 ThemeIcon 体系对齐（md=22 图标）。
+.updateIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--primary-soft, #eef2ff);
+  flex-shrink: 0;
 }
 
-.recommendPercent {
-  @include d.text(11, 600, d.$primary);
+.updateBody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
 }
 
-.recommendTrack {
-  width: 100%;
-  height: d.r(4);
-  margin-top: d.r(6);
-  border-radius: d.r(4);
-  background-color: d.$track;
-  overflow: hidden;
+.updateTitle {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text, #1f2937);
 }
 
-.recommendFill {
-  height: 100%;
-  border-radius: d.r(4);
-  background-color: d.$primary;
+.updateDesc {
+  font-size: 12px;
+  color: var(--text-sub, #6b7280);
 }
 
-.fillGreen {
-  background-color: d.$success;
+.updateArrow {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--primary, #4f46e5);
+}
+
+// 目录加载反馈：错误卡（危险浅底）与骨架屏占位，避免空白等待
+.errorCard {
+  margin-top: 16px;
+  padding: 20px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 16px;
+  background: var(--danger-soft, #fee2e2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.errorText {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--danger, #ef4444);
+}
+
+.retryBtn {
+  @include ui.btn-primary;
+  min-width: 120px;
+}
+
+.loadingArea {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.footnote {
+  margin-top: 24px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-sub, #6b7280);
+}
+
+@media (min-width: 640px) {
+  .gridItem {
+    width: calc(50% - 6px);
+  }
+}
+
+@media (min-width: 1024px) {
+  .hero {
+    padding: 32px 36px;
+  }
+
+  .description {
+    max-width: 72ch;
+  }
+
+  .title {
+    font-size: 32px;
+  }
+
+  .overview {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .directionPane,
+  .calendarPane {
+    flex: 1;
+  }
+
+  .calendarPane {
+    max-width: 380px;
+  }
+
+  .gridItem {
+    width: calc(50% - 6px);
+  }
 }

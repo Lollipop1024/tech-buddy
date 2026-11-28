@@ -1,0 +1,392 @@
+/**
+ * 知识库 Hooks：页面唯一数据入口。
+ *
+ * 目录是只读服务端数据，模块级缓存一次加载，所有 hook 实例共享；
+ * 收藏与阅读历史是可写本地用户态，共享外部存储 + 订阅广播，
+ * 避免同页多个 hook 持有不同副本（docs/tech-buddy-plan.md §4）。
+ */
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  buildCategoryViews,
+  buildDirectionViews,
+  buildSectionViews,
+  clearAnswersCache,
+  clearReadingProgress,
+  findDirection,
+  findEntry,
+  findSection,
+  getCatalogStats,
+  getCategoryEntries,
+  getDirectionEntries,
+  getNeighborEntries,
+  getSectionEntries,
+  loadCatalog,
+  loadDirectionAnswers,
+  loadUserKnowledgeState,
+  LOCAL_OWNER_KEY,
+  recordRead,
+  saveUserKnowledgeState,
+  searchEntries,
+  toggleFavorite,
+  upsertReadingProgress,
+  clearHistory
+} from '@/services/knowledge'
+import type { CatalogResult } from '@/services/knowledge'
+import { useUserStore } from '@/store/user'
+import type {
+  CatalogLoadInfo,
+  CatalogStats,
+  CategoryView,
+  DirectionId,
+  DirectionView,
+  KnowledgeEntry,
+  ReadingProgress,
+  SectionView,
+  SortMode,
+  UserKnowledgeState
+} from '@/types/knowledge'
+
+/** 模块级目录缓存：页面切换不重复拉取云端 */
+let catalogPromise: Promise<CatalogResult> | null = null
+
+function getCatalogPromise(force = false): Promise<CatalogResult> {
+  if (!catalogPromise || force) catalogPromise = loadCatalog()
+  return catalogPromise
+}
+
+/**
+ * 生效目录与加载诊断；页面据此展示「云端 / 本地示例」提示。
+ */
+export function useCatalog() {
+  const [result, setResult] = useState<CatalogResult | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<Error | null>(null)
+
+  const refresh = useCallback(() => {
+    setIsLoading(true)
+    setError(null)
+    // 目录刷新后正文缓存可能过期，一并清空避免展示旧版本正文。
+    clearAnswersCache()
+    getCatalogPromise(true)
+      .then((next) => setResult(next))
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason : new Error('目录加载失败')))
+      .finally(() => setIsLoading(false))
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    getCatalogPromise()
+      .then((next) => {
+        if (active) setResult(next)
+      })
+      .catch((reason: unknown) => {
+        if (active) setError(reason instanceof Error ? reason : new Error('目录加载失败'))
+      })
+      .finally(() => {
+        if (active) setIsLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const catalog = result?.catalog ?? null
+  const info: CatalogLoadInfo = result?.info ?? { source: 'local', warning: null }
+  const stats = useMemo<CatalogStats | null>(() => (catalog ? getCatalogStats(catalog) : null), [catalog])
+  return { catalog, info, stats, isLoading, error, refresh }
+}
+
+/**
+ * 首页/专题页共用的分类视图与派生统计。
+ */
+export function useCategoryViews() {
+  const { catalog, info, stats, isLoading, error, refresh } = useCatalog()
+  const views = useMemo<CategoryView[]>(() => (catalog ? buildCategoryViews(catalog) : []), [catalog])
+  return { catalog, views, info, stats, isLoading, error, refresh }
+}
+
+/**
+ * 单个专题的条目列表。
+ * @param categoryId - 分类 ID，为空时返回空数组
+ * @param sort - 按序号或按更新时间
+ */
+export function useCategoryEntries(categoryId: string, sort: SortMode = 'order') {
+  const { catalog, isLoading, error } = useCatalog()
+  const entries = useMemo<KnowledgeEntry[]>(
+    () => (catalog && categoryId ? getCategoryEntries(catalog, categoryId, sort) : []),
+    [catalog, categoryId, sort]
+  )
+  const category = useMemo(
+    () => catalog?.categories.find((item) => item.id === categoryId) ?? null,
+    [catalog, categoryId]
+  )
+  return { category, entries, isLoading, error }
+}
+
+/**
+ * 首页/专题页的四方向视图；数据来自目录的 directions + sections。
+ */
+export function useDirectionViews() {
+  const { catalog, info, stats, isLoading, error, refresh } = useCatalog()
+  const views = useMemo<DirectionView[]>(() => (catalog ? buildDirectionViews(catalog) : []), [catalog])
+  return { catalog, views, info, stats, isLoading, error, refresh }
+}
+
+/**
+ * 专题页的章节视图；可按方向筛选。
+ * @param directionId - 方向 ID，为空表示全部方向
+ */
+export function useSectionViews(directionId = '') {
+  const { catalog, isLoading, error } = useCatalog()
+  const views = useMemo<SectionView[]>(
+    () => (catalog ? buildSectionViews(catalog, directionId) : []),
+    [catalog, directionId]
+  )
+  return { catalog, views, isLoading, error }
+}
+
+/**
+ * 单个方向下的条目；用于方向筛选后的列表。
+ * @param directionId - 方向 ID
+ * @param sort - 按序号或按更新时间
+ */
+export function useDirectionEntries(directionId: DirectionId | '', sort: SortMode = 'order') {
+  const { catalog, isLoading, error } = useCatalog()
+  const direction = useMemo(
+    () => (catalog && directionId ? findDirection(catalog, directionId) : null),
+    [catalog, directionId]
+  )
+  const entries = useMemo<KnowledgeEntry[]>(() => {
+    if (!catalog || !directionId) return []
+    const found = getDirectionEntries(catalog, directionId)
+    return sort === 'updated'
+      ? found.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.order - b.order)
+      : found.sort((a, b) => a.order - b.order)
+  }, [catalog, directionId, sort])
+  return { direction, entries, isLoading, error }
+}
+
+/**
+ * 章节详情：章节元信息、所属方向与条目列表。
+ * @param sectionId - 章节 ID（与 categoryId 一致）
+ * @param sort - 按序号或按更新时间
+ */
+export function useSectionEntries(sectionId: string, sort: SortMode = 'order') {
+  const { catalog, isLoading, error } = useCatalog()
+  const section = useMemo(() => (catalog ? findSection(catalog, sectionId) : null), [catalog, sectionId])
+  const direction = useMemo(
+    () => (catalog && section ? findDirection(catalog, section.directionId) : null),
+    [catalog, section]
+  )
+  const entries = useMemo<KnowledgeEntry[]>(
+    () => (catalog && sectionId ? getSectionEntries(catalog, sectionId, sort) : []),
+    [catalog, sectionId, sort]
+  )
+  return { section, direction, entries, isLoading, error }
+}
+
+/**
+ * 单个条目详情与同分类的上一篇/下一篇。
+ *
+ * 云端骨架不含正文：正文按方向分片存储，进入详情页时按需拉取并填充。
+ * 正文未就绪前 answer 为空串，页面据此展示加载态。
+ * @param entryId - 条目 ID
+ */
+export function useEntry(entryId: string) {
+  const { catalog, isLoading, error } = useCatalog()
+  const entry = useMemo<KnowledgeEntry | null>(
+    () => (catalog ? findEntry(catalog, entryId) : null),
+    [catalog, entryId]
+  )
+  const [answer, setAnswer] = useState('')
+  /** 正文分片携带的构建期产物：骨架可能不含或版本较旧，需与正文一起合并 */
+  const [answerArtifacts, setAnswerArtifacts] = useState<{
+    diagrams?: KnowledgeEntry['diagrams']
+    highlightedBlocks?: KnowledgeEntry['highlightedBlocks']
+  }>({})
+  const [isAnswerLoading, setIsAnswerLoading] = useState(false)
+
+  // 骨架条目已带正文（本地种子 / 旧版整包）时直接使用，无需再拉取。
+  const inlineAnswer = entry?.answer ?? ''
+  const directionId = entry?.directionId
+
+  useEffect(() => {
+    if (!entry) {
+      setAnswer('')
+      setAnswerArtifacts({})
+      return
+    }
+    if (inlineAnswer) {
+      // 骨架自带正文（本地种子 / 旧版整包）：产物也已在骨架条目上，无需分片覆盖
+      setAnswer(inlineAnswer)
+      setAnswerArtifacts({})
+      return
+    }
+    if (!directionId) return
+    let active = true
+    setIsAnswerLoading(true)
+    loadDirectionAnswers(directionId)
+      .then((answers) => {
+        if (!active) return
+        const payload = answers[entry.id]
+        setAnswer(payload?.answer ?? '')
+        // 分片是正文的权威来源：其产物优先于骨架，消除「骨架与分片版本不同步
+        // 导致后面代码块高亮失效」的隐患，与管理端 fillAnswers 口径一致。
+        setAnswerArtifacts({
+          diagrams: payload?.diagrams,
+          highlightedBlocks: payload?.highlightedBlocks
+        })
+      })
+      .catch(() => {
+        // 正文拉取失败不阻断页面：条目元信息仍可展示，正文区留空由页面提示。
+        if (active) {
+          setAnswer('')
+          setAnswerArtifacts({})
+        }
+      })
+      .finally(() => {
+        if (active) setIsAnswerLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [entry, inlineAnswer, directionId])
+
+  const mergedEntry = useMemo<KnowledgeEntry | null>(
+    () =>
+      entry
+        ? {
+            ...entry,
+            answer,
+            // 分片产物存在时覆盖骨架值，确保正文与配套高亮/图表来自同一版本
+            diagrams: answerArtifacts.diagrams ?? entry.diagrams,
+            highlightedBlocks: answerArtifacts.highlightedBlocks ?? entry.highlightedBlocks
+          }
+        : null,
+    [entry, answer, answerArtifacts]
+  )
+  const neighbors = useMemo(
+    () =>
+      catalog && entry
+        ? getNeighborEntries(catalog, entry)
+        : { previous: null, next: null, position: 0, total: 0 },
+    [catalog, entry]
+  )
+  return { entry: mergedEntry, neighbors, isLoading, isAnswerLoading, error }
+}
+
+/**
+ * 关键词检索；categoryId / directionId 为空表示不按该维度过滤。
+ */
+export function useSearchEntries(keyword: string, categoryId = '', directionId = '') {
+  const { catalog, isLoading } = useCatalog()
+  const results = useMemo<KnowledgeEntry[]>(
+    () => (catalog ? searchEntries(catalog, keyword, categoryId, directionId) : []),
+    [catalog, keyword, categoryId, directionId]
+  )
+  return { results, isLoading }
+}
+
+/**
+ * 阅读进度：按方向统计已读 / 总数，供「我的」页进度条使用。
+ * 同一条目阅读多次只计一次，已下架条目不计入分母。
+ */
+export function useReadingProgress() {
+  const { catalog, isLoading } = useCatalog()
+  const { history } = useUserLibrary()
+  const progress = useMemo(() => {
+    const readIds = new Set(history.map((item) => item.entryId))
+    const total = catalog?.entries.length ?? 0
+    const readTotal = catalog ? catalog.entries.filter((entry) => readIds.has(entry.id)).length : 0
+    const byDirection = (catalog?.directions ?? []).map((direction) => {
+      const entries = catalog?.entries.filter((entry) => entry.directionId === direction.id) ?? []
+      const read = entries.filter((entry) => readIds.has(entry.id)).length
+      return { directionId: direction.id, name: direction.name, read, total: entries.length }
+    })
+    return { total, readTotal, byDirection }
+  }, [catalog, history])
+  return { progress, isLoading }
+}
+
+// ---- 本地用户态：收藏与阅读历史 ----
+let sharedUserState: UserKnowledgeState | null = null
+const listeners = new Set<(next: UserKnowledgeState) => void>()
+
+function getSharedState(): UserKnowledgeState {
+  if (!sharedUserState) sharedUserState = loadUserKnowledgeState()
+  return sharedUserState
+}
+
+function updateSharedState(updater: (current: UserKnowledgeState) => UserKnowledgeState): void {
+  const next = updater(getSharedState())
+  sharedUserState = next
+  for (const listener of listeners) listener(next)
+}
+
+/**
+ * 收藏、阅读历史与当前阅读记录读写；所有实例订阅同一份状态。
+ * ownerKey 决定记录的用户作用域：登录后取 openid，未登录统一为 local。
+ */
+export function useUserLibrary() {
+  const [state, setStateInternal] = useState<UserKnowledgeState>(getSharedState)
+  const openid = useUserStore((storeState) => storeState.openid)
+  const ownerKey = openid ?? LOCAL_OWNER_KEY
+
+  useEffect(() => {
+    const listener = (next: UserKnowledgeState) => setStateInternal(next)
+    listeners.add(listener)
+    setStateInternal(getSharedState())
+    return () => {
+      listeners.delete(listener)
+    }
+  }, [])
+
+  const toggle = useCallback((entryId: string) => {
+    updateSharedState((current) => toggleFavorite(current, entryId))
+  }, [])
+
+  const markRead = useCallback((entryId: string) => {
+    updateSharedState((current) => recordRead(current, entryId))
+  }, [])
+
+  /** 写入/覆盖当前阅读记录；updatedAt 由服务层统一生成 */
+  const saveProgress = useCallback(
+    (progress: Omit<ReadingProgress, 'ownerKey' | 'updatedAt'>) => {
+      updateSharedState((current) => upsertReadingProgress(current, { ...progress, ownerKey }))
+    },
+    [ownerKey]
+  )
+
+  /** 只清除当前题库的阅读记录，收藏与历史不受影响 */
+  const clearProgress = useCallback(
+    (catalogKey: string) => {
+      updateSharedState((current) => clearReadingProgress(current, ownerKey, catalogKey))
+    },
+    [ownerKey]
+  )
+
+  const clearReadHistory = useCallback(() => {
+    updateSharedState((current) => clearHistory(current))
+  }, [])
+
+  const replaceState = useCallback((next: UserKnowledgeState) => {
+    updateSharedState(() => saveUserKnowledgeState(next))
+  }, [])
+
+  const isFavorited = useCallback((entryId: string) => state.favorites.includes(entryId), [state.favorites])
+
+  return {
+    state,
+    ownerKey,
+    favorites: state.favorites,
+    history: state.history,
+    readingRecords: state.readingRecords,
+    toggle,
+    isFavorited,
+    markRead,
+    saveProgress,
+    clearProgress,
+    clearReadHistory,
+    replaceState
+  }
+}

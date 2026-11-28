@@ -1,3 +1,3 @@
 export default definePageConfig({
-  navigationBarTitleText: '管理台·练习设置'
+  navigationBarTitleText: '站点设置'
 })

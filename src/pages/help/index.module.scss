@@ -1,0 +1,365 @@
+// 帮助与反馈：卡片与按钮复用全站交互 mixin，排版按「头部 → FAQ → 表单 → 历史」四段组织。
+@use '../../styles/interactions.scss' as ui;
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 16px;
+  background: var(--surface, #fff);
+}
+
+.headerLeft {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.headerIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--primary-soft, #eef2ff);
+  flex-shrink: 0;
+}
+
+.headerText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text, #1f2937);
+}
+
+.subtitle {
+  font-size: 12px;
+  color: var(--text-sub, #6b7280);
+}
+
+.section {
+  margin-top: 24px;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.sectionTitle {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--primary, #4f46e5);
+}
+
+.sectionHint {
+  font-size: 12px;
+  color: var(--text-weak, #9ca3af);
+}
+
+// 常见问题：可折叠的分类卡
+.faqList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.faqCard {
+  @include ui.surface-card;
+  padding: 0;
+  overflow: hidden;
+}
+
+.faqHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  @include ui.pressable;
+}
+
+.icon {
+  flex-shrink: 0;
+}
+
+.faqName {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text, #1f2937);
+}
+
+.faqChevron {
+  flex-shrink: 0;
+  font-size: 18px;
+  color: var(--primary, #4f46e5);
+}
+
+.faqBody {
+  display: flex;
+  flex-direction: column;
+  padding: 0 16px 14px;
+}
+
+.qA {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+// 问答之间用发丝线分隔，最后一条不留分隔线，结构更清晰
+.qADivided {
+  padding-top: 14px;
+  border-top: 1px solid var(--border, #e5e7eb);
+}
+
+.q {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text, #1f2937);
+}
+
+.a {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-sub, #6b7280);
+}
+
+.formCard {
+  @include ui.surface-card;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fieldLabel {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text, #1f2937);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  @include ui.btn-secondary;
+  min-height: 32px;
+  padding: 0 14px;
+  font-size: 12px;
+}
+
+.chipActive {
+  background: var(--primary, #4f46e5);
+  border-color: var(--primary, #4f46e5);
+  color: var(--on-primary, #ffffff);
+}
+
+.textarea {
+  width: 100%;
+  min-height: 96px;
+  padding: 12px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 12px;
+  background: var(--surface-2, #f9fafb);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text, #1f2937);
+}
+
+.input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 12px;
+  background: var(--surface-2, #f9fafb);
+  font-size: 14px;
+  color: var(--text, #1f2937);
+}
+
+// 隐私说明紧跟联系方式字段，用户提交前明确数据用途与可见范围
+.privacyNote {
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--text-weak, #9ca3af);
+}
+
+.submit {
+  @include ui.btn-primary;
+  margin-top: 4px;
+}
+
+.error {
+  font-size: 12px;
+  color: var(--danger, #ef4444);
+}
+
+// 提交成功状态卡：绿色浅底（主题 token），明确告知当前状态与去向
+.statusCard {
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--success-soft, #d1fae5);
+}
+
+.statusTitle {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--success, #10b981);
+}
+
+.statusDesc {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-sub, #6b7280);
+}
+
+.historyActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sync,
+.clear {
+  font-size: 13px;
+  @include ui.pressable;
+}
+
+.sync {
+  color: var(--primary, #4f46e5);
+}
+
+.clear {
+  color: var(--danger, #ef4444);
+}
+
+.historyList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.historyItem {
+  @include ui.surface-card;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.historyTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.historyCategory {
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--primary-soft, #eef2ff);
+  color: var(--primary, #4f46e5);
+  font-size: 12px;
+}
+
+// 状态标签三态配色：全部取主题变量，三风格 × 明暗组合下对比度一致可读
+.historyStatus {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+
+.statusPending {
+  background: var(--surface-2, #f9fafb);
+  color: var(--warning, #f59e0b);
+}
+
+.statusProcessing {
+  background: var(--primary-soft, #eef2ff);
+  color: var(--primary, #4f46e5);
+}
+
+.statusResolved {
+  background: var(--surface-2, #f9fafb);
+  color: var(--success, #10b981);
+}
+
+.historyEntry {
+  font-size: 12px;
+  color: var(--primary, #4f46e5);
+}
+
+.historyDesc {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text, #1f2937);
+}
+
+// 反馈历史截图：三列缩略图，点击全屏预览，与提交时的顺序一致。
+.historyImages {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.historyImage {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  background: var(--surface-2, #f9fafb);
+  @include ui.pressable;
+}
+
+.historyNote {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-sub, #6b7280);
+}
+
+.historyContact {
+  font-size: 12px;
+  color: var(--text-sub, #6b7280);
+}
+
+.historyMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.historyTime {
+  font-size: 12px;
+  color: var(--text-weak, #9ca3af);
+}
+
+.localTag {
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 8px;
+  background: var(--surface-2, #f9fafb);
+  color: var(--text-weak, #9ca3af);
+}
+
+.empty {
+  display: block;
+  padding: 28px 0;
+  text-align: center;
+  color: var(--text-weak, #9ca3af);
+  font-size: 13px;
+}

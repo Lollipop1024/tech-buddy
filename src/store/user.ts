@@ -1,6 +1,5 @@
 import { create } from 'zustand'
 import Taro from '@tarojs/taro'
-import { MINE_DATA } from '@/mock/design-data'
 import type { Gender, UserProfile } from '@/types/profile'
 
 /**
@@ -14,7 +13,7 @@ const STORAGE_KEY = 'user:profile'
 /** 默认资料：昵称取画布默认值，其余留空，等待用户编辑 */
 const DEFAULT_PROFILE: UserProfile = {
   avatar: null,
-  nickname: MINE_DATA.name,
+  nickname: '面试备考者',
   gender: 'unknown',
   birthday: '',
   signature: ''

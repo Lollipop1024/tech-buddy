@@ -1,12 +1,16 @@
 import { View, Text } from '@tarojs/components'
 import { PropsWithChildren, useEffect } from 'react'
 import { useAdmin } from '@/hooks/useAdmin'
+import { useThemeClass } from '@/hooks/useThemeClass'
 import { goHome } from '@/router'
 
 // 管理页唯一权限闸门（§4.12.2）：全项目仅此处做重定向，
 // admin 页面不再各自重复 loading / !isAdmin 分支。
+// 主题 class 同样挂在此页面级根节点：小程序端 App 层状态更新不传播到页面，
+// 必须让 admin 分包也由自身 state 驱动 .theme-x.mode 下的 CSS 变量重算。
 export default function AdminGate({ children }: PropsWithChildren) {
   const { isAdmin, loading } = useAdmin()
+  const themeClassName = useThemeClass()
 
   // 副作用不放在 render 中，避免渲染期导航
   useEffect(() => {
@@ -18,11 +22,11 @@ export default function AdminGate({ children }: PropsWithChildren) {
 
   if (loading) {
     return (
-      <View>
+      <View className={themeClassName}>
         <Text>校验权限…</Text>
       </View>
     )
   }
-  if (!isAdmin) return <View />
-  return <>{children}</>
+  if (!isAdmin) return <View className={themeClassName} />
+  return <View className={themeClassName}>{children}</View>
 }

@@ -1,0 +1,156 @@
+// 全站交互样式单一来源：按钮层级、热区与按压反馈。
+// 为什么集中在这里：此前每个 .module.scss 各写一套 :active / padding，
+// 导致同一层级按钮在不同页面尺寸、圆角与颜色都不一致。改这里即可全站生效。
+// 颜色全部取主题 CSS 变量，自动适配三主题 × 明暗模式。
+
+/**
+ * 可点击元素的统一过渡与按压反馈。
+ * 缩放 0.97 + 透明度 0.88，短 160ms，避免生硬跳变。
+ */
+@mixin pressable {
+  transition:
+    transform 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.16s ease,
+    background-color 0.16s ease,
+    color 0.16s ease;
+
+  &:active {
+    transform: scale(0.97);
+    opacity: 0.88;
+  }
+}
+
+/** 按钮基础几何：统一最小热区、圆角与字重，具体颜色由各层级 mixin 决定 */
+@mixin btn-base {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  box-sizing: border-box;
+  @include pressable;
+}
+
+/** 主操作：实心主色 + 白字，用于「开始阅读 / 搜索 / 继续 / 保存」 */
+@mixin btn-primary {
+  @include btn-base;
+  border: 1px solid var(--primary, #4f46e5);
+  background: var(--primary, #4f46e5);
+  // 文字色走 token：护眼/酷炫夜间主色较浅，必须配深色字才可读
+  color: var(--on-primary, #ffffff);
+  box-shadow: var(--shadow, 0 4rpx 24rpx rgba(31, 41, 55, 0.06));
+}
+
+/** 次级操作：浅底描边 + 次级文字，用于「换一篇 / 重来 / 清除 / 返回」 */
+@mixin btn-secondary {
+  @include btn-base;
+  border: 1px solid var(--border, #e5e7eb);
+  background: var(--surface-2, #f9fafb);
+  color: var(--text-sub, #6b7280);
+}
+
+/** 轻强调操作：主色浅底 + 主色文字，用于恢复弹窗次级按钮等需要品牌感的场景 */
+@mixin btn-soft {
+  @include btn-base;
+  border: 1px solid var(--primary-soft, #eef2ff);
+  background: var(--primary-soft, #eef2ff);
+  color: var(--primary, #4f46e5);
+}
+
+/** 危险操作：危险色浅底，用于「删除 / 清空历史」；浅底走主题 token 保证暗色对比度 */
+@mixin btn-danger {
+  @include btn-base;
+  border: 1px solid var(--danger, #ef4444);
+  background: var(--danger-soft, #fee2e2);
+  color: var(--danger, #ef4444);
+}
+
+/** 文字链接：主色文案 + 负 margin 扩热区，不改变视觉对齐 */
+@mixin btn-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  margin: -5px -8px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--primary, #4f46e5);
+  @include pressable;
+}
+
+/** 卡片顶部小标签：如「今日推荐 / 当前阅读记录」，全站统一 */
+@mixin card-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary, #4f46e5);
+}
+
+/** 标准内容卡：白底 + 发丝线 + 16px 圆角 + 16px 内边距，全站统一 */
+@mixin surface-card {
+  padding: 16px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 16px;
+  background: var(--surface, #fff);
+}
+
+// ---------------------------------------------------------------------------
+// 统一字阶：全站只允许以下档位，避免各页自定散装字号
+// 辅助 11/12 / 正文 13/14 / 强调 15 / 区块标题 17 / 页面标题 22 / Hero 24
+// ---------------------------------------------------------------------------
+
+/** 辅助说明文字：11px 弱色 */
+@mixin type-caption {
+  font-size: 11px;
+  color: var(--text-weak, #9ca3af);
+}
+
+/** 次级文字 / 标签：12px 次级色 */
+@mixin type-meta {
+  font-size: 12px;
+  color: var(--text-sub, #6b7280);
+}
+
+/** 正文与列表项：13px 次级色 */
+@mixin type-body {
+  font-size: 13px;
+  color: var(--text-sub, #6b7280);
+}
+
+/** 正文主文字：14px 主色文字 */
+@mixin type-text {
+  font-size: 14px;
+  color: var(--text, #1f2937);
+}
+
+/** 强调内容（题目标题 / 列表标题）：15px 600 主文字 */
+@mixin type-emphasis {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text, #1f2937);
+}
+
+/** 区块标题：17px 700 主色，与主题风格匹配 */
+@mixin type-section {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--primary, #4f46e5);
+}
+
+/** 页面标题：22px 700 主文字 */
+@mixin type-page {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text, #1f2937);
+}
+
+/** Hero 标题：24px 700，配合主题渐变背景保持白字对比 */
+@mixin type-hero {
+  font-size: 24px;
+  font-weight: 700;
+  color: #ffffff;
+}

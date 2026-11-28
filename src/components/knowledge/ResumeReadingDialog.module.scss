@@ -1,0 +1,70 @@
+// 冷启动恢复提示：遮罩覆盖全屏，弹窗居中；按钮复用全站交互 mixin。
+@use '../../styles/interactions.scss' as ui;
+
+.mask {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(17, 24, 39, 0.48);
+}
+
+.dialog {
+  width: 86%;
+  max-width: 420px;
+  padding: 24px;
+  border-radius: 20px;
+  background: var(--surface, #fff);
+  box-shadow: 0 18px 48px rgba(17, 24, 39, 0.22);
+}
+
+.eyebrow {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  color: var(--primary, #4f46e5);
+}
+
+.title {
+  display: block;
+  margin-top: 10px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--text, #1f2937);
+}
+
+.meta {
+  display: block;
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-sub, #6b7280);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.primary {
+  @include ui.btn-primary;
+  width: 100%;
+}
+
+.secondary {
+  @include ui.btn-soft;
+  width: 100%;
+}
+
+.dismiss {
+  @include ui.btn-secondary;
+  width: 100%;
+  margin-top: 16px;
+}

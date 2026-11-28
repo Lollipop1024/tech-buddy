@@ -1,13 +1,15 @@
 // ============================================================================
 // 4 个页面共享的设计稿基础组件样式（CSS Modules）
 // 尺寸一律经 d.r() 由「设计稿 px」换算为 rpx，保证多尺寸设备等比一致。
+// 颜色不再使用 d.$* 硬编码色板，全部改走 app.scss 的主题 CSS 变量
+// （fallback 取参考手册 ai-agent-interview-prep.html 的取值），随主题/日夜模式联动。
 // ============================================================================
 @use '../../styles/design.scss' as d;
 
 .page {
   min-height: 100vh;
-  background-color: d.$bg;
-  font-family: d.$font-stack;
+  background-color: var(--bg, #fafafa);
+  font-family: var(--font-family, d.$font-stack);
   @include d.column;
 }
 
@@ -24,7 +26,7 @@
 
 .sectionAction {
   @include d.row;
-  @include d.text(12, 500, d.$muted);
+  @include d.text(12, 500, var(--text-weak, #9ca3af));
 }
 
 .chevron {
@@ -57,18 +59,18 @@
 }
 
 .fill {
-  @include d.progress-fill(d.$primary);
+  @include d.progress-fill(var(--primary, #4f46e5));
 }
 
 .fillGreen {
-  background-color: d.$success;
+  background-color: var(--success, #10b981);
 }
 
 .iconTile {
   width: d.r(40);
   height: d.r(40);
   border-radius: d.r(12);
-  background-color: d.$primary-soft;
+  background-color: var(--primary-soft, #eef2ff);
   @include d.row;
   justify-content: center;
 }
@@ -85,19 +87,19 @@
 .tag {
   padding: d.r(4) d.r(8);
   border-radius: d.r(10);
-  background-color: d.$bg;
-  @include d.text(10, 600, d.$secondary);
+  background-color: var(--surface-2, #f9fafb);
+  @include d.text(10, 600, var(--text-sub, #6b7280));
 }
 
 .tagPrimary {
-  background-color: d.$primary-soft;
-  color: d.$primary;
+  background-color: var(--primary-soft, #eef2ff);
+  color: var(--primary, #4f46e5);
 }
 
 .divider {
   width: 100%;
   height: d.r(1);
-  background-color: d.$border;
+  background-color: var(--border, #e5e7eb);
 }
 
 // ---- 底部 tabBar（设计稿 2:161 / 2:313 / 2:499 / 2:699）----
@@ -107,9 +109,10 @@
   right: 0;
   bottom: 0;
   z-index: 10;
-  background-color: d.$surface;
-  border-top: d.r(1) solid d.$border;
-  padding: d.r(10) d.r(8) d.r(8);
+  background-color: var(--surface, #ffffff);
+  border-top: d.r(1) solid var(--border, #e5e7eb);
+  // 全面屏 Home Indicator 区域不再遮挡 indicator 与文案。
+  padding: d.r(10) d.r(8) calc(d.r(8) + env(safe-area-inset-bottom, 0px));
   @include d.column;
 }
 
@@ -125,6 +128,12 @@
   @include d.column;
   align-items: center;
   justify-content: flex-start;
+  // 选中态过渡：颜色与轻量缩放同时进行，切换 tab 时反馈自然。
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tabItem:active {
+  transform: scale(0.92);
 }
 
 .tabIconBox {
@@ -136,20 +145,23 @@
 .tabIcon {
   width: d.r(22);
   height: d.r(22);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .tabLabel {
   margin-top: d.r(4);
   width: 100%;
   text-align: center;
-  @include d.text(10, 500, d.$muted);
+  @include d.text(14, 500, var(--text-weak, #9ca3af));
+  transition: color 0.2s ease;
 }
 
 .tabLabelActive {
   margin-top: d.r(4);
   width: 100%;
   text-align: center;
-  @include d.text(10, 700, d.$primary);
+  @include d.text(14, 700, var(--primary, #4f46e5));
+  transition: color 0.2s ease;
 }
 
 .bankOutline {
@@ -158,12 +170,12 @@
   top: 12.5%;
   width: 33.33%;
   height: 75%;
-  border: d.r(1.83) solid d.$muted;
+  border: d.r(1.83) solid var(--text-weak, #9ca3af);
   border-radius: d.r(0.92);
 }
 
 .bankOutlineActive {
-  border-color: d.$primary;
+  border-color: var(--primary, #4f46e5);
 }
 
 .bankGlyphA {
@@ -194,5 +206,5 @@
   width: d.r(122);
   height: d.r(5);
   border-radius: d.r(3);
-  background-color: d.$indicator;
+  background-color: var(--border, #d1d5db);
 }

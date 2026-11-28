@@ -1,7 +1,8 @@
 page {
-  background: #f4f7fe;
-  color: #1a2233;
-  font-size: 28px;
+  background: #fafafa;
+  color: #1f2937;
+  // 小程序端改用 rpx，让根字号随屏宽等比缩放；H5 由 app.tsx 的 rpx→rem 同步逻辑换算。
+  font-size: 28rpx;
 }
 
 view,
@@ -17,70 +18,200 @@ button {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-family);
+  // 全站统一正文行高：与参考手册 body line-height 1.75 的疏朗观感接近，移动端取 1.65。
+  line-height: 1.65;
   transition: background-color 0.28s ease, color 0.28s ease;
 }
 
-/* ===== 主题变量块（与 src/theme/themes.ts 取值保持一致） ===== */
+/* ===== 主题变量块（与 src/theme/themes.ts 取值保持一致） =====
+   视觉基准：ai-agent-interview-prep.html —— 靛蓝主色 + 灰阶中性色 + 大圆角白卡 + 极浅阴影 */
 .theme-cartoon.light {
-  --primary: #2f6bff; --primary-soft: #e8f0ff; --accent: #4fc3f7;
-  --bg: #f4f7fe; --surface: #ffffff; --surface-2: #f0f4fc; --border: #e6ecf5;
-  --text: #1a2233; --text-sub: #5b6779; --text-weak: #98a2b3;
-  --success: #34c759; --warning: #ff9f0a; --danger: #ff3b30; --checkin: #34c759;
-  --radius: 32rpx; --radius-lg: 40rpx; --shadow: 0 8rpx 24rpx rgba(47, 107, 255, 0.08);
-  --font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --primary: #4f46e5; --on-primary: #ffffff; --primary-soft: #eef2ff; --accent: #7c3aed;
+  --bg: #fafafa; --surface: #ffffff; --surface-2: #f9fafb; --border: #e5e7eb;
+  --text: #1f2937; --text-sub: #6b7280; --text-weak: #9ca3af;
+  --success: #10b981; --warning: #f59e0b; --danger: #ef4444; --checkin: #10b981;
+  --success-soft: #d1fae5; --warning-soft: #fef3c7; --danger-soft: #fee2e2;
+  --radius: 32rpx; --radius-lg: 40rpx; --shadow: 0 4rpx 24rpx rgba(31, 41, 55, 0.06);
+  --hero-gradient: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+  --qa-gradient: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  --qa-border: #f59e0b; --qa-text: #92400e; --qa-text-sub: #a16207;
+  --code-inline-bg: #f3f4f6; --code-inline-color: #c026d3;
+  --code-block-bg: #1e293b; --code-block-color: #e2e8f0;
+  --dir-frontend: #4f46e5; --dir-frontend-soft: #eef2ff;
+  --dir-backend: #10b981; --dir-backend-soft: #d1fae5;
+  --dir-ai: #7c3aed; --dir-ai-soft: #ede9fe;
+  --dir-scenario: #f59e0b; --dir-scenario-soft: #fef3c7;
+  --font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', system-ui, sans-serif;
 }
 .theme-cartoon.dark {
-  --primary: #4d86ff; --primary-soft: #1b2740; --accent: #5bc8f7;
-  --bg: #0f1422; --surface: #171e2e; --surface-2: #1f2839; --border: #2a3447;
-  --text: #e8edf5; --text-sub: #9aa7bc; --text-weak: #6b7787;
-  --success: #3cd169; --warning: #ffb340; --danger: #ff5b52; --checkin: #3cd169;
+  --primary: #818cf8; --on-primary: #ffffff; --primary-soft: #26295b; --accent: #a78bfa;
+  --bg: #0f1222; --surface: #171a2e; --surface-2: #1f2340; --border: #2c3050;
+  --text: #e8eaf6; --text-sub: #9aa3c0; --text-weak: #8a93b0;
+  --success: #34d399; --warning: #fbbf24; --danger: #f87171; --checkin: #34d399;
+  --success-soft: #0f2e26; --warning-soft: #33270e; --danger-soft: #450a0a;
   --radius: 32rpx; --radius-lg: 40rpx; --shadow: 0 8rpx 24rpx rgba(0, 0, 0, 0.3);
-  --font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --hero-gradient: linear-gradient(135deg, #4338ca 0%, #6d28d9 100%);
+  --qa-gradient: linear-gradient(135deg, #3a3119 0%, #453a1e 100%);
+  --qa-border: #fbbf24; --qa-text: #fcd34d; --qa-text-sub: #fde68a;
+  --code-inline-bg: #2c3050; --code-inline-color: #f0abfc;
+  --code-block-bg: #0f172a; --code-block-color: #e2e8f0;
+  --dir-frontend: #818cf8; --dir-frontend-soft: #26295b;
+  --dir-backend: #34d399; --dir-backend-soft: #0f2e26;
+  --dir-ai: #a78bfa; --dir-ai-soft: #2a2350;
+  --dir-scenario: #fbbf24; --dir-scenario-soft: #33270e;
+  --font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', system-ui, sans-serif;
 }
 .theme-minimal.light {
-  --primary: #1989fa; --primary-soft: #eaf3ff; --accent: #1989fa;
-  --bg: #f5f6f8; --surface: #ffffff; --surface-2: #f0f1f3; --border: #e9ebef;
-  --text: #1f1f1f; --text-sub: #5a5f66; --text-weak: #9aa0a8;
-  --success: #34c759; --warning: #ff9f0a; --danger: #ff3b30; --checkin: #34c759;
-  --radius: 16rpx; --radius-lg: 24rpx; --shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.04);
-  --font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --primary: #2f6f5e; --on-primary: #ffffff; --primary-soft: #e6f2ed; --accent: #4a8f78;
+  --bg: #f2f7f4; --surface: #ffffff; --surface-2: #f7faf8; --border: #dce9e2;
+  --text: #1f332b; --text-sub: #5a7268; --text-weak: #8aa398;
+  --success: #059669; --warning: #b45309; --danger: #dc2626; --checkin: #059669;
+  --success-soft: #d1fae5; --warning-soft: #fef3c7; --danger-soft: #fee2e2;
+  --radius: 16rpx; --radius-lg: 24rpx; --shadow: 0 2rpx 8rpx rgba(47, 111, 94, 0.08);
+  --hero-gradient: linear-gradient(135deg, #2f6f5e 0%, #4a8f78 100%);
+  --qa-gradient: linear-gradient(135deg, #e6f2ed 0%, #d4e9de 100%);
+  --qa-border: #2f6f5e; --qa-text: #1f4d3f; --qa-text-sub: #4a7a68;
+  --code-inline-bg: #e6f2ed; --code-inline-color: #b45309;
+  --code-block-bg: #1e332b; --code-block-color: #e8f2ec;
+  --dir-frontend: #2f6f5e; --dir-frontend-soft: #e6f2ed;
+  --dir-backend: #059669; --dir-backend-soft: #d1fae5;
+  --dir-ai: #7c3aed; --dir-ai-soft: #ede9fe;
+  --dir-scenario: #b45309; --dir-scenario-soft: #fef3c7;
+  --font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', system-ui, sans-serif;
 }
 .theme-minimal.dark {
-  --primary: #3a9bff; --primary-soft: #18222e; --accent: #3a9bff;
-  --bg: #0e0f12; --surface: #17181c; --surface-2: #1f2024; --border: #2a2c31;
-  --text: #ecedef; --text-sub: #9ca1a8; --text-weak: #6b7078;
-  --success: #3cd169; --warning: #ffb340; --danger: #ff5b52; --checkin: #3cd169;
-  --radius: 16rpx; --radius-lg: 24rpx; --shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.3);
-  --font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --primary: #7fc4a8; --on-primary: #121c17; --primary-soft: #1e332b; --accent: #a8d8c4;
+  --bg: #121c17; --surface: #1a2821; --surface-2: #22342b; --border: #2e4639;
+  --text: #e8f2ec; --text-sub: #a8bdaf; --text-weak: #7a9486;
+  --success: #34d399; --warning: #fbbf24; --danger: #f87171; --checkin: #34d399;
+  --success-soft: #0f2e26; --warning-soft: #33270e; --danger-soft: #450a0a;
+  --radius: 16rpx; --radius-lg: 24rpx; --shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.25);
+  --hero-gradient: linear-gradient(135deg, #1e3a2f 0%, #2f6f5e 100%);
+  --qa-gradient: linear-gradient(135deg, #1e332b 0%, #2a4a3a 100%);
+  --qa-border: #7fc4a8; --qa-text: #c6e6d6; --qa-text-sub: #93bfa8;
+  --code-inline-bg: #22342b; --code-inline-color: #f0abfc;
+  --code-block-bg: #0f1913; --code-block-color: #e8f2ec;
+  --dir-frontend: #7fc4a8; --dir-frontend-soft: #1e332b;
+  --dir-backend: #34d399; --dir-backend-soft: #0f2e26;
+  --dir-ai: #a78bfa; --dir-ai-soft: #2a2350;
+  --dir-scenario: #fbbf24; --dir-scenario-soft: #33270e;
+  --font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', system-ui, sans-serif;
 }
 .theme-cool.light {
-  --primary: #7c4dff; --primary-soft: #ece7ff; --accent: #00e5ff;
-  --bg: #eef0ff; --surface: #ffffff; --surface-2: #f1f0ff; --border: #e2defb;
-  --text: #1a1730; --text-sub: #5b5680; --text-weak: #9a95b8;
-  --success: #2bd9a0; --warning: #ffb020; --danger: #ff4d6d; --checkin: #2bd9a0;
-  --radius: 24rpx; --radius-lg: 36rpx; --shadow: 0 8rpx 28rpx rgba(124, 77, 255, 0.14);
-  --font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --primary: #c026d3; --on-primary: #ffffff; --primary-soft: #fae8ff; --accent: #7c3aed;
+  --bg: #fbf7ff; --surface: #ffffff; --surface-2: #f8f3fe; --border: #e9dff7;
+  --text: #2a1a3a; --text-sub: #6b5b85; --text-weak: #9a8caa;
+  --success: #10b981; --warning: #f59e0b; --danger: #ef4444; --checkin: #10b981;
+  --success-soft: #d1fae5; --warning-soft: #fef3c7; --danger-soft: #fee2e2;
+  --radius: 24rpx; --radius-lg: 36rpx; --shadow: 0 4rpx 28rpx rgba(192, 38, 211, 0.12);
+  --hero-gradient: linear-gradient(135deg, #c026d3 0%, #7c3aed 100%);
+  --qa-gradient: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  --qa-border: #f59e0b; --qa-text: #92400e; --qa-text-sub: #a16207;
+  --code-inline-bg: #f3f4f6; --code-inline-color: #c026d3;
+  --code-block-bg: #1e293b; --code-block-color: #e2e8f0;
+  --dir-frontend: #c026d3; --dir-frontend-soft: #fae8ff;
+  --dir-backend: #10b981; --dir-backend-soft: #d1fae5;
+  --dir-ai: #7c3aed; --dir-ai-soft: #ede9fe;
+  --dir-scenario: #f59e0b; --dir-scenario-soft: #fef3c7;
+  --font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', system-ui, sans-serif;
 }
 .theme-cool.dark {
-  --primary: #9b6bff; --primary-soft: #221a3d; --accent: #00e5ff;
-  --bg: #0c0a1a; --surface: #15122a; --surface-2: #1e1a38; --border: #2c2750;
-  --text: #eceaff; --text-sub: #a99fd0; --text-weak: #6f679a;
-  --success: #2bd9a0; --warning: #ffb020; --danger: #ff4d6d; --checkin: #2bd9a0;
-  --radius: 24rpx; --radius-lg: 36rpx; --shadow: 0 8rpx 28rpx rgba(124, 77, 255, 0.3);
-  --font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --primary: #e879f9; --on-primary: #1a1020; --primary-soft: #3b1d47; --accent: #a78bfa;
+  --bg: #130e1c; --surface: #1d1428; --surface-2: #271b35; --border: #382a48;
+  --text: #f5eafe; --text-sub: #b49cc8; --text-weak: #9a85ac;
+  --success: #34d399; --warning: #fbbf24; --danger: #f87171; --checkin: #34d399;
+  --success-soft: #0f2e26; --warning-soft: #33270e; --danger-soft: #450a0a;
+  --radius: 24rpx; --radius-lg: 36rpx; --shadow: 0 8rpx 28rpx rgba(0, 0, 0, 0.3);
+  --hero-gradient: linear-gradient(135deg, #a21caf 0%, #6d28d9 100%);
+  --qa-gradient: linear-gradient(135deg, #33270e 0%, #3d2f12 100%);
+  --qa-border: #fbbf24; --qa-text: #fcd34d; --qa-text-sub: #fde68a;
+  --code-inline-bg: #382a48; --code-inline-color: #f0abfc;
+  --code-block-bg: #0f172a; --code-block-color: #e2e8f0;
+  --dir-frontend: #e879f9; --dir-frontend-soft: #3b1d47;
+  --dir-backend: #34d399; --dir-backend-soft: #0f2e26;
+  --dir-ai: #a78bfa; --dir-ai-soft: #2a2350;
+  --dir-scenario: #fbbf24; --dir-scenario-soft: #33270e;
+  --font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', system-ui, sans-serif;
 }
 
-/* ===== 桌面端适配（H5）：约束为手机宽度并居中 =====
-   说明：Taro H5 将 rpx 转为 rem，rem 基准随视口变化；桌面端覆写 html 字号，
-   使 750rpx≈400px，避免内容被拉伸。需在实际 H5 构建中验证。 */
-@media screen and (min-width: 768px) {
-  html {
-    font-size: 53.3px !important;
+/* ===== 动效系统 =====
+   设计规范（ui-design-spec §6）：统一缓动曲线与时长，进场使用轻量上浮交错，
+   交互反馈使用 200~250ms 过渡。所有动画在用户开启「减弱动态效果」时整体关闭。 */
+:root {
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --duration-xs: 120ms;
+  --duration-sm: 200ms;
+  --duration-md: 280ms;
+}
+
+// 进场：上浮 + 淡入。默认给一次，挂载时播放；交错延迟由调用方通过 animation-delay 控制。
+@keyframes tb-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
   }
-  .app-shell {
-    max-width: 400px;
-    margin: 0 auto;
-    min-height: 100vh;
-    box-shadow: 0 0 60rpx rgba(0, 0, 0, 0.12);
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+// 弹入：缩放 + 淡入，用于图标/徽标等小块元素。
+@keyframes tb-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.tb-motion-fade-up {
+  animation: tb-fade-up var(--duration-md, 280ms) var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+.tb-motion-pop {
+  animation: tb-pop-in var(--duration-sm, 200ms) var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+// 桌面端悬浮抬升：卡片级交互反馈（参考手册 tech-point hover 阴影加深），移动端无 hover 不受影响。
+.tb-motion-lift {
+  transition:
+    transform var(--duration-sm, 200ms) var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)),
+    box-shadow var(--duration-sm, 200ms) ease;
+}
+
+@media (min-width: 1024px) {
+  .tb-motion-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12rpx 32rpx rgba(31, 41, 55, 0.08);
+  }
+}
+
+// 尊重系统「减弱动态效果」：关闭所有非必要动画，直接落到最终状态。
+@media (prefers-reduced-motion: reduce) {
+  .tb-motion-fade-up,
+  .tb-motion-pop {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ===== 响应式基础 =====
+   新页面使用 px/% 与媒体查询，不再把桌面端压成 400px 手机框。
+   rpx 仅保留在遗留设计组件内，H5 根字号由 app.tsx 按视口同步。 */
+@media screen and (min-width: 640px) {
+  page {
+    font-size: 15px;
+  }
+}
+
+@media screen and (min-width: 1024px) {
+  page {
+    font-size: 16px;
   }
 }

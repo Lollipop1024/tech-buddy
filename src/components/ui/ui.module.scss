@@ -1,3 +1,6 @@
+// 通用 UI 组件：卡片与按钮复用全站交互 mixin。
+@use '../../styles/interactions.scss' as ui;
+
 .card {
   background: var(--surface);
   border-radius: var(--radius-lg);
@@ -6,10 +9,7 @@
   margin-bottom: 24rpx;
 }
 .clickable {
-  transition: transform 0.12s ease;
-}
-.clickable:active {
-  transform: scale(0.98);
+  @include ui.pressable;
 }
 
 .sectionHeader {
@@ -19,9 +19,7 @@
   margin: 8rpx 4rpx 16rpx;
 }
 .sectionTitle {
-  font-size: 32rpx;
-  font-weight: 600;
-  color: var(--text);
+  @include ui.type-section;
 }
 
 .tag {
@@ -38,15 +36,15 @@
   color: var(--primary);
 }
 .tag_success {
-  background: rgba(52, 199, 89, 0.12);
+  background: var(--success-soft, #d1fae5);
   color: var(--success);
 }
 .tag_warning {
-  background: rgba(255, 159, 10, 0.14);
+  background: var(--warning-soft, #fef3c7);
   color: var(--warning);
 }
 .tag_danger {
-  background: rgba(255, 59, 48, 0.12);
+  background: var(--danger-soft, #fee2e2);
   color: var(--danger);
 }
 
@@ -72,7 +70,8 @@
   padding: 80rpx 40rpx;
 }
 .stateIcon {
-  font-size: 80rpx;
+  width: 64rpx;
+  height: 64rpx;
   margin-bottom: 24rpx;
 }
 .stateTitle {
@@ -85,17 +84,14 @@
   margin-top: 8rpx;
 }
 .retryBtn {
+  @include ui.btn-primary;
   margin-top: 24rpx;
-  font-size: 26rpx;
-  color: #fff;
-  background: var(--primary);
   border-radius: 999rpx;
-  padding: 8rpx 40rpx;
-  line-height: 1.8;
+  font-size: 26rpx;
 }
 
 .offlineBar {
-  background: rgba(255, 159, 10, 0.14);
+  background: var(--warning-soft, #fef3c7);
   padding: 12rpx 24rpx;
   margin-bottom: 16rpx;
   border-radius: 12rpx;

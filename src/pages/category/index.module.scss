@@ -1,0 +1,120 @@
+// 专题详情：桌面端列表居中，保持长列表阅读节奏；按钮复用全站交互 mixin。
+@use '../../styles/interactions.scss' as ui;
+
+.header {
+  margin-bottom: 18px;
+}
+
+.back {
+  @include ui.btn-soft;
+  min-height: 32px;
+  margin-bottom: 12px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.breadcrumb {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 11px;
+  color: var(--primary, #4f46e5);
+}
+
+.title {
+  display: block;
+  @include ui.type-page;
+}
+
+.metaLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.metaTag {
+  padding: 3px 10px;
+  border-radius: 10px;
+  background: var(--primary-soft, #eef2ff);
+  color: var(--primary, #4f46e5);
+  font-size: 11px;
+}
+
+.source {
+  display: block;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--text-weak, #9ca3af);
+}
+
+.count {
+  font-size: 12px;
+  color: var(--text-weak, #9ca3af);
+}
+
+.sorts {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.siblings {
+  margin-top: 24px;
+}
+
+.siblingsTitle {
+  display: block;
+  margin-bottom: 10px;
+  @include ui.type-emphasis;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  padding: 7px 12px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 16px;
+  background: var(--surface, #fff);
+  color: var(--text-sub, #6b7280);
+  font-size: 12px;
+}
+
+.sort {
+  padding: 6px 14px;
+  border-radius: 16px;
+  background: var(--surface, #fff);
+  color: var(--text-sub, #6b7280);
+  font-size: 12px;
+}
+
+.sortActive {
+  background: var(--primary, #4f46e5);
+  color: var(--on-primary, #ffffff);
+  font-weight: 600;
+}
+
+.list {
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 14px;
+  background: var(--surface, #fff);
+  overflow: hidden;
+}
+
+.empty {
+  display: block;
+  padding: 32px 0;
+  text-align: center;
+  color: var(--text-weak, #9ca3af);
+  font-size: 13px;
+}
+
+@media (min-width: 1024px) {
+  .list {
+    max-width: 900px;
+  }
+}

@@ -1,0 +1,214 @@
+// 答案正文：小程序端占满父容器；ch 单位在部分小程序 WebView 中不可靠，仅桌面端限宽。
+// 视觉基准：ai-agent-interview-prep.html —— 主色标题/列表符、灰底洋红内联代码、
+// 深蓝板岩代码块、靛蓝表头斑马纹表格；深浅色取值全部走主题变量。
+@use '../../styles/interactions.scss' as ui;
+
+.content {
+  width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .content {
+    max-width: 72ch;
+  }
+}
+
+.heading {
+  display: block;
+  margin: 20px 0 8px;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text, #1f2937);
+}
+
+// 三级及以下标题：参考手册 .subsection 用主色区分层级，此处次级标题同样走主色。
+.subHeading {
+  display: block;
+  margin: 16px 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--primary, #4f46e5);
+}
+
+.divider {
+  height: 1px;
+  margin: 14px 0;
+  background: var(--border, #e5e7eb);
+}
+
+.paragraph {
+  margin: 8px 0;
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--text-sub, #6b7280);
+}
+
+.listRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 6px 0;
+}
+
+.bullet {
+  flex-shrink: 0;
+  color: var(--primary, #4f46e5);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.8;
+}
+
+.listText {
+  flex: 1;
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--text-sub, #6b7280);
+}
+
+.bold {
+  font-weight: 700;
+  color: var(--text, #1f2937);
+}
+
+// 内联代码：参考手册 code 样式 —— gray-100 底 + fuchsia 文字（暗色自动降饱和）。
+.inlineCode {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--code-inline-bg, #f3f4f6);
+  color: var(--code-inline-color, #c026d3);
+  font-size: 13px;
+}
+
+// 链接在小程序内点击复制地址，用下划线与主题色提示可交互。
+.link {
+  @include ui.btn-link;
+  text-decoration: underline;
+}
+
+// 代码块：参考手册 pre 的深蓝板岩底（#1E293B）+ 大圆角。
+.codeBlock {
+  margin: 12px 0;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: var(--code-block-bg, #1e293b);
+}
+
+// 长代码横滚统一用 ScrollView：小程序端 CSS overflow-x 在 Text 上滚动不稳定。
+.codeScroller {
+  width: 100%;
+}
+
+.codeInner {
+  display: inline-block;
+}
+
+.codeLang {
+  display: block;
+  margin-bottom: 6px;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.codeText {
+  color: var(--code-block-color, #e2e8f0);
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre;
+}
+
+// 高亮代码：Text token 容器用 inline-block + pre，让长行撑开宽度以供 ScrollView 横向滚动。
+.tokensCode {
+  display: inline-block;
+  font-family: 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre;
+  color: var(--code-block-color, #e2e8f0);
+}
+
+.codeToken {
+  font-family: 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  font-size: 14px;
+  white-space: pre;
+}
+
+// 表格：参考手册 table —— 靛蓝实心表头 + 偶数行 gray-50 斑马纹 + 圆角描边。
+// 外层容器持有 margin，ScrollView 只负责横向滚动，提示文案置于其下。
+.tableBlock {
+  margin: 12px 0;
+}
+
+.tableWrap {
+  width: 100%;
+}
+
+// 横向滚动提示：只在三列及以上渲染，避免误导窄表格用户。
+.tableHint {
+  display: block;
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-weak, #9ca3af);
+  text-align: center;
+}
+
+.table {
+  display: inline-block;
+  min-width: 100%;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.tableRowHead,
+.tableRow {
+  display: flex;
+  border-bottom: 1px solid var(--border, #e5e7eb);
+}
+
+.tableRow:last-child { border-bottom: none; }
+.tableRowHead { background: var(--primary, #4f46e5); color: var(--on-primary, #ffffff); }
+
+.tableHeadCell,
+.tableCell {
+  flex: 1 1 0;
+  // 最小列宽 120px：保证 StringBuilder / StringBuffer 等技术术语能完整放在一行。
+  // 之前 96px 会让 word-break 把英文单词从中间拆开（StringBuild + er），非常难看。
+  // 超出部分交给 ScrollView 横滚，宽表格另有滑动提示。
+  min-width: 120px;
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  // overflow-wrap 只在单词放不下时才断行，不会像 word-break 那样随时拆开英文单词。
+  overflow-wrap: break-word;
+}
+
+// 表头是短技术术语，整词展示不中断；过长时由横向滚动承载。
+.tableHeadCell {
+  font-weight: 600;
+  color: var(--on-primary, #ffffff);
+  white-space: nowrap;
+}
+.tableCell { color: var(--text-sub, #6b7280); }
+
+// 斑马纹：偶数行淡灰底；暗色模式用 surface-2 保持低调。
+.tableRow:nth-child(even) { background: var(--surface-2, #f9fafb); }
+.tableRowHead + .tableRow { background: transparent; }
+
+// 独立图片行：等比缩放，alt 作为说明文案展示
+.imageBlock { margin: 12px 0; }
+
+.image {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  border-radius: 10px;
+}
+
+.imageCaption {
+  display: block;
+  margin-top: 6px;
+  color: var(--text-sub, #6b7280);
+  font-size: 12px;
+}

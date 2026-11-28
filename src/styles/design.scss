@@ -22,32 +22,35 @@ $rpx-per-px: 1.8656716;
   @return $px * $rpx-per-px * 1rpx;
 }
 
-// ---- 设计稿色板（由 4 份导出 CSS 的 rgba() 去重得到，共 16 色） ----
-$bg: #f5f7fa; // 页面底色 / 圆形按钮 / 搜索框 / 灰标签底
+// ---- 色板：对齐参考手册 ai-agent-interview-prep.html 的靛蓝 + Tailwind gray 体系 ----
+// （遗留 rpx 组件无法直接使用 app.scss 的运行时 CSS 变量，故在此提供同源静态值；
+//   改主题色时需与 app.scss / themes.ts 三处同步。）
+$bg: #fafafa; // 页面底色 / 圆形按钮 / 搜索框 / 灰标签底
 $surface: #ffffff; // 卡片、头部、tabBar、白字
-$text: #1b1f27; // 主文字 / 深色筛选 chip / 状态栏图标
-$primary: #2f6bff; // 品牌蓝：按钮、进度、数值、选中态
-$primary-soft: #eef3ff; // 图标底 / 蓝色标签底
-$bar-idle: #dce6f8; // 柱状图未激活柱
-$track: #edf1f7; // 进度条轨道
-$border: #eceff3; // 1px 分割线 / 边框
-$tag-bg: #f2f5f9; // 列表小标签底
-$muted: #98a1ae; // 辅助文字 / 未选中 tab / 箭头
-$secondary: #5c6572; // 次级正文 / 标签字
-$success: #12a56f; // 正向涨幅 / 绿色进度条
-$danger: #e5484d; // 错误 / 警示文字
-$indicator: #d6dbe3; // 底部 Home indicator
-$hero-sub: #d9e2f0; // 深色英雄卡副标题
-$hero-meta: #c8d4e4; // 深色英雄卡辅助文字
-$hero-mask: rgba(11, 20, 36, 0.62); // 英雄卡暗色遮罩
+$text: #1f2937; // 主文字（gray-800）/ 深色筛选 chip
+$primary: #4f46e5; // 品牌靛蓝（indigo-600）：按钮、进度、数值、选中态
+$primary-soft: #eef2ff; // 图标底 / 蓝色标签底（indigo-50）
+$bar-idle: #e5e7eb; // 柱状图未激活柱（gray-200）
+$track: #f3f4f6; // 进度条轨道（gray-100）
+$border: #e5e7eb; // 1px 分割线 / 边框（gray-200）
+$tag-bg: #f9fafb; // 列表小标签底（gray-50）
+$muted: #9ca3af; // 辅助文字 / 未选中 tab（gray-400）
+$secondary: #6b7280; // 次级正文 / 标签字（gray-500）
+$success: #10b981; // 正向涨幅 / 绿色进度条（emerald-500）
+$danger: #ef4444; // 错误 / 警示文字（red-500）
+$indicator: #d1d5db; // 底部 Home indicator（gray-300）
+$hero-sub: #e0e7ff; // 深色英雄卡副标题（indigo-100）
+$hero-meta: #c7d2fe; // 深色英雄卡辅助文字（indigo-200）
+$hero-mask: rgba(30, 27, 75, 0.62); // 英雄卡暗色遮罩（indigo-950 半透明）
 
-// 字体栈：数字/英文优先 Inter（与画布一致），中文回退到系统字体
-$font-stack: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+// 字体栈与 app.scss 的 --font-family 保持一致；Inter 未随包加载，不再作为首选项。
+$font-stack: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', system-ui, sans-serif;
 
-/** 文本语义：字号、字重、颜色一次成型（字重对应导出的 Inter-* 字族） */
-@mixin text($size, $weight: 400, $color: $text) {
+/** 文本语义：字号、字重、行高、颜色一次成型；显式行高避免跨端默认值差异。 */
+@mixin text($size, $weight: 400, $color: $text, $line-height: 1.6) {
   font-size: r($size);
   font-weight: $weight;
+  line-height: $line-height;
   color: $color;
 }
 

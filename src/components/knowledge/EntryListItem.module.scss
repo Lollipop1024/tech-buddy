@@ -1,0 +1,91 @@
+// 编号知识点条目：序号 + 标题 + 摘要 + 元信息
+// 按压反馈：背景与位移轻微变化，让列表项有明确的点按响应。
+.item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  // 与内容卡 16px 内边距对齐：无图标时文字起点即卡片左缘 + 16px。
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border, #e5e7eb);
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+
+.item:active {
+  background: var(--surface-2, #f9fafb);
+}
+
+.item:last-child {
+  border-bottom: none;
+}
+
+.index {
+  min-width: 28px;
+  padding-top: 2px;
+  color: var(--primary, #4f46e5);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+// 标题 15px 与首页卡片标题一致；摘要 13px 与卡片副文案一致，避免列表与卡片字号漂移。
+.title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--text, #1f2937);
+}
+
+.summary {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-sub, #6b7280);
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.time,
+.dot {
+  font-size: 12px;
+  color: var(--text-weak, #9ca3af);
+}
+
+// 徽标与标签统一限宽省略，避免长章节名/标签把元信息行挤满。
+.tag,
+.section {
+  display: inline-block;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag {
+  padding: 3px 8px;
+  border-radius: 10px;
+  background: var(--primary-soft, #eef2ff);
+  color: var(--primary, #4f46e5);
+  font-size: 12px;
+}
+
+.section {
+  padding: 3px 8px;
+  border-radius: 10px;
+  background: var(--surface-2, #f9fafb);
+  color: var(--text-sub, #6b7280);
+  font-size: 12px;
+}

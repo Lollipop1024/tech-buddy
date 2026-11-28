@@ -17,6 +17,7 @@ export interface IconProps {
  * 设计稿图标统一出口。
  * 为什么不用 CSS background-image：微信小程序 WXSS 不支持本地图片作为背景，
  * 必须走 <Image> 才能同时兼容小程序与 H5。
+ * 菜单类图标请使用 ThemeIcon（支持主题/状态切换）；本组件用于非菜单的静态资源。
  * @param props.name - 资源文件名，经 asset() 映射到静态 import 的产物
  * @returns Taro Image 元素，mode 与导出的 background-size:100% 100% 一致
  */

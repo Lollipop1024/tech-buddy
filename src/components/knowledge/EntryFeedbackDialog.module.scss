@@ -1,0 +1,189 @@
+// 题目反馈弹窗：遮罩居中、移动端可滚动；按钮复用全站交互 mixin。
+@use '../../styles/interactions.scss' as ui;
+
+.mask {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(17, 24, 39, 0.48);
+}
+
+.dialog {
+  width: 100%;
+  max-width: 420px;
+  max-height: 84vh;
+  overflow-y: auto;
+  padding: 24px;
+  border-radius: 20px;
+  background: var(--surface, #fff);
+  box-shadow: 0 18px 48px rgba(17, 24, 39, 0.22);
+}
+
+.eyebrow {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  color: var(--primary, #4f46e5);
+}
+
+.title {
+  display: block;
+  margin-top: 10px;
+  @include ui.type-emphasis;
+  line-height: 1.5;
+}
+
+.hint {
+  display: block;
+  margin-top: 6px;
+  @include ui.type-meta;
+}
+
+.fieldLabel {
+  display: block;
+  margin: 18px 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-sub, #6b7280);
+}
+
+.textarea {
+  width: 100%;
+  min-height: 96px;
+  padding: 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 12px;
+  background: var(--surface-2, #f9fafb);
+  color: var(--text, #1f2937);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.input {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 12px;
+  background: var(--surface-2, #f9fafb);
+  color: var(--text, #1f2937);
+  font-size: 13px;
+}
+
+// 截图网格：固定三列，缺位由添加按钮补齐，避免选择前后布局跳动。
+.images {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.imageBox {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface-2, #f9fafb);
+}
+
+.image {
+  width: 100%;
+  height: 100%;
+}
+
+.imageRemove {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 0 0 0 10px;
+  background: rgba(17, 24, 39, 0.6);
+  color: #ffffff;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.imageAdd {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  aspect-ratio: 1;
+  border: 1px dashed var(--border, #e5e7eb);
+  border-radius: 10px;
+  background: var(--surface-2, #f9fafb);
+  color: var(--text-sub, #6b7280);
+  @include ui.pressable;
+}
+
+.imageAddIcon {
+  font-size: 22px;
+  line-height: 1;
+  color: var(--primary, #4f46e5);
+}
+
+.imageAddText {
+  font-size: 11px;
+}
+
+.error {
+  display: block;
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--danger, #ef4444);
+}
+
+.primary {
+  @include ui.btn-primary;
+  width: 100%;
+  margin-top: 20px;
+}
+
+.secondary {
+  @include ui.btn-secondary;
+  width: 100%;
+  margin-top: 10px;
+}
+
+.privacy {
+  display: block;
+  margin-top: 14px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--text-weak, #9ca3af);
+}
+
+// 提交成功：明确开发者获知渠道，避免用户误以为反馈无人接收。
+.successIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  background: var(--success-soft, #d1fae5);
+}
+
+.successTitle {
+  display: block;
+  @include ui.type-section;
+}
+
+.successBody {
+  display: block;
+  margin-top: 10px;
+  @include ui.type-body;
+  line-height: 1.7;
+}

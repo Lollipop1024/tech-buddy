@@ -1,5 +1,6 @@
-import { View, Text, Button } from '@tarojs/components'
-import type { ReactNode } from 'react'
+import { Button, Text, View } from '@tarojs/components'
+import type { CSSProperties, ReactNode } from 'react'
+import ThemeIcon from '@/components/design/ThemeIcon'
 import styles from './ui.module.scss'
 
 export function Card({ children, onClick, className }: { children: ReactNode; onClick?: () => void; className?: string }) {
@@ -24,14 +25,26 @@ export function Tag({ text, variant = 'default' }: { text: string; variant?: Tag
   return <Text className={`${styles.tag} ${styles[`tag_${variant}`]}`}>{text}</Text>
 }
 
-export function Skeleton({ width = '100%', height = '32rpx', radius = '12rpx' }: { width?: string; height?: string; radius?: string }) {
-  return <View className={styles.skeleton} style={{ width, height, borderRadius: radius }} />
+/**
+ * 骨架屏：目录/正文加载时占位，避免空白等待与数字跳变。
+ * @param width - 宽度，默认 100%
+ * @param height - 高度，默认 32rpx
+ * @param radius - 圆角，默认 12rpx
+ * @param style - 额外内联样式（如间距），合并进尺寸样式
+ */
+export function Skeleton({
+  width = '100%',
+  height = '32rpx',
+  radius = '12rpx',
+  style
+}: { width?: string; height?: string; radius?: string; style?: CSSProperties }) {
+  return <View className={styles.skeleton} style={{ width, height, borderRadius: radius, ...style }} />
 }
 
-export function EmptyState({ icon = '🔍', title, desc, action }: { icon?: string; title: string; desc?: string; action?: ReactNode }) {
+export function EmptyState({ title, desc, action }: { icon?: string; title: string; desc?: string; action?: ReactNode }) {
   return (
     <View className={styles.centerState}>
-      <Text className={styles.stateIcon}>{icon}</Text>
+      <ThemeIcon name='search' state='inactive' size='xl' className={styles.stateIcon} />
       <Text className={styles.stateTitle}>{title}</Text>
       {desc && <Text className={styles.stateDesc}>{desc}</Text>}
       {action}
@@ -42,7 +55,7 @@ export function EmptyState({ icon = '🔍', title, desc, action }: { icon?: stri
 export function ErrorState({ message = '加载失败', onRetry }: { message?: string; onRetry?: () => void }) {
   return (
     <View className={styles.centerState}>
-      <Text className={styles.stateIcon}>⚠️</Text>
+      <ThemeIcon name='circlealert' state='inactive' size='xl' className={styles.stateIcon} />
       <Text className={styles.stateTitle}>{message}</Text>
       {onRetry && (
         <Button className={styles.retryBtn} onClick={onRetry}>

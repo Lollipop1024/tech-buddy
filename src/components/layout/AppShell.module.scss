@@ -1,0 +1,184 @@
+// 响应式外壳样式：移动端优先，>=1024px 切换为顶部导航 + 居中宽容器。
+// 视觉基准：ai-agent-interview-prep.html —— 白色 sticky 导航 + 灰阶描边 + 靛蓝选中态。
+.shell {
+  min-height: 100vh;
+  // 移动端固定底栏留白；全面屏机型叠加 Home Indicator 安全区，桌面端在断点中归零。
+  padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg, #fafafa);
+  color: var(--text, #1f2937);
+}
+
+.desktopHeader {
+  display: none;
+}
+
+.mobileHeader {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface, #ffffff);
+  border-bottom: 1px solid var(--border, #e5e7eb);
+}
+
+// 品牌行：安全区占位之下保持原有 56px 高度与左右布局。
+.mobileHeaderRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 56px;
+  padding: 0 16px;
+}
+
+.mobileBrand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mobileMark {
+  width: 24px;
+  height: 24px;
+}
+
+.mobileName {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text, #1f2937);
+}
+
+.mobileSub {
+  font-size: 13px;
+  color: var(--text-sub, #6b7280);
+}
+
+.main {
+  width: 100%;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.mobileTabBar {
+  display: block;
+}
+
+@media (min-width: 640px) {
+  .main {
+    padding: 20px 24px 32px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .shell {
+    padding-bottom: 0;
+  }
+
+  .mobileHeader,
+  .mobileTabBar {
+    display: none;
+  }
+
+  .desktopHeader {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 9;
+    background: var(--surface, #ffffff);
+    border-bottom: 1px solid var(--border, #e5e7eb);
+  }
+
+  .desktopInner {
+    display: flex;
+    align-items: center;
+    gap: 32px;
+    max-width: 1180px;
+    height: 64px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+  }
+
+  .brandMark {
+    width: 30px;
+    height: 30px;
+  }
+
+  .brandText {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .brandName {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+
+  .brandSub {
+    font-size: 11px;
+    color: var(--text-sub, #6b7280);
+  }
+
+  .nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+  }
+
+  // 导航项：灰字胶囊；选中态为参考手册的「实心主色胶囊」（对应表头/徽标处理）。
+  .navItem {
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-size: 14px;
+    color: var(--text-sub, #6b7280);
+    cursor: pointer;
+    transition: color 0.2s ease, background-color 0.2s ease;
+  }
+
+  .navItem:hover {
+    color: var(--primary, #4f46e5);
+  }
+
+  .navItemActive {
+    color: var(--on-primary, #ffffff);
+    background: var(--primary, #4f46e5);
+    font-weight: 600;
+  }
+
+  .navItemActive:hover {
+    color: var(--on-primary, #ffffff);
+  }
+
+  .headerExtra {
+    display: flex;
+    align-items: center;
+  }
+
+  // 搜索框：参考手册 code 内联底色（gray-100）+ 全圆角胶囊。
+  .search {
+    width: 240px;
+    height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--border, #e5e7eb);
+    border-radius: 18px;
+    background: var(--surface-2, #f9fafb);
+    color: var(--text, #1f2937);
+    font-size: 13px;
+  }
+
+  .main {
+    max-width: 1180px;
+    padding: 28px 24px 64px;
+  }
+}

@@ -1,0 +1,207 @@
+// 专题索引：移动端纵向分组，桌面端分组双列；按钮复用全站交互 mixin。
+@use '../../styles/interactions.scss' as ui;
+
+.header {
+  margin-bottom: 18px;
+}
+
+.title {
+  display: block;
+  @include ui.type-page;
+}
+
+.subtitle {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--text-sub, #6b7280);
+}
+
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 14px;
+  background: var(--surface, #fff);
+}
+
+.search {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--surface-2, #f9fafb);
+  font-size: 14px;
+}
+
+.modes {
+  display: flex;
+  gap: 8px;
+}
+
+.mode {
+  @include ui.btn-secondary;
+  min-height: 32px;
+  padding: 0 14px;
+  font-size: 12px;
+}
+
+.modeActive {
+  background: var(--primary, #4f46e5);
+  color: var(--on-primary, #ffffff);
+  font-weight: 600;
+}
+
+.directions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.chip {
+  @include ui.btn-secondary;
+  min-height: 32px;
+  padding: 0 14px;
+  font-size: 12px;
+}
+
+.chipActive {
+  border-color: var(--primary, #4f46e5);
+  background: var(--primary, #4f46e5);
+  color: var(--on-primary, #ffffff);
+  font-weight: 600;
+}
+
+.notice {
+  display: block;
+  margin-top: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--primary-soft, #eef2ff);
+  color: var(--primary, #4f46e5);
+  font-size: 12px;
+}
+
+.empty {
+  display: block;
+  padding: 28px 0;
+  text-align: center;
+  color: var(--text-weak, #9ca3af);
+  font-size: 13px;
+}
+
+// 专题行列表：与首页操作卡同款图标槽，整行点击进入专题列表页。
+.sectionList {
+  @include ui.surface-card;
+  margin-top: 24px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.sectionRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border, #e5e7eb);
+  @include ui.pressable;
+}
+
+.sectionRow:last-child {
+  border-bottom: none;
+}
+
+.sectionIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--primary-soft, #eef2ff);
+  flex-shrink: 0;
+}
+
+.sectionBody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.sectionName {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text, #1f2937);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sectionMeta {
+  font-size: 12px;
+  color: var(--text-weak, #9ca3af);
+}
+
+.sectionCount {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--primary-soft, #eef2ff);
+  color: var(--primary, #4f46e5);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.sectionArrow {
+  flex-shrink: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--primary, #4f46e5);
+}
+
+.list,
+.section {
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 14px;
+  background: var(--surface, #fff);
+  overflow: hidden;
+}
+
+.section {
+  margin-top: 24px;
+}
+
+.sectionHead {
+  padding: 14px 16px 0;
+}
+
+.sectionTitle {
+  @include ui.type-section;
+}
+
+.loadingArea {
+  margin-top: 24px;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 1024px) {
+  .toolbar {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .search {
+    max-width: 460px;
+  }
+
+  // 专题行保持单列：双列会让「返回索引」的心智变差，且同一方向会跨列断裂。
+  .sectionList {
+    max-width: 760px;
+  }
+}

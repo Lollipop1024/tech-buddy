@@ -1,0 +1,280 @@
+import { Image, Input, Text, Textarea, View } from '@tarojs/components'
+import Taro from '@tarojs/taro'
+import { useEffect, useState } from 'react'
+import AppShell from '@/components/layout/AppShell'
+import ThemeIcon from '@/components/design/ThemeIcon'
+import { HELP_CATEGORIES } from '@/mock/help-data'
+import {
+  clearFeedback,
+  FEEDBACK_CATEGORIES,
+  FEEDBACK_MAX_CONTACT,
+  FEEDBACK_MIN_DESCRIPTION,
+  loadFeedback,
+  refreshFeedback,
+  resolveFeedbackImageUrls,
+  submitFeedback,
+  validateFeedback
+} from '@/services/feedback'
+import type { FeedbackCategoryName, FeedbackItem, FeedbackStatus } from '@/services/feedback'
+import styles from './index.module.scss'
+
+/** 反馈状态展示文案 */
+const STATUS_LABELS: Record<FeedbackStatus, string> = {
+  pending: '待处理',
+  processing: '处理中',
+  resolved: '已处理'
+}
+
+/**
+ * 帮助与反馈页：常见问题（可折叠）+ 反馈提交表单 + 本机反馈历史。
+ *
+ * 提交流程：前端先做同口径校验，再经云函数落库；云端不可用时本机暂存兜底，
+ * 历史页始终可见；回到页面时从云端刷新状态与处理记录。
+ */
+export default function Help() {
+  const [expanded, setExpanded] = useState<string | null>(HELP_CATEGORIES[0]?.name ?? null)
+  const [category, setCategory] = useState<FeedbackCategoryName | ''>('')
+  const [description, setDescription] = useState('')
+  const [contact, setContact] = useState('')
+  const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
+  const [history, setHistory] = useState<FeedbackItem[]>(() => loadFeedback())
+  /** 反馈截图临时 URL：历史列表变化后批量解析，失败项不渲染 */
+  const [imageUrls, setImageUrls] = useState<Record<string, string>>({})
+
+  useEffect(() => {
+    void resolveFeedbackImageUrls(history.flatMap((item) => item.images ?? [])).then(setImageUrls)
+  }, [history])
+
+  const toggleCategory = (name: string): void => {
+    setExpanded((current) => (current === name ? null : name))
+  }
+
+  /** 把时间戳格式化为「YYYY-MM-DD HH:mm」本地时间 */
+  const formatTime = (timestamp: number): string => {
+    const date = new Date(timestamp)
+    const pad = (value: number) => String(value).padStart(2, '0')
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+  }
+
+  const categoryLabel = (name: string): string =>
+    FEEDBACK_CATEGORIES.find((item) => item.name === name)?.label ?? name
+
+  /** 提交反馈：校验 → 云端落库（失败本机暂存）→ 刷新历史与状态 */
+  const handleSubmit = async (): Promise<void> => {
+    if (submitting) return
+    setError('')
+    const invalid = validateFeedback({ category: category as FeedbackCategoryName, description, contact })
+    if (invalid) {
+      setSubmitted(false)
+      setError(invalid)
+      return
+    }
+    setSubmitting(true)
+    try {
+      const item = await submitFeedback({
+        category: category as FeedbackCategoryName,
+        description,
+        contact
+      })
+      // 提交后立即刷新历史：云端成功时同步状态，失败时本机镜像已含该条
+      const next = await refreshFeedback()
+      setHistory(next.some((record) => record.id === item.id) ? next : [item, ...next])
+      setSubmitted(true)
+      setDescription('')
+      setContact('')
+      Taro.showToast({ title: '提交成功，已进入待处理', icon: 'success' })
+    } catch (submitError) {
+      setSubmitted(false)
+      setError(submitError instanceof Error ? submitError.message : '提交失败，请重试')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  /** 从云端刷新本机反馈状态与处理记录 */
+  const handleRefresh = async (): Promise<void> => {
+    const next = await refreshFeedback()
+    setHistory(next)
+    Taro.showToast({ title: '已同步最新状态', icon: 'none' })
+  }
+
+  const handleClearHistory = (): void => {
+    Taro.showModal({
+      title: '清空反馈历史',
+      content: '将删除本机保存的反馈镜像（云端记录需由管理员处理）。此操作不可恢复。',
+      confirmText: '清空',
+      confirmColor: '#EF4444',
+      success: (result) => {
+        if (result.confirm) {
+          clearFeedback()
+          setHistory([])
+          Taro.showToast({ title: '已清空反馈历史', icon: 'none' })
+        }
+      }
+    })
+  }
+
+  return (
+    <AppShell active='mine'>
+      <View className={styles.header}>
+        <View className={styles.headerLeft}>
+          <View className={styles.headerIcon}>
+            <ThemeIcon name='circlehelp' state='active' size='md' />
+          </View>
+          <View className={styles.headerText}>
+            <Text className={styles.title}>帮助与反馈</Text>
+            <Text className={styles.subtitle}>常见问题解答 · 问题反馈提交与跟踪</Text>
+          </View>
+        </View>
+      </View>
+
+      <View className={styles.section}>
+        <View className={styles.sectionHead}>
+          <Text className={styles.sectionTitle}>常见问题</Text>
+          <Text className={styles.sectionHint}>点击分类展开查看</Text>
+        </View>
+        <View className={styles.faqList}>
+          {HELP_CATEGORIES.map((categoryData) => (
+            <View key={categoryData.name} className={styles.faqCard}>
+              <View className={styles.faqHead} onClick={() => toggleCategory(categoryData.name)}>
+                <ThemeIcon name='circlehelp' state='inactive' size='sm' className={styles.icon} />
+                <Text className={styles.faqName}>{categoryData.name}</Text>
+                <Text className={styles.faqChevron}>{expanded === categoryData.name ? '−' : '+'}</Text>
+              </View>
+              {expanded === categoryData.name ? (
+                <View className={styles.faqBody}>
+                  {categoryData.questions.map((question, index) => (
+                    <View
+                      key={question.question}
+                      className={index === categoryData.questions.length - 1 ? styles.qA : `${styles.qA} ${styles.qADivided}`}
+                    >
+                      <Text className={styles.q}>问：{question.question}</Text>
+                      <Text className={styles.a}>{question.answer}</Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          ))}
+        </View>
+      </View>
+
+      <View className={styles.section}>
+        <View className={styles.sectionHead}>
+          <Text className={styles.sectionTitle}>提交反馈</Text>
+          <Text className={styles.sectionHint}>提交后可在下方查看处理状态</Text>
+        </View>
+        <View className={styles.formCard}>
+          <Text className={styles.fieldLabel}>问题分类</Text>
+          <View className={styles.chips}>
+            {FEEDBACK_CATEGORIES.map((item) => (
+              <View
+                key={item.name}
+                className={`${styles.chip}${category === item.name ? ` ${styles.chipActive}` : ''}`}
+                onClick={() => setCategory(item.name)}
+              >
+                <Text>{item.label}</Text>
+              </View>
+            ))}
+          </View>
+
+          <Text className={styles.fieldLabel}>问题描述</Text>
+          <Textarea
+            className={styles.textarea}
+            value={description}
+            placeholder={`请描述你遇到的问题或建议（至少 ${FEEDBACK_MIN_DESCRIPTION} 个字）`}
+            maxlength={500}
+            onInput={(event) => setDescription(event.detail.value)}
+          />
+
+          <Text className={styles.fieldLabel}>联系方式（选填）</Text>
+          <Input
+            className={styles.input}
+            value={contact}
+            placeholder={`便于回复处理结果，不超过 ${FEEDBACK_MAX_CONTACT} 个字符`}
+            maxlength={FEEDBACK_MAX_CONTACT}
+            onInput={(event) => setContact(event.detail.value)}
+          />
+          <Text className={styles.privacyNote}>
+            联系方式仅用于处理反馈时联系你，仅管理员可见，不会展示给其他用户。
+          </Text>
+
+          <View className={styles.submit} onClick={() => void handleSubmit()}>
+            {submitting ? '提交中…' : '提交反馈'}
+          </View>
+          {error ? <Text className={styles.error}>{error}</Text> : null}
+
+          {submitted ? (
+            <View className={styles.statusCard}>
+              <Text className={styles.statusTitle}>已提交，当前状态：待处理</Text>
+              <Text className={styles.statusDesc}>
+                开发者会在管理台「反馈管理」查看题目关联、描述与截图；处理后可在下方同步状态
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
+
+      <View className={styles.section}>
+        <View className={styles.sectionHead}>
+          <Text className={styles.sectionTitle}>反馈历史</Text>
+          <View className={styles.historyActions}>
+            <Text className={styles.sync} onClick={() => void handleRefresh()}>同步状态</Text>
+            {history.length > 0 ? (
+              <Text className={styles.clear} onClick={handleClearHistory}>清空</Text>
+            ) : null}
+          </View>
+        </View>
+        {history.length === 0 ? (
+          <Text className={styles.empty}>暂无反馈记录</Text>
+        ) : (
+          <View className={styles.historyList}>
+            {history.map((item) => (
+              <View key={item.id} className={styles.historyItem}>
+                <View className={styles.historyTop}>
+                  <Text className={styles.historyCategory}>{categoryLabel(item.category)}</Text>
+                  <Text className={`${styles.historyStatus} ${styles[`status${item.status.charAt(0).toUpperCase()}${item.status.slice(1)}`]}`}>
+                    {STATUS_LABELS[item.status]}
+                  </Text>
+                </View>
+                {item.entryTitle ? (
+                  <Text className={styles.historyEntry}>关联题目：{item.entryTitle}</Text>
+                ) : null}
+                <Text className={styles.historyDesc}>{item.description}</Text>
+                {item.images.length ? (
+                  <View className={styles.historyImages}>
+                    {item.images.map((fileId) => {
+                      const url = imageUrls[fileId]
+                      return url ? (
+                        <Image
+                          key={fileId}
+                          className={styles.historyImage}
+                          src={url}
+                          mode='aspectFill'
+                          onClick={() => void Taro.previewImage({
+                            current: url,
+                            urls: item.images.map((id) => imageUrls[id]).filter((value): value is string => Boolean(value))
+                          })}
+                        />
+                      ) : null
+                    })}
+                  </View>
+                ) : null}
+                {item.note ? <Text className={styles.historyNote}>处理记录：{item.note}</Text> : null}
+                {item.contact ? (
+                  <Text className={styles.historyContact}>联系方式：{item.contact}</Text>
+                ) : null}
+                <View className={styles.historyMeta}>
+                  <Text className={styles.historyTime}>{formatTime(item.createdAt)}</Text>
+                  {item.source === 'local' ? <Text className={styles.localTag}>离线暂存</Text> : null}
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
+    </AppShell>
+  )
+}

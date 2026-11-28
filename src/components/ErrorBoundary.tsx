@@ -62,11 +62,11 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, Bo
           justifyContent: 'center'
         }}
       >
-        <Text style={{ fontSize: '34rpx', fontWeight: '700', color: '#ff3b30' }}>页面渲染出错</Text>
-        <Text style={{ fontSize: '26rpx', color: '#5b6779', marginTop: '16rpx', lineHeight: '40rpx' }}>
+        <Text style={{ fontSize: '34rpx', fontWeight: '700', color: '#ef4444' }}>页面渲染出错</Text>
+        <Text style={{ fontSize: '26rpx', color: '#6b7280', marginTop: '16rpx', lineHeight: '40rpx' }}>
           {message}
         </Text>
-        <Text style={{ fontSize: '22rpx', color: '#98a2b3', marginTop: '24rpx', lineHeight: '34rpx' }}>
+        <Text style={{ fontSize: '22rpx', color: '#9ca3af', marginTop: '24rpx', lineHeight: '34rpx' }}>
           请将上方错误信息与开发者工具 Console 中的 [ErrorBoundary] 日志提供出来，以便定位修复。
         </Text>
       </View>

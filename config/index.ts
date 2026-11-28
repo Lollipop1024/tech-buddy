@@ -75,6 +75,9 @@ export default defineConfig(async (merge) => {
     copy: { patterns: [], options: {} },
     mini: {
       postcss: {
+        // 新页面统一按 CSS px 编写；Taro 默认会把 px 转成 rpx（750 设计稿），
+        // 在 375pt 屏上 1rpx≈0.5px，导致字号与间距全部减半、文字无法阅读。
+        pxtransform: { enable: false },
         autoprefixer: { enable: true },
         cssModules: {
           enable: true,
@@ -86,6 +89,8 @@ export default defineConfig(async (merge) => {
       publicPath: '/',
       staticDirectory: 'static',
       postcss: {
+        // H5 同样保留源码 px，与小程序端字号一致；遗留 rpx 组件仍由 app.tsx 的根字号逻辑换算。
+        pxtransform: { enable: false },
         autoprefixer: { enable: true },
         cssModules: {
           enable: true,

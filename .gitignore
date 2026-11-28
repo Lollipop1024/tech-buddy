@@ -15,5 +15,7 @@ coverage/
 project.private.config.json
 # 跨端共享核心编译产物（由 scripts/sync-shared.mjs 生成，非源码）
 scripts/_gen/
+# 本机 Web 控制台产物
+tools/console/dist/
 
 

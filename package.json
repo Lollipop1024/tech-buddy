@@ -1,12 +1,8 @@
 {
   "name": "tech-buddy",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "workspaces": [
-    "apps/*",
-    "shared/*"
-  ],
-  "description": "个人免费版面试小程序（Taro + React + 云开发）",
+  "description": "面试知识库（Taro + React + 微信云开发）：按专题整理面试知识点，无出题/刷题功能",
   "templateInfo": {
     "name": "default",
     "typescript": true,
@@ -18,16 +14,20 @@
     "dev:weapp": "npm run build:weapp -- --watch",
     "dev:h5": "npm run build:h5 -- --watch",
     "type-check": "tsc --noEmit",
-    "lint": "eslint --ext .ts,.tsx --no-error-on-unmatched-pattern src config scripts",
-    "build:shared": "node scripts/sync-shared.mjs",
-    "pretest": "npm run build:shared",
+    "lint": "eslint --ext .ts,.tsx --no-error-on-unmatched-pattern src config cloudfunctions tests",
     "test": "node --test tests",
-    "parse": "node scripts/parse-md.mjs",
-    "sync:parser": "npm run build:shared",
-    "predeploy:admin": "npm run build:shared",
-    "deploy:admin": "tcb fn deploy admin",
-    "verify:parsing": "node scripts/verify-parsing.mjs",
-    "verify-env": "node scripts/verify-env.mjs"
+    "parse:entries": "node scripts/parse-interview-md.mjs",
+    "dataset:diagrams": "node scripts/render-mermaid.mjs",
+    "dataset:highlight": "node scripts/render-highlight.mjs",
+    "dataset:seed": "node scripts/render-mermaid.mjs --seed && node scripts/render-highlight.mjs --seed",
+    "dataset:slim-seed": "node scripts/slim-seed.mjs",
+    "dataset:build": "node scripts/build-dataset.mjs",
+    "dataset:merge": "node scripts/merge-datasets.mjs",
+    "console:build": "vite build --config tools/console/vite.config.ts",
+    "console:start": "node tools/console/server.mjs",
+    "console:dev": "node tools/console/dev.mjs",
+    "console:prod": "npm run console:build && npm run console:start",
+    "console": "npm run console:dev"
   },
   "browserslist": [
     "last 3 versions",
@@ -36,7 +36,6 @@
   ],
   "dependencies": {
     "@nutui/nutui-react-taro": "^2.0.0",
-    "@tanstack/react-query": "^5.59.0",
     "@tarojs/components": "4.3.2",
     "@tarojs/helper": "4.3.2",
     "@tarojs/plugin-framework-react": "4.3.2",
@@ -64,6 +63,7 @@
     "babel-preset-taro": "4.3.2",
     "eslint": "^8.57.0",
     "eslint-plugin-react-hooks": "^4.6.2",
+    "highlight.js": "^11.12.0",
     "prettier": "^3.3.3",
     "react-refresh": "^0.14.0",
     "typescript": "^5.6.2",

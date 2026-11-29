@@ -70,6 +70,8 @@ UserKnowledgeState（本地用户态）
 | `diagrams` | `MermaidDiagram[]` | 可空，构建期预渲染的 Mermaid 图表产物；仅用于加速展示，不改写 `answer` |
 | `highlightedBlocks` | `HighlightedBlock[]` | 可空，构建期预生成的代码高亮产物；仅用于展示，不改写 `answer` |
 
+> **存储位置**：`answer`、`diagrams`、`highlightedBlocks` 在云端只存于 `knowledge_entries` 正文分片，**不写入骨架**（见 §6）。本表描述领域模型本身，骨架与分片的字段归属以 §6 为准。
+
 **禁止字段**：`kind`、`type`（题型语义）、`options`、`answerKeys`、`score`、`correct` 等任何出题/判分字段。
 
 `MermaidDiagram`（`diagrams[]` 元素）契约：
@@ -173,6 +175,8 @@ UserKnowledgeState（本地用户态）
 ## 6. 云端存储
 
 云端分两层：**骨架**与**正文**。骨架保存目录结构与条目元信息，正文按方向分片单独保存。
+
+**骨架只保存元信息**：条目在骨架里只有 `id / categoryId / title / summary / tags / order / minutes / updatedAt / source / sourceHash / directionId / sectionId / sectionTitle / timeBudget / referenceCategoryId`。**正文 `answer` 与构建期产物 `diagrams` / `highlightedBlocks` 一律不写入骨架**，只存于 `knowledge_entries` 分片。原因是骨架是 `getCatalog` 的单一返回体：实测构建期 `highlight.json` 达 2MB，灌进骨架会让 `getCatalog` 响应体超过云函数 **1MB 返回上限**（端上表现为 `errCode -501000 EXCEED_MAX_RESPONSE_SIZE`，只能回退本地目录）。瘦身后骨架约 49KB，余量充足。产物在落库前由 `splitAnswersByDirection` 校验形状与体积（非法 svg 地址、重复 index、超限产物直接丢弃，端上按源码降级展示）。
 
 集合 `knowledge_catalog` 只有一个文档，保存骨架：
 

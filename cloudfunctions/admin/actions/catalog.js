@@ -132,8 +132,18 @@ function normalizeHighlightedBlocks(raw) {
 }
 
 /**
- * 校验并归一化条目骨架（不含正文）。
- * 正文由 knowledge_entries 分片保存，此处只校验元信息。
+ * 校验并归一化条目骨架（不含正文，也不含构建期产物）。
+ *
+ * 骨架只保留「列表页/检索需要的元信息」。以下两类体积大户一律不写入骨架：
+ * - `answer` 正文：由 knowledge_entries 分片保存；
+ * - `diagrams` / `highlightedBlocks` 构建期产物：同样只存分片。
+ *
+ * 原因：骨架是 getCatalog 的单一返回体，若把构建期产物（实测 highlight.json
+ * 达 2MB）灌进骨架，getCatalog 响应体会超过云函数 1MB 返回上限，端上只能
+ * 回退本地目录（errCode -501000 EXCEED_MAX_RESPONSE_SIZE）。
+ * 端上产物本就以分片为权威来源（useKnowledge 里分片产物覆盖骨架值），
+ * 且代码高亮已改为端上运行时优先（utils/code-highlight.ts），骨架不带产物不影响展示。
+ *
  * @param {unknown} raw 客户端传入的条目
  * @returns {object} 归一化后的条目骨架
  */
@@ -155,9 +165,7 @@ function normalizeEntryMeta(item) {
     sectionId: typeof item.sectionId === 'string' ? item.sectionId : undefined,
     sectionTitle: typeof item.sectionTitle === 'string' ? item.sectionTitle : undefined,
     timeBudget: typeof item.timeBudget === 'string' ? item.timeBudget : undefined,
-    referenceCategoryId: typeof item.referenceCategoryId === 'string' ? item.referenceCategoryId : undefined,
-    diagrams: normalizeDiagrams(item.diagrams),
-    highlightedBlocks: normalizeHighlightedBlocks(item.highlightedBlocks)
+    referenceCategoryId: typeof item.referenceCategoryId === 'string' ? item.referenceCategoryId : undefined
   }
 }
 
@@ -225,8 +233,12 @@ function validateCatalog(raw) {
 }
 
 /**
- * 从目录中按方向拆分正文。
- * @param {Array} entries - 归一化后的条目
+ * 从目录中按方向拆分正文与构建期产物。
+ *
+ * 产物闸门放在这里而不是 validateCatalog：骨架已不再承载产物（否则 getCatalog
+ * 响应体会超 1MB），但产物仍需在落库前校验形状与体积，否则非法 svg 地址或
+ * 超大产物会绕过校验直接写进分片。
+ * @param {Array} entries - 条目列表（原始或归一化均可）
  * @returns {Record<string, Record<string, object>>} directionId → (entryId → 正文载荷)
  */
 function splitAnswersByDirection(entries) {
@@ -234,10 +246,13 @@ function splitAnswersByDirection(entries) {
   for (const entry of entries) {
     const directionId = entry.directionId || 'backend'
     if (!result[directionId]) result[directionId] = {}
+    const diagrams = normalizeDiagrams(entry.diagrams)
+    const highlightedBlocks = normalizeHighlightedBlocks(entry.highlightedBlocks)
     result[directionId][entry.id] = {
       answer: entry.answer,
-      diagrams: entry.diagrams,
-      highlightedBlocks: entry.highlightedBlocks
+      // 非法或超限产物在此被丢弃，端上按源码降级展示。
+      diagrams,
+      highlightedBlocks
     }
   }
   return result

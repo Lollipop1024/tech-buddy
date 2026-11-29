@@ -294,6 +294,60 @@ test('replaceCatalog 写入的正文分片可按方向读回', async () => {
   assert.equal(shard.data.entries[first.id].answer, first.answer)
 })
 
+test('骨架不携带构建期产物，getCatalog 响应体不超过云函数 1MB 上限', async () => {
+  const db = createStubDb()
+  // 构造「带产物」的条目：产物若被写入骨架，响应体会远超 1MB。
+  const base = seed.entries[0]
+  const heavyHighlight = {
+    index: 0,
+    lang: 'java',
+    rendererVersion: '1.0.0',
+    tokens: [{ text: 'x'.repeat(64 * 1024), color: '#d19aff' }]
+  }
+  const heavyDiagram = {
+    index: 0,
+    sourceHash: 'hash',
+    rendererVersion: '1.0.0',
+    svg: 'data:image/svg+xml;charset=utf-8,' + 'y'.repeat(200 * 1024),
+    width: 100,
+    height: 100
+  }
+  const catalog = {
+    ...seed,
+    entries: seed.entries.map((entry) => ({
+      ...entry,
+      highlightedBlocks: [heavyHighlight],
+      diagrams: [heavyDiagram]
+    }))
+  }
+  await catalogActions.replaceCatalog({ catalog }, { db })
+
+  const response = await catalogActions.getCatalog({}, { db })
+  // 骨架条目不得带正文与构建期产物。
+  assert.ok(
+    response.data.entries.every((entry) => !('answer' in entry)),
+    '骨架条目仍携带正文'
+  )
+  assert.ok(
+    response.data.entries.every((entry) => !('highlightedBlocks' in entry)),
+    '骨架条目仍携带高亮产物'
+  )
+  assert.ok(
+    response.data.entries.every((entry) => !('diagrams' in entry)),
+    '骨架条目仍携带图表产物'
+  )
+  // 响应体必须留在云函数 1MB 返回上限内。
+  const size = Buffer.byteLength(JSON.stringify(response), 'utf8')
+  assert.ok(size < 1024 * 1024, `getCatalog 响应体 ${size} 字节超出 1MB 上限`)
+
+  // 产物仍应保留在正文分片中（图表与高亮不因骨架瘦身而丢失）。
+  const shard = await catalogActions.getEntries({ directionId: base.directionId }, { db })
+  const payload = shard.data.entries[base.id]
+  assert.ok(payload && payload.answer, '正文分片缺少正文')
+  assert.ok(payload.highlightedBlocks && payload.highlightedBlocks.length > 0, '正文分片丢失高亮产物')
+  assert.ok(payload.diagrams && payload.diagrams.length > 0, '正文分片丢失图表产物')
+})
+
 test('一键清空：删除骨架与全部方向分片，未确认时拒绝执行', async () => {
   const db = createStubDb()
   // 先发布一个多方向整包，作为待清空的线上现状。

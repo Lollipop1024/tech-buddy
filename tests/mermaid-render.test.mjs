@@ -106,12 +106,18 @@ test('云端校验保留合法图表，丢弃重复 index、非法地址与超�
   const invalidUri = { ...valid, index: 2, svg: 'javascript:alert(1)' }
   const duplicate = { ...valid, index: 0 }
   const base = seed.entries[0]
+  const entry = { ...base, diagrams: [valid, duplicate, invalidUri, oversized] }
+  // 骨架不再承载构建期产物（否则 getCatalog 响应体会超云函数 1MB 上限），
+  // 产物闸门因此落在正文分片拆分处：非法与超限产物在落库前被丢弃。
   const validated = catalogActions.validateCatalog({
     ...seed,
-    entries: [{ ...base, diagrams: [valid, duplicate, invalidUri, oversized] }]
+    entries: [entry]
   })
-  assert.equal(validated.entries[0].diagrams.length, 1)
-  assert.equal(validated.entries[0].diagrams[0].index, valid.index)
+  assert.ok(!('diagrams' in validated.entries[0]), '骨架条目仍携带图表产物')
+  const shard = catalogActions.splitAnswersByDirection([entry])
+  const payload = shard[entry.directionId][entry.id]
+  assert.equal(payload.diagrams.length, 1)
+  assert.equal(payload.diagrams[0].index, valid.index)
 })
 
 test('端上正文、图表组件与构建脚本已形成闭环', () => {

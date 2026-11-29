@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { publishCatalog, publishDirection } from '@/services/admin.api'
 import { loadDirectionAnswers, normalizeCatalog } from '@/services/knowledge'
-import { useCatalog } from './useKnowledge'
+import { invalidateCatalogCache, useCatalog } from './useKnowledge'
 import type { DirectionAnswers, DirectionId, KnowledgeCatalog } from '@/types/knowledge'
 
 /** 深拷贝目录，避免直接修改 useCatalog 缓存中的对象 */
@@ -123,6 +123,8 @@ export function useAdminCatalogDraft() {
         }
         setMessage(`已发布 ${directions.length} 个方向 / ${validated.entries.length} 个知识点（云端共 ${total} 个）`)
       }
+      // 发布后清除用户端目录缓存，避免其它页面继续显示旧数据
+      invalidateCatalogCache()
       refresh()
       return true
     } catch (error) {

@@ -55,6 +55,16 @@ function getCatalogPromise(force = false): Promise<CatalogResult> {
 }
 
 /**
+ * 清空目录缓存：管理台发布/清空云端数据后调用。
+ * 不清空会导致用户端各页面继续使用进程内旧缓存——典型症状是云端已更新，
+ * 但小程序仍显示发布前的目录（或清空后回退的种子），直到彻底重启进程。
+ */
+export function invalidateCatalogCache(): void {
+  catalogPromise = null
+  clearAnswersCache()
+}
+
+/**
  * 生效目录与加载诊断；页面据此展示「云端 / 本地示例」提示。
  */
 export function useCatalog() {

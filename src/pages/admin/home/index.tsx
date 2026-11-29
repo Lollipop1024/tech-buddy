@@ -6,6 +6,7 @@ import { useAdminCatalogDraft } from '@/hooks/useAdminCatalogDraft'
 import { goAdminCategories, goAdminEntries, goAdminFeedback, goHome } from '@/router'
 import { clearCatalog, publishCatalog, publishDirection } from '@/services/admin.api'
 import { normalizeCatalog } from '@/services/knowledge'
+import { invalidateCatalogCache } from '@/hooks/useKnowledge'
 import type { DirectionId, KnowledgeCatalog } from '@/types/knowledge'
 import styles from '../admin.module.scss'
 
@@ -173,7 +174,10 @@ function AdminHomeContent() {
           const okCount = await importFiles(files)
           setImporting(false)
           if (okCount === 0) return
-          // 发布后刷新目录缓存，让统计与列表立即反映线上内容。
+          // 发布后清除用户端目录缓存：否则小程序进程内其它页面仍用旧目录，
+          // 表现为「云端已更新但首页/专题页还是旧数据」，必须重启才生效。
+          invalidateCatalogCache()
+          // 刷新管理草稿，让统计与列表立即反映线上内容。
           refresh()
           // 模拟器的文件对话框只能单选：导入成功后询问是否继续，形成连续导入。
           // 真机一次多选（files.length > 1）时不打扰，导入完即结束。
@@ -217,6 +221,8 @@ function AdminHomeContent() {
           .then((result) => {
             const dirs = result.removed.directions
             setMessage(`云端数据已清空${dirs.length ? `（含 ${dirs.length} 个方向分片）` : ''}，当前展示本地示例目录`)
+            // 清空后同步清除用户端缓存，避免其它页面继续显示清空前的目录
+            invalidateCatalogCache()
             refresh()
           })
           .catch((error: unknown) => {

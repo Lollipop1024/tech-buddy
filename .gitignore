@@ -17,5 +17,7 @@ project.private.config.json
 scripts/_gen/
 # 本机 Web 控制台产物
 tools/console/dist/
+# CodeBuddy IDE 本地项目数据（非源码）
+.codebuddy/
 
 

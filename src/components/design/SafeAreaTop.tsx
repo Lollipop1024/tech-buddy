@@ -17,12 +17,9 @@ function readTopInset(): number {
     const rect = Taro.getMenuButtonBoundingClientRect()
     if (rect && rect.bottom > 0) return rect.bottom + 8
   }
+  // getWindowInfo 是官方替代 getSystemInfoSync 的新 API，避免触发废弃警告
   if (typeof Taro.getWindowInfo === 'function') {
     const statusBarHeight = Taro.getWindowInfo().statusBarHeight || 0
-    if (statusBarHeight > 0) return statusBarHeight + 44
-  }
-  if (typeof Taro.getSystemInfoSync === 'function') {
-    const statusBarHeight = Taro.getSystemInfoSync().statusBarHeight || 0
     if (statusBarHeight > 0) return statusBarHeight + 44
   }
   // H5 无系统状态栏，不需要占位

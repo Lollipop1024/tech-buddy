@@ -26,7 +26,7 @@ function write(v: { theme: ThemeName; mode: ThemeModeSetting }) {
 
 /**
  * 启动时探测系统模式：
- * H5 走 matchMedia；小程序走 getSystemInfoSync().theme；都拿不到时回退日间。
+ * H5 走 matchMedia；小程序走 getAppBaseInfo().theme（getSystemInfoSync 的官方替代）；都拿不到时回退日间。
  */
 function detectSystemMode(): ThemeMode {
   try {
@@ -34,10 +34,10 @@ function detectSystemMode(): ThemeMode {
       return window.matchMedia(SYSTEM_QUERY).matches ? 'dark' : 'light'
     }
   } catch {
-    /* 探测失败时继续尝试系统信息 */
+    /* 探测失败时继续尝试应用基础信息 */
   }
   try {
-    const theme = Taro.getSystemInfoSync().theme
+    const theme = Taro.getAppBaseInfo().theme
     if (theme === 'dark') return 'dark'
     if (theme === 'light') return 'light'
   } catch {

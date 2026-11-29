@@ -160,6 +160,8 @@ function parseMarkdown(fileConfig, direction, allDirections, warnings) {
   }
 
   const drafts = []
+  /** 所有“章节级”标题的 0-based 行号（含不匹配 profile 的标题），用作题目正文的硬边界 */
+  const sectionStartLines = []
   const fileStat = fs.statSync(filePath)
   const updatedAt = fileStat.mtime.toISOString().slice(0, 10)
   let section = null
@@ -179,6 +181,10 @@ function parseMarkdown(fileConfig, direction, allDirections, warnings) {
     const text = heading[2]
 
     if (level === profile.headingLevel) {
+      // 无论标题是否匹配 profile，都记为章节边界：
+      // 不匹配 profile 的章节（如文件内的「第三部分：React」）同样必须切断上一题正文，
+      // 否则其标题与说明会被错误吞进上一道题的 answer。
+      sectionStartLines.push(index)
       const parsed = parseSection(text, profile)
       if (parsed) {
         const resolved = resolveDirection(parsed.title, direction, allDirections)
@@ -221,12 +227,19 @@ function parseMarkdown(fileConfig, direction, allDirections, warnings) {
 
   return drafts.map((draft, index) => {
     // sourceLine 是题目标题的 1-based 行号，正好等于其正文首行的 0-based 下标。
-    // 正文只取本题标题之后、下一题标题之前的内容，避免把前面所有题目重复累加进来。
+    // 正文结束边界取「下一道题标题」与「后续任一章节标题」中较早者：
+    // 章节标题（即使不匹配 profile）及其说明属于新章节，不能混入上一道题的 answer。
     const startLine = draft.sourceLine
-    const endLine = drafts[index + 1]?.sourceLine ?? lines.length + 1
+    const nextEntryLine = drafts[index + 1]?.sourceLine ?? lines.length + 1
+    const nextSectionLine =
+      sectionStartLines.find((line) => line + 1 > startLine) ?? lines.length + 1
+    // 两种边界都转成「正文切片的 0-based 结束下标」后取最小
+    const endLine = Math.min(nextEntryLine, nextSectionLine + 1)
     const chunkLines = lines.slice(startLine, Math.max(startLine, endLine - 1))
     // 原文逐字保留：代码块、表格、图片、列表等标记交由端上渲染器处理。
-    const chunkText = chunkLines.join('\n').trim()
+    // 仅去掉正文末尾用于分隔章节的 --- 水平线：它原本属于章节边界，
+    // 边界裁剪后留在题尾会造成「正文以孤立分隔线结束」的视觉噪音。
+    const chunkText = chunkLines.join('\n').trim().replace(/(?:\r?\n)*---\s*$/, '').trim()
     const chunkId = `${draft.directionId}-${hash(chunkText).slice(0, 10)}`
     const reference = matchReferenceCategory(`${draft.title} ${draft.section.title} ${chunkText.slice(0, 600)}`)
     const resolvedDirection = allDirections.find((item) => item.id === draft.directionId) || direction
@@ -382,6 +395,15 @@ function main() {
     entryCount: entries.filter((entry) => entry.directionId === direction.id).length,
     sectionCount: sections.filter((section) => section.directionId === direction.id).length
   }))
+
+  // 局部范围解析（控制台勾选少量文件）会覆盖 scripts/_gen 的完整产物。
+  // 当 SOURCES_FILE 指向非默认 sources.json 时，显式告警，避免误以为题丢了。
+  if (SOURCES_FILE !== path.join(__dirname, 'sources.json')) {
+    const enabledFiles = SOURCES.files.filter((item) => item.enabled && item.profile !== 'skip')
+    const message = `本次使用局部源 ${path.basename(SOURCES_FILE)}，仅解析 ${enabledFiles.length} 个文件（${enabledFiles.map((item) => item.file).join('、')}）；产物为局部范围，会覆盖 scripts/_gen 的完整结果。如需全量请用默认 sources.json 重新解析`
+    warnings.push(message)
+    console.warn(`[parse] 警告：${message}`)
+  }
 
   const report = {
     generatedAt: new Date().toISOString(),

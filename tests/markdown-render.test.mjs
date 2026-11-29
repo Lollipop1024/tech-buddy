@@ -135,7 +135,7 @@ test('端上正文渲染覆盖多级标题、分隔线、链接与表格行内�
   assert.ok(source.includes('/^https?:\\/\\//i.test(url)'), '链接未做协议白名单')
   assert.ok(source.includes('renderInline(header'), '表头未复用行内解析')
   assert.ok(source.includes('renderInline(cell'), '表格单元格未复用行内解析')
-  assert.ok(source.includes('highlighted.tokens.map'), '未接入 token 高亮渲染')
+  assert.ok(source.includes('const runtimeTokens = useMemo'), '未接入运行时 token 高亮')
   assert.ok(source.includes('styles.codeToken'), '未使用 Text 渲染 token')
   assert.ok(source.includes('HIGHLIGHT_RENDERER_VERSION'), '未校验高亮产物版本')
   assert.ok(style.includes('.subHeading'), '缺少多级标题样式')

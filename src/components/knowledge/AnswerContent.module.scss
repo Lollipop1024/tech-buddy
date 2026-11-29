@@ -43,6 +43,23 @@
   color: var(--text-sub, #6b7280);
 }
 
+// 块引用：左侧主色竖线 + 浅主色底，与正文形成层级但不喧宾夺主。
+// 原文每行的 > 前缀已在解析层去掉，这里只负责视觉呈现。
+.quote {
+  margin: 10px 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--primary, #4f46e5);
+  border-radius: 0 8px 8px 0;
+  background: var(--primary-soft, #eef2ff);
+}
+
+.quoteLine {
+  display: block;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--text, #1f2937);
+}
+
 .listRow {
   display: flex;
   align-items: flex-start;

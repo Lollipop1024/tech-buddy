@@ -9,12 +9,13 @@ import { useMemo } from 'react'
 import type { ReactNode } from 'react'
 import { HIGHLIGHT_RENDERER_VERSION } from '@/types/knowledge'
 import type { HighlightedBlock, MermaidDiagram } from '@/types/knowledge'
+import { highlightCode } from '@/utils/code-highlight'
 import MermaidBlock from './MermaidBlock'
 import styles from './AnswerContent.module.scss'
 
 /** 解析后的答案片段 */
 interface AnswerPiece {
-  kind: 'heading' | 'paragraph' | 'bullet' | 'ordered' | 'divider' | 'code' | 'mermaid' | 'table' | 'image'
+  kind: 'heading' | 'paragraph' | 'bullet' | 'ordered' | 'divider' | 'code' | 'mermaid' | 'table' | 'image' | 'quote'
   text: string
   lang?: string
   /** 标题层级 1~6 */
@@ -126,6 +127,23 @@ function parseAnswer(answer: string): AnswerPiece[] {
       continue
     }
 
+    // 块引用：连续的 > 行合并为一条引用片段，去掉 > 前缀后展示。
+    // 原文 answer 逐字保留（解析脚本不改原文），仅在展示层还原引用语义，
+    // 避免把 Markdown 的 > 当成正文字符直接暴露给读者。
+    const quote = /^>\s?(.*)$/.exec(trimmed)
+    if (quote) {
+      const quoteLines = [quote[1]]
+      // 向后合并紧邻的引用行；空行或普通行结束引用块。
+      while (index + 1 < lines.length) {
+        const next = /^>\s?(.*)$/.exec(lines[index + 1].trim())
+        if (!next) break
+        index += 1
+        quoteLines.push(next[1])
+      }
+      pieces.push({ kind: 'quote', text: quoteLines.join('\n') })
+      continue
+    }
+
     // 标题：支持 # ~ ###### 全部层级，层级写入片段由渲染端选择样式。
     const heading = /^(#{1,6})\s+(.+)$/.exec(trimmed)
     if (heading) {
@@ -208,19 +226,26 @@ export interface AnswerContentProps {
   highlightedBlocks?: HighlightedBlock[]
 }
 
-/** 代码块渲染：有合法的高亮产物时用 Text token 展示，否则回退源码 Text */
-function renderCodePiece(piece: AnswerPiece, key: string, highlighted?: HighlightedBlock): ReactNode {
-  const useHighlight =
+/**
+ * 代码块渲染：优先用端上运行时高亮，保证所有代码块走同一条路径、不受数据集同步影响。
+ * 构建期产物仅在端上高亮失败时作为兜底（兼容旧版本），二者都失败才降级为原文。
+ * 用 useMemo 缓存 token，避免长代码在父组件重渲染时反复高亮。
+ */
+function CodePiece({ piece, highlighted }: { piece: AnswerPiece; highlighted?: HighlightedBlock }): ReactNode {
+  const runtimeTokens = useMemo(() => highlightCode(piece.text, piece.lang ?? ''), [piece.text, piece.lang])
+  const artifactValid =
     highlighted?.rendererVersion === HIGHLIGHT_RENDERER_VERSION && !!highlighted.tokens?.length
+  const tokens = runtimeTokens ?? (artifactValid ? highlighted?.tokens : null)
+
   return (
-    <View key={key} className={styles.codeBlock}>
-      <Text className={styles.codeLang}>{useHighlight ? highlighted.lang : piece.lang}</Text>
+    <View className={styles.codeBlock}>
+      <Text className={styles.codeLang}>{piece.lang || 'text'}</Text>
       <ScrollView className={styles.codeScroller} scrollX showScrollbar={false}>
         <View className={styles.codeInner}>
-          {useHighlight ? (
+          {tokens && tokens.length ? (
             // 每个 token 用原生 Text 渲染，white-space:pre 保留缩进、空格与换行。
             <View className={styles.tokensCode}>
-              {highlighted.tokens.map((token, tokenIndex) => (
+              {tokens.map((token, tokenIndex) => (
                 <Text key={tokenIndex} className={styles.codeToken} style={{ color: token.color }}>
                   {token.text}
                 </Text>
@@ -264,6 +289,17 @@ export default function AnswerContent({ answer, diagrams, highlightedBlocks }: A
           }
           case 'divider':
             return <View key={key} className={styles.divider} />
+          case 'quote':
+            // 引用块按行渲染：每行独立 Text 保留换行，行内仍支持粗体/代码/链接。
+            return (
+              <View key={key} className={styles.quote}>
+                {piece.text.split('\n').map((line, lineIndex) => (
+                  <Text key={`${key}-q${lineIndex}`} className={styles.quoteLine}>
+                    {renderInline(line, `${key}-q${lineIndex}`)}
+                  </Text>
+                ))}
+              </View>
+            )
           case 'bullet':
             return (
               <View key={key} className={styles.listRow}>
@@ -279,13 +315,13 @@ export default function AnswerContent({ answer, diagrams, highlightedBlocks }: A
               </View>
             )
           case 'code':
-            return renderCodePiece(piece, key, highlightMap.get(piece.codeIndex ?? -1))
+            return <CodePiece key={key} piece={piece} highlighted={highlightMap.get(piece.codeIndex ?? -1)} />
           case 'mermaid': {
             const diagram = diagramMap.get(piece.diagramIndex ?? -1)
             return diagram ? (
               <MermaidBlock key={key} diagram={diagram} source={piece.text} />
             ) : (
-              renderCodePiece(piece, key)
+              <CodePiece key={key} piece={piece} />
             )
           }
           case 'table': {

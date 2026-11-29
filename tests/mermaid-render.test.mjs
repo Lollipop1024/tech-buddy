@@ -121,7 +121,7 @@ test('端上正文、图表组件与构建脚本已形成闭环', () => {
   const page = read('src/pages/entry/index.tsx')
   assert.match(answer, /diagramIndex: isMermaid \? mermaidIndex\+\+ : undefined/)
   assert.ok(answer.includes('<MermaidBlock'), '正文未接入图表组件')
-  assert.ok(answer.includes('renderCodePiece'), '缺少源码降级渲染')
+  assert.ok(answer.includes('<CodePiece'), '缺少源码降级渲染')
   assert.ok(block.includes('mode=\'widthFix\''), '缺少适配宽度的图表模式')
   assert.ok(block.includes('scrollX'), '原图模式缺少横向滚动')
   assert.ok(block.includes('MERMAID_RENDERER_VERSION'), '图表组件未校验版本')

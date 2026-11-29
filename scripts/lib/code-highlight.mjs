@@ -45,7 +45,12 @@ const AUTO_DETECT_LANGUAGES = [
   'cpp',
   'css',
   'yaml',
-  'markdown'
+  'markdown',
+  'nginx',
+  'properties',
+  'lua',
+  'dockerfile',
+  'http'
 ]
 /** 深色代码块上的高对比配色；原 One Dark 配色在此背景上偏暗，整体提亮一档 */
 const TOKEN_COLORS = {

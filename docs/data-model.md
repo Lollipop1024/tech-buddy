@@ -112,6 +112,8 @@ UserKnowledgeState（本地用户态）
 
 **代码块高亮采用端上运行时优先**：`AnswerContent` 用 `highlight.js/lib/core` 按需注册 html/xml/js/ts/java/python/sql/json/bash/css，对每个代码块直接运行时高亮为 token（`src/utils/code-highlight.ts`）。构建期 `highlightedBlocks` 仅作端上高亮失败时的兜底，两者都失败才逐字展示源码。这样所有代码块走同一条路径，不受数据集解析/发布/分片同步影响——**同一页面不会出现前几块高亮、后几块不高亮**，`npm run console` 解析发布也不再是高亮生效的前提。
 
+**真机正则兼容约束（不可回退）**：highlight.js 11.x 的 xml/python 语言模块在模块顶层构造了 ES2018 Unicode 属性转义正则（`/[\p{L}_]/u`、`\p{XID_Start}` / `\p{XID_Continue}`）。安卓微信 JS 引擎不支持字符类内的属性名，会在 `vendors.js` 加载阶段抛 `Invalid property name in character class`，进而使 `taro.js` 依赖链断裂、整页白屏（PC 微信与开发者工具因 V8 较新不受影响）。构建期由 `config/weapp-regex-compat.mjs` 在 Vite `transform` 阶段把这些属性转义替换为等价的显式 Unicode 范围，`closeBundle` 再对产物兜底扫描；`tests/weapp-regex-compat.test.mjs` 守卫该契约。升级 highlight.js 或改动高亮语言注册时必须保留此插件，且 `npm run build:weapp` 后产物不得出现 `\p{`。
+
 不引入 HTML，避免 XSS 与小程序渲染差异。行内图片不做解析，按原文输出；解析器只切分题目边界，不改写原文中的代码块、表格与图片标记。正文或代码围栏中出现的代码尖括号（如 Java 泛型 `<T>`、Vue `<template>`、MyBatis `<cache/>`、Mermaid `<br/>`）属于纯文本，组件不做 HTML 解析，契约测试只拦截代码围栏外的真实 HTML 标签名，不改写原文。
 
 ---

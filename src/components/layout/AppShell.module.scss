@@ -2,8 +2,17 @@
 // 视觉基准：ai-agent-interview-prep.html —— 白色 sticky 导航 + 灰阶描边 + 靛蓝选中态。
 .shell {
   min-height: 100vh;
-  // 移动端固定底栏留白；全面屏机型叠加 Home Indicator 安全区，桌面端在断点中归零。
-  padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  // 固定底栏高度随视口缩放（TabBar 自身用 rpx），固定 80px 在平板
+  // （如 2000×1200 @2x → 1000CSS px）上不够，滚到底会被底栏遮住。
+  // 多重兜底顺序不可调换：
+  //   1) rem 版给 H5（pxtransform 已关闭，app.tsx 同步根字号后 3.75rem ≡ 150rpx）；
+  //   2) 纯 rpx 版是安卓真机兜底——WXSS 在安卓不支持 calc(rpx + env())，
+  //      带 env 的声明会被整条丢弃，若无此条则底部留白直接为 0；
+  //   3) 带 env 的 rpx 版给 iOS 叠加安全区，H5 不认 rpx 会自动忽略。
+  // 桌面端在 1024px 断点中归零。
+  padding-bottom: calc(3.75rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: 150rpx;
+  padding-bottom: calc(150rpx + env(safe-area-inset-bottom, 0px));
   background: var(--bg, #fafafa);
   color: var(--text, #1f2937);
 }

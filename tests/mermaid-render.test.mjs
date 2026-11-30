@@ -165,5 +165,10 @@ test('正文与小程序的全局排版约束已收敛', () => {
   assert.ok(homeStyle.includes('.dailyCard {\n  @include ui.surface-card;'), '今日推荐卡未使用统一白卡样式')
   assert.ok(homeStyle.indexOf('max-width: 72ch') > homeStyle.indexOf('@media (min-width: 1024px)'), '首页 ch 限宽应只出现在桌面断点内')
   assert.ok(directionStyle.includes('font-size: 12px'), '方向卡片辅助文字未提升字号')
-  assert.ok(shellStyle.includes('padding-bottom: calc(80px'), '底部留白未覆盖固定底栏')
+  // 底栏高度随视口缩放，留白必须同步缩放：H5 用 rem，小程序用 rpx；
+  // 安卓真机会丢弃 calc(rpx + env())，必须保留一条无 calc 的纯 rpx 兜底。
+  assert.ok(shellStyle.includes('padding-bottom: calc(3.75rem'), 'H5 底部留白未随根字号缩放')
+  assert.ok(shellStyle.includes('padding-bottom: 150rpx;'), '安卓真机缺少纯 rpx 底部留白兜底')
+  assert.ok(shellStyle.includes('padding-bottom: calc(150rpx'), 'iOS 安全区留白缺失')
+  assert.ok(shellStyle.includes('padding-bottom: 0;'), '桌面端仍需归零底部留白')
 })

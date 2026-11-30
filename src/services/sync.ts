@@ -36,6 +36,8 @@ export type { SyncMeta, SyncStatus } from '@/utils/sync-meta'
 export interface SyncResult {
   success: boolean
   message: string
+  /** 同步成功后的云端合并态；失败时为 null */
+  state: UserKnowledgeState | null
 }
 
 /**
@@ -116,7 +118,7 @@ export async function performSync(): Promise<SyncResult> {
       lastError: null,
       retryCount: 0
     })
-    return { success: true, message: '同步成功' }
+    return { success: true, message: '同步成功', state: merged }
   } catch (error) {
     const current = loadSyncMeta()
     const message = error instanceof Error ? error.message : '网络异常'
@@ -131,7 +133,7 @@ export async function performSync(): Promise<SyncResult> {
       retryCount,
       nextSyncAt: current.enabled && retryAt !== null ? retryAt : null
     })
-    return { success: false, message: `同步失败：${message.slice(0, 40)}` }
+    return { success: false, message: `同步失败：${message.slice(0, 40)}`, state: null }
   }
 }
 

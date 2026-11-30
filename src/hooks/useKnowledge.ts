@@ -327,10 +327,36 @@ function getSharedState(): UserKnowledgeState {
   return sharedUserState
 }
 
-function updateSharedState(updater: (current: UserKnowledgeState) => UserKnowledgeState): void {
+/**
+ * 写入共享用户态并广播；默认把同步元数据标记为 dirty。
+ * 用户操作（收藏 / 阅读 / 进度 / 清空）都经此函数，保证下次同步能上传完整快照。
+ * @param updater - 状态转换函数
+ * @param markSyncDirty - 是否为本地新增变更；同步成功后回写云端合并态时传 false，
+ *   避免把刚同步完的状态再次标脏导致永远清不掉 dirty
+ */
+function updateSharedState(
+  updater: (current: UserKnowledgeState) => UserKnowledgeState,
+  markSyncDirty = true
+): void {
   const next = updater(getSharedState())
   sharedUserState = next
+  if (markSyncDirty) markSyncDirtyFlag()
   for (const listener of listeners) listener(next)
+}
+
+/** 标记同步元数据有未上传变更（延迟引入避免循环依赖） */
+let markSyncDirtyFlag: () => void = () => {}
+/** 由同步模块注入 dirty 标记实现；未注入时为空操作，保证 hooks 可独立使用 */
+export function setSyncDirtyMarker(marker: () => void): void {
+  markSyncDirtyFlag = marker
+}
+
+/**
+ * 用云端合并态覆盖本机共享状态（不标 dirty）。
+ * 同步完成后由 services/sync.ts 调用，保证页面订阅者立即拿到云端合并结果。
+ */
+export function applyRemoteState(next: UserKnowledgeState): void {
+  updateSharedState(() => saveUserKnowledgeState(next), false)
 }
 
 /**
@@ -379,8 +405,9 @@ export function useUserLibrary() {
     updateSharedState((current) => clearHistory(current))
   }, [])
 
+  /** 用云端合并态覆盖本机（同步专用）：不标 dirty，否则刚同步完又变待上传 */
   const replaceState = useCallback((next: UserKnowledgeState) => {
-    updateSharedState(() => saveUserKnowledgeState(next))
+    applyRemoteState(next)
   }, [])
 
   const isFavorited = useCallback((entryId: string) => state.favorites.includes(entryId), [state.favorites])

@@ -1,6 +1,7 @@
 import type { PropsWithChildren } from 'react'
 import ThemeRoot from './components/ThemeRoot'
 import ErrorBoundary from './components/ErrorBoundary'
+import { useSyncScheduler } from '@/hooks/useSyncScheduler'
 import './app.scss'
 
 /**
@@ -18,6 +19,8 @@ if (process.env.TARO_ENV === 'h5' && typeof document !== 'undefined') {
 }
 
 export default function App({ children }: PropsWithChildren) {
+  // 同步调度：身份探测 + 前台轮询 + 回前台补触发；不渲染任何 UI
+  useSyncScheduler()
   return (
     <ErrorBoundary>
       <ThemeRoot>{children}</ThemeRoot>

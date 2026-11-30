@@ -680,6 +680,7 @@ function emptyUserState(): UserKnowledgeState {
     history: [],
     readingRecords: [],
     dailyReads: {},
+    historyClearedAt: 0,
     updatedAt: Date.now()
   }
 }
@@ -722,6 +723,7 @@ export function loadUserKnowledgeState(): UserKnowledgeState {
       history,
       readingRecords,
       dailyReads,
+      historyClearedAt: typeof raw.historyClearedAt === 'number' ? raw.historyClearedAt : 0,
       updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : Date.now()
     }
   } catch {
@@ -739,6 +741,7 @@ export function saveUserKnowledgeState(state: UserKnowledgeState): UserKnowledge
     history: state.history.slice(0, MAX_HISTORY),
     readingRecords: dedupeReadingRecords(state.readingRecords),
     dailyReads: normalizeDailyReads(state.dailyReads),
+    historyClearedAt: typeof state.historyClearedAt === 'number' ? state.historyClearedAt : 0,
     updatedAt: Date.now()
   }
   try {
@@ -833,5 +836,12 @@ export function clearAllReadingProgress(state: UserKnowledgeState): UserKnowledg
  * 为什么一起清：避免历史已空但首页仍提示恢复、日历仍有热度的悬空状态。
  */
 export function clearHistory(state: UserKnowledgeState): UserKnowledgeState {
-  return saveUserKnowledgeState({ ...state, history: [], readingRecords: [], dailyReads: {} })
+  // 写入 tombstone：跨设备同步时以清空时间为界，防止其它设备的旧记录复活
+  return saveUserKnowledgeState({
+    ...state,
+    history: [],
+    readingRecords: [],
+    dailyReads: {},
+    historyClearedAt: Date.now()
+  })
 }

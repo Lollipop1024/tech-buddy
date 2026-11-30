@@ -250,6 +250,11 @@ export interface UserKnowledgeState {
    * dailyReads 回答「哪天读过、读了多少次」，保留最近 180 天，用于阅读日历与连续天数。
    */
   dailyReads: Record<string, number>
+  /**
+   * 清空历史的 tombstone（Unix 毫秒）；0 表示从未清空。
+   * 跨设备合并时以该值较新一侧的历史与日历为权威，避免被旧设备数据复活。
+   */
+  historyClearedAt: number
   /** Unix 毫秒 */
   updatedAt: number
 }

@@ -39,8 +39,8 @@ test('服务层按用户与题库分键，实现读写、校验与容量裁剪',
   assert.ok(/readingRecords: dedupeReadingRecords/.test(service), '写入时未去重裁剪')
   assert.match(
     service,
-    /export function clearHistory[\s\S]*?history: \[\], readingRecords: \[\]/,
-    '清空历史必须同时清理当前阅读记录'
+    /export function clearHistory[\s\S]*?history: \[\][\s\S]*?readingRecords: \[\][\s\S]*?historyClearedAt: Date\.now\(\)/,
+    '清空历史必须同时清理当前阅读记录并写入 tombstone'
   )
 })
 
@@ -88,7 +88,7 @@ test('文档说明保存时机、清除方式与多设备/多题库边界', () =
   assert.ok(dataModel.includes('### 5.1 当前阅读记录'), '数据模型缺少阅读记录章节')
   assert.ok(dataModel.includes('**保存时机**'), '未明确保存时机')
   assert.ok(dataModel.includes('**恢复与清除**'), '未明确恢复与清除方式')
-  assert.ok(dataModel.includes('不同设备的记录各自独立'), '未说明多设备边界')
+  assert.ok(dataModel.includes('跨设备同步由 §5.2 的可控同步机制完成'), '未说明多设备边界与同步机制')
   const plan = read('docs/tech-buddy-plan.md')
   assert.ok(plan.includes('阅读位置追踪'), '规划文档未同步详情页职责')
   const ui = read('docs/ui-design-spec.md')

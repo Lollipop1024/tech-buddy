@@ -1,5 +1,6 @@
-import { Image, Text, View } from '@tarojs/components'
-import { useMemo } from 'react'
+import { Image, Switch, Text, View } from '@tarojs/components'
+import Taro from '@tarojs/taro'
+import { useEffect, useMemo } from 'react'
 import { asset } from '@/assets/icons'
 import ThemeIcon from '@/components/design/ThemeIcon'
 import ReadingCalendar from '@/components/knowledge/ReadingCalendar'
@@ -8,12 +9,24 @@ import { Skeleton } from '@/components/ui'
 import { MINE_SERVICES } from '@/mock/design-data'
 import { useCatalog, useReadingProgress, useUserLibrary } from '@/hooks/useKnowledge'
 import { goAdminHome, goCategories, goFavorites, goHelp, goTab } from '@/router'
+import { SYNC_INTERVALS } from '@/services/sync'
+import { useSyncStore } from '@/store/sync'
 import { useThemeStore } from '@/store/useThemeStore'
 import { useUserStore } from '@/store/user'
 import { MODE_OPTIONS, THEME_OPTIONS, themes } from '@/theme'
 import type { DesignServiceRow } from '@/types/design'
 import { buildMonthDays, calcStreak, countActiveDays } from '@/utils/reading-calendar'
+import { formatRelativeTime, formatUntilTime } from '@/utils/sync-format'
+import type { SyncStatus } from '@/utils/sync-meta'
 import styles from './index.module.scss'
+
+/** 同步状态徽标文案与样式类 */
+const SYNC_STATUS_VIEW: Record<SyncStatus, { label: string; className: string }> = {
+  idle: { label: '待同步', className: '' },
+  syncing: { label: '同步中', className: styles.syncBadgeSyncing },
+  success: { label: '已同步', className: styles.syncBadgeSuccess },
+  failed: { label: '同步失败', className: styles.syncBadgeFailed }
+}
 
 /** 我的：用户资料、阅读统计、主题切换与服务入口 */
 export default function Mine() {
@@ -24,6 +37,31 @@ export default function Mine() {
   const { progress } = useReadingProgress()
   const now = useMemo(() => Date.now(), [])
   const dailyReads = useMemo(() => state.dailyReads ?? {}, [state.dailyReads])
+
+  // 数据同步：从 store 读取配置与状态，页面 onShow 刷新以反映其它实例的写入
+  const syncMeta = useSyncStore((storeState) => storeState.meta)
+  const isSyncing = useSyncStore((storeState) => storeState.isSyncing)
+  const hasIdentity = useSyncStore((storeState) => storeState.hasIdentity)
+  const setEnabled = useSyncStore((storeState) => storeState.setEnabled)
+  const setIntervalMs = useSyncStore((storeState) => storeState.setInterval)
+  const syncNow = useSyncStore((storeState) => storeState.syncNow)
+  const refreshSync = useSyncStore((storeState) => storeState.refresh)
+  const syncView = SYNC_STATUS_VIEW[syncMeta.status] ?? SYNC_STATUS_VIEW.idle
+  const lastSyncText = formatRelativeTime(syncMeta.lastSyncedAt, now) || '从未同步'
+  const nextSyncText = syncMeta.enabled
+    ? (formatUntilTime(syncMeta.nextSyncAt, now) || '即将同步')
+    : '已关闭'
+
+  useEffect(() => {
+    refreshSync()
+  }, [refreshSync])
+
+  /** 立即同步：调 store 并用 Toast 反馈结果 */
+  const handleSyncNow = async (): Promise<void> => {
+    if (isSyncing) return
+    const result = await syncNow()
+    await Taro.showToast({ title: result.message, icon: 'none', duration: 2000 })
+  }
 
   /** 整月日历与连续数据均来自本地 dailyReads，不上传云端 */
   const monthDays = useMemo(() => {
@@ -206,6 +244,76 @@ export default function Mine() {
             <Text className={styles.previewDesc}>
               {themeLabel} · {resolvedMode === 'dark' ? '夜间' : '日间'}
             </Text>
+          </View>
+        </View>
+      </View>
+
+      {/*
+        数据同步：用户可控的跨设备同步。开关默认关闭；开启后按档位自动同步，
+        关闭时仅手动「立即同步」触发。两次同步间本地操作暂存于 app:knowledge-state，
+        下次同步统一上传合并（docs/data-model.md §5.2）。
+      */}
+      <View className={styles.section}>
+        <View className={styles.sectionHead}>
+          <View className={styles.sectionIcon}><ThemeIcon name='settings' state='active' size='sm' /></View>
+          <Text className={styles.sectionTitle}>数据同步</Text>
+          <Text className={styles.sectionHint}>收藏与阅读记录跨设备合并</Text>
+        </View>
+        <View className={styles.syncCard}>
+          {/* 自动同步开关：无 openid 时禁用并提示 */}
+          <View className={styles.syncRow}>
+            <Text className={styles.syncRowLabel}>自动同步</Text>
+            <Switch
+              className={styles.syncSwitch}
+              checked={syncMeta.enabled}
+              disabled={!hasIdentity}
+              color='var(--primary, #4f46e5)'
+              onChange={(event) => setEnabled(event.detail.value)}
+            />
+          </View>
+          {!hasIdentity ? (
+            <Text className={styles.groupHint}>未登录，暂不可云同步；可手动同步仅本机数据</Text>
+          ) : null}
+
+          {/* 间隔档位：三档互斥；关闭时灰显但保留选择 */}
+          <View className={styles.syncIntervals}>
+            {SYNC_INTERVALS.map((option) => (
+              <View
+                key={option.value}
+                className={`${styles.syncIntervalChip}${option.value === syncMeta.intervalMs ? ` ${styles.syncIntervalActive}` : ''}${!syncMeta.enabled ? ` ${styles.syncIntervalDisabled}` : ''}`}
+                onClick={() => syncMeta.enabled && setIntervalMs(option.value)}
+              >
+                <Text>{option.label}</Text>
+              </View>
+            ))}
+          </View>
+          <Text className={styles.groupHint}>后台无法常驻，到期后在使用小程序时自动同步</Text>
+
+          {/* 状态信息：当前状态 / 上次同步 / 下次自动同步 */}
+          <View className={styles.syncStatusArea}>
+            <View className={styles.syncStatusRow}>
+              <Text className={styles.syncStatusLabel}>当前状态</Text>
+              <Text className={`${styles.syncBadge} ${syncView.className}`}>{syncView.label}</Text>
+            </View>
+            <View className={styles.syncStatusRow}>
+              <Text className={styles.syncStatusLabel}>上次同步</Text>
+              <Text>{lastSyncText}</Text>
+            </View>
+            <View className={styles.syncStatusRow}>
+              <Text className={styles.syncStatusLabel}>下次自动同步</Text>
+              <Text>{nextSyncText}</Text>
+            </View>
+            {syncMeta.status === 'failed' && syncMeta.lastError ? (
+              <Text className={styles.syncError}>{syncMeta.lastError}，可点击立即同步重试</Text>
+            ) : null}
+          </View>
+
+          {/* 立即同步：开关关闭时也可手动触发；进行中或无身份时禁用 */}
+          <View
+            className={`${styles.syncBtn}${isSyncing || !hasIdentity ? ` ${styles.syncBtnDisabled}` : ''}`}
+            onClick={() => { if (hasIdentity && !isSyncing) void handleSyncNow() }}
+          >
+            <Text>{isSyncing ? '同步中…' : '立即同步'}</Text>
           </View>
         </View>
       </View>

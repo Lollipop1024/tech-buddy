@@ -340,6 +340,115 @@
   box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85);
 }
 
+// 数据同步区块：开关 + 档位 chips + 状态信息 + 立即同步按钮，移动端单列
+.syncCard {
+  @include ui.surface-card;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.syncRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.syncRowLabel {
+  font-size: 13px;
+  color: var(--text, #1f2937);
+}
+
+.syncSwitch {
+  // Switch 尺寸由组件自身控制，这里只保证点击热区
+  min-width: 44px;
+}
+
+.syncIntervals {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.syncIntervalChip {
+  @include ui.btn-secondary;
+  min-height: 30px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.syncIntervalActive {
+  border-color: var(--primary, #4f46e5);
+  background: var(--primary, #4f46e5);
+  color: var(--on-primary, #ffffff);
+  font-weight: 600;
+}
+
+.syncIntervalDisabled {
+  opacity: 0.5;
+}
+
+.syncStatusArea {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-2, #f9fafb);
+}
+
+.syncStatusRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--text-sub, #6b7280);
+}
+
+.syncStatusLabel {
+  color: var(--text-weak, #9ca3af);
+}
+
+// 状态徽标：四种状态取主题语义色，弱色/主色/成功/危险
+.syncBadge {
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-sub, #6b7280);
+  background: var(--surface, #ffffff);
+}
+
+.syncBadgeSyncing {
+  color: var(--primary, #4f46e5);
+}
+
+.syncBadgeSuccess {
+  color: var(--success, #10b981);
+}
+
+.syncBadgeFailed {
+  color: var(--danger, #ef4444);
+}
+
+.syncError {
+  font-size: 11px;
+  color: var(--danger, #ef4444);
+  line-height: 1.5;
+}
+
+.syncBtn {
+  @include ui.btn-secondary;
+  min-height: 34px;
+  align-self: flex-start;
+}
+
+.syncBtnDisabled {
+  opacity: 0.6;
+}
+
 @media (min-width: 1024px) {
   .profile,
   .services {

@@ -168,9 +168,51 @@ UserKnowledgeState（本地用户态）
 - 「继续上次阅读」按 `entryId` 打开详情页并滚到 `scrollTop`；「从头开始」先清除该记录再从顶部打开；卡片上的「清除」只删除记录、停止展示，不删除收藏与 `history`。
 - 收藏页的「清空历史」同时清空 `history`、全部 `readingRecords` 与 `dailyReads`，避免出现悬空记录与失效热力。
 - 题库身份或 `entryId` 已不在当前目录中时记录视为失效，首页不展示也不弹窗；用户可通过「清空历史」清理。
-- 记录随 `app:knowledge-state` 落在本机，与用户资料一样**同设备生效**；不同设备的记录各自独立、互不相通，也不存在跨设备覆盖。当前云函数契约不提供用户态读写 action，故本版本不做云端同步。
+- 记录随 `app:knowledge-state` 落在本机，是所有操作的即时暂存区；跨设备同步由 §5.2 的可控同步机制完成，本机权威态不因同步失败而丢失。
 
 主题与用户资料仍分别存于 `useThemeStore` / `user:profile`，不属于本模型。
+
+### 5.2 用户可控跨设备同步（v1）
+
+用户态默认仅本机生效。用户可在「我的 → 数据同步」主动开启云同步后，收藏 / 阅读历史 / 阅读位置 / 阅读日历才会在设备间合并。**开关默认关闭**，关闭时零云端用户态请求；开启后也只在触发点同步，不做后台常驻。
+
+**存储分层**：
+
+| 存储键 | 角色 | 说明 |
+| --- | --- | --- |
+| `app:knowledge-state` | 本地权威态 + 暂存区 | 所有用户操作立即写入；离线可用；同步上传的完整快照取自这里 |
+| `app:sync-meta` | 同步配置与运行状态 | 开关、间隔档位、上次/下次同步时间、`dirty` 标记、状态、失败次数、最近错误 |
+
+`SyncMeta` 字段：`schemaVersion`（`1.0.0`）、`enabled`（boolean）、`intervalMs`（`3600000` / `21600000` / `86400000`，即 1h / 6h / 24h）、`lastSyncedAt`（number|null）、`nextSyncAt`（number|null）、`dirty`（boolean，有未上传变更）、`status`（`idle` / `syncing` / `success` / `failed`）、`lastError`（可选）、`retryCount`（number）。
+
+**云端契约**：`admin` 云函数新增两个公开 action（加入 `PUBLIC_ACTIONS`）：
+
+| action | 入参 | 出参 | 身份 |
+| --- | --- | --- | --- |
+| `getUserState` | 无 | `{ state: UserKnowledgeState\|null }` | 只信 `cloud.getWXContext().OPENID`，按它查文档；无 openid 返回 `null` |
+| `saveUserState` | `{ state: UserKnowledgeState }` | `{ state: UserKnowledgeState }`（合并后的权威态） | 只信 `OPENID` 作文档 `_id`，忽略客户端传入的 `ownerKey` / openid |
+
+集合 `user_knowledge_state` 每个 openid 一条文档，首次写入自动建集合。云端对入参做 schema 校验与体积裁剪（与端上 `normalizeUserKnowledgeState` 同口径），非法字段拒绝，不写脏数据。
+
+**字段合并规则**（云端执行，返回合并后权威态供本机覆盖）：
+
+| 字段 | 规则 |
+| --- | --- |
+| `favorites` | 并集去重，上限 500 |
+| `history` | 按 `entryId` 去重，`readAt` 取并集，按时间倒序保留最近 100 |
+| `dailyReads` | 每个日期键取 `max(local, remote)`，保留最近 180 天 |
+| `readingRecords` | 按 `ownerKey + catalogKey` 分组，每组保留 `updatedAt` 较新者，上限 8 |
+| `historyClearedAt` | tombstone 时间戳；合并时丢弃 `readAt < historyClearedAt` 的 history/dailyReads，防止清空后被旧设备复活 |
+
+**触发条件与优先级**（同时只运行一个同步任务，`syncing` 期间忽略其它触发）：
+
+1. 手动「立即同步」：最高优先级，忽略间隔限制；
+2. 自动到期：`enabled && dirty && now >= nextSyncAt`；由前台轮询 + `App.onShow` 检查实现（小程序后台无可靠定时器，语义为「到期后在使用时同步」）；
+3. 失败重试：`status=failed` 且退避时间到，退避序列 1min → 5min → 15min，最多 3 次后暂停，等下次手动或启动触发。
+
+**档位切换**：切换间隔立即把 `nextSyncAt` 重置为 `now + 新间隔`，不改 `lastSyncedAt`；关闭开关清空 `nextSyncAt` 但保留 `dirty` 与最后同步时间；重新开启时 `nextSyncAt = now + 当前间隔`，不立即同步。`dirty` 在每次本地写入时置 true，同步成功后置 false。
+
+**异常处理**：网络/云函数失败时保留本机权威态与 `dirty`，状态置 `failed` 并记录中文错误摘要，不阻断阅读；无 openid（未登录）时只本机可用，UI 明示。同步完成后用云端返回的合并态覆盖本机 `app:knowledge-state`（保留 `dirty=false`），使多设备最终一致。
 
 ---
 

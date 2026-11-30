@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import devConfig from './dev'
 import prodConfig from './prod'
+import { downgradeUnicodePropertyRegex } from './weapp-regex-compat.mjs'
 
 // 小程序与 H5 共用同一仓库但产物互不兼容：H5 输出为浏览器 ESM，若写入同一目录会覆盖
 // 小程序 CJS 产物，导致开发者工具把 H5 的 import 语法当成小程序代码解析，报
@@ -49,6 +50,47 @@ const designAssetsCopy = {
   }
 }
 
+/**
+ * 小程序端 Unicode 正则兼容插件（真机白屏修复）。
+ *
+ * 为什么放在构建期而非源码：违规正则来自第三方依赖 highlight.js 的
+ * xml/python 语言模块，源码仓库不维护这些文件，运行时也无法拦截模块顶层执行。
+ * 用 Vite transform 在依赖进入产物前改写；closeBundle 再兜底扫描已生成的 JS，
+ * 覆盖 transform 未命中的场景（如依赖预打包）。
+ */
+const weappUnicodeRegexCompat = {
+  name: 'taro-weapp-unicode-regex-compat',
+  apply: 'build' as const,
+  /** 仅在小程序构建生效；H5 跑在浏览器上，无需降级 */
+  enforce: 'pre' as const,
+  transform(code: string, id: string) {
+    if (process.env.TARO_ENV !== 'weapp') return null
+    // 只处理 highlight.js 的语言模块，避免误改其它源码
+    if (!id.includes('highlight.js') || !id.includes('languages')) return null
+    const next = downgradeUnicodePropertyRegex(code)
+    return next === code ? null : { code: next, map: null }
+  },
+  closeBundle() {
+    if (process.env.TARO_ENV !== 'weapp') return
+    // 兜底：扫描产物内所有 JS，确保没有遗留的属性转义
+    const outputDir = path.resolve(__dirname, '..', OUTPUT_ROOT)
+    const walk = (dir: string): void => {
+      if (!fs.existsSync(dir)) return
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name)
+        if (entry.isDirectory()) {
+          walk(full)
+        } else if (entry.name.endsWith('.js')) {
+          const source = fs.readFileSync(full, 'utf8')
+          const next = downgradeUnicodePropertyRegex(source)
+          if (next !== source) fs.writeFileSync(full, next, 'utf8')
+        }
+      }
+    }
+    walk(outputDir)
+  }
+}
+
 // 构建模式仅由 process.env.NODE_ENV 决定，无需接收 command / mode 参数
 export default defineConfig(async (merge) => {
   const baseConfig = {
@@ -65,7 +107,7 @@ export default defineConfig(async (merge) => {
     framework: 'react',
     compiler: {
       type: 'vite' as const,
-      vitePlugins: [h5EntryFix, designAssetsCopy]
+      vitePlugins: [h5EntryFix, designAssetsCopy, weappUnicodeRegexCompat]
     },
     alias: {
       '@': path.resolve(__dirname, '..', 'src')

@@ -29,6 +29,13 @@ test('admin 云函数注册目录与反馈 action', () => {
   // 破坏性 action 必须在审计清单内，成功执行也留痕
   assert.ok(source.includes("DESTRUCTIVE_ACTIONS = new Set(['clearCatalog'])"), '清空未列入破坏性审计清单')
   assert.ok(source.includes('BOOTSTRAP_SKIP_ACTIONS'), '反馈公开 action 应跳过管理员探测审计')
+  // 目录与正文是详情页高频只读 action，不应每次写一条 bootstrap 审计
+  assert.match(
+    source,
+    /BOOTSTRAP_SKIP_ACTIONS = new Set\(\[\s*'getCatalog', 'getEntries',/,
+    'getCatalog/getEntries 应跳过 bootstrap 审计'
+  )
+  assert.ok(!/BOOTSTRAP_SKIP_ACTIONS[\s\S]{0,120}'checkAdmin'/.test(source), 'checkAdmin 不应跳过探测审计')
   assert.ok(!existsActionFile(), '条目 action 文件应已删除')
 })
 

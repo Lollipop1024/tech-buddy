@@ -204,8 +204,10 @@ test('连续阅读不累积页面栈，超阈值后替换当前页', () => {
   ]) {
     const source = read(file)
     assert.ok(
-      source.includes('goEntry(entry.id, true)') || source.includes('goEntry(lastRead.id, true)'),
-      `${file} 的列表入口未标记 fromList`
+      source.includes('goEntry(entry.id, true, 0, entry.directionId)') ||
+        source.includes('goEntry(lastRead.id, true)') ||
+        source.includes('goEntry(dailyPick.id, true, 0, dailyPick.directionId)'),
+      `${file} 的列表入口未标记 fromList 或未透传方向`
     )
   }
   // 详情页内的上下篇与轨道跳转不应重置计数

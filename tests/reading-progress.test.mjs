@@ -57,11 +57,43 @@ test('追踪 Hook 覆盖进入、滚动节流、隐藏落盘与恢复', () => {
 
 test('路由可携带恢复位置，详情页消费并启动追踪', () => {
   const router = read('src/router/index.ts')
-  assert.match(router, /goEntry = \(entryId: string, fromList = false, resumeScrollTop = 0\)/)
+  assert.match(router, /goEntry = \([\s\S]*?entryId: string,[\s\S]*?resumeScrollTop = 0,[\s\S]*?directionId\?: DirectionId[\s\S]*?\)/)
   assert.ok(router.includes('&resume='), '路由未携带恢复参数')
   const entry = read('src/pages/entry/index.tsx')
   assert.ok(entry.includes('router.params.resume'), '详情页未读取恢复参数')
   assert.ok(entry.includes('useReadingTracker'), '详情页未启动位置追踪')
+})
+
+test('详情页跳转预取正文分片，目录与正文并行加载', () => {
+  const router = read('src/router/index.ts')
+  const service = read('src/services/knowledge.ts')
+  const hook = read('src/hooks/useKnowledge.ts')
+  const page = read('src/pages/entry/index.tsx')
+
+  // 路由层：携带方向 hint 并在跳转前触发预取
+  assert.ok(router.includes('directionId?: DirectionId'), 'goEntry 缺少方向参数')
+  assert.ok(router.includes('&direction='), '路由未携带方向 hint')
+  assert.ok(router.includes('prefetchDirectionAnswers(directionId)'), '跳转前未预取正文')
+
+  // 服务层：预取复用同一份 answersCache，失败静默不影响导航
+  assert.ok(service.includes('export function prefetchDirectionAnswers'), '缺少预取服务函数')
+  assert.ok(service.includes('void loadDirectionAnswers(directionId).catch('), '预取未吞掉失败')
+  assert.ok(service.includes('export function asDirectionId'), '缺少方向参数守卫')
+
+  // Hook 层：目录未就绪时可用 hint 并行加载，且载荷用 entryId 索引
+  assert.ok(hook.includes('hintedDirectionId?: DirectionId'), 'useEntry 未接收方向 hint')
+  assert.ok(hook.includes('entry?.directionId ?? hintedDirectionId'), '未优先使用目录真实方向')
+  assert.ok(hook.includes('const payload = answers[entryId]'), '正文载荷未按路由 ID 索引')
+
+  // 页面层：外部参数经守卫收窄后传入 hook
+  assert.ok(page.includes('asDirectionId(router.params.direction)'), '详情页未收窄方向参数')
+  assert.ok(page.includes('useEntry(entryId, hintedDirectionId)'), '详情页未传入方向 hint')
+})
+
+test('阅读历史写入不因正文合并后的对象引用变化而重复触发', () => {
+  const page = read('src/pages/entry/index.tsx')
+  assert.ok(page.includes('const resolvedEntryId = entry?.id'), '缺少稳定的条目 ID 依赖')
+  assert.ok(page.includes('[resolvedEntryId, markRead]'), 'markRead 依赖仍是 entry 对象')
 })
 
 test('首页提供记录入口、冷启动提示与继续/重来/清除三种操作', () => {

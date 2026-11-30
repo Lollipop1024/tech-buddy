@@ -3,7 +3,9 @@
  * Tab 间切换用 reLaunch（H5 / 小程序行为一致），详情页用 navigateTo 保留返回栈。
  */
 import Taro from '@tarojs/taro'
+import { prefetchDirectionAnswers } from '@/services/knowledge'
 import type { TabKey } from '@/types/design'
+import type { DirectionId } from '@/types/knowledge'
 
 /**
  * 安全解码路由 query 参数。
@@ -113,11 +115,22 @@ export const goCategory = (categoryId: string): void => {
  *   使「返回到来源列表」的路径始终可用
  * @param resumeScrollTop - 需要恢复的滚动位置（px），0 或不传表示从头阅读。
  *   只在用户主动选择「继续上次阅读」时传入，由详情页 useReadingTracker 消费
+ * @param directionId - 目标条目所属方向；列表项已知方向时传入，用于并行预取正文分片。
+ *   路由 query 仅传 ID 不传正文；预取由服务层缓存复用，详情页 useEntry 命中后无需再次等待云端。
  */
-export const goEntry = (entryId: string, fromList = false, resumeScrollTop = 0): void => {
+export const goEntry = (
+  entryId: string,
+  fromList = false,
+  resumeScrollTop = 0,
+  directionId?: DirectionId
+): void => {
+  // 跳转前即发即忘预取：与详情页目录加载并行，消除「先目录后正文」的串行瀑布。
+  // 只有列表项能可靠提供 directionId；缺省时详情页仍按原逻辑从目录推导方向。
+  if (directionId) prefetchDirectionAnswers(directionId)
   const safeScrollTop = Number.isFinite(resumeScrollTop) && resumeScrollTop > 0 ? Math.round(resumeScrollTop) : 0
   const resumeQuery = safeScrollTop > 0 ? `&resume=${safeScrollTop}` : ''
-  const url = `/pages/entry/index?id=${encodeURIComponent(entryId)}${resumeQuery}`
+  const directionQuery = directionId ? `&direction=${directionId}` : ''
+  const url = `/pages/entry/index?id=${encodeURIComponent(entryId)}${directionQuery}${resumeQuery}`
   if (fromList) {
     detailJumpCount = 0
   }

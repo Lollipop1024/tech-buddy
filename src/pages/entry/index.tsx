@@ -8,7 +8,7 @@ import EntryFeedbackDialog from '@/components/knowledge/EntryFeedbackDialog'
 import { Skeleton } from '@/components/ui'
 import { useCatalog, useEntry, useUserLibrary } from '@/hooks/useKnowledge'
 import { useReadingTracker } from '@/hooks/useReadingTracker'
-import { displayTags, displayTitle, findDirection, findSection } from '@/services/knowledge'
+import { asDirectionId, displayTags, displayTitle, findDirection, findSection } from '@/services/knowledge'
 import { goCategory, goEntry } from '@/router'
 import { entrySourceInfo } from '@/utils/entry-source'
 import styles from './index.module.scss'
@@ -17,18 +17,24 @@ import styles from './index.module.scss'
 export default function EntryPage() {
   const router = useRouter()
   const entryId = typeof router.params.id === 'string' ? router.params.id : ''
+  // 列表跳转时透传的方向 hint：让正文分片请求与目录请求并行，而非等目录返回后再发起。
+  // 外部参数必须经守卫收窄，非法值退回 undefined 由 useEntry 从目录推导。
+  const hintedDirectionId = asDirectionId(router.params.direction)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   // 仅「继续上次阅读」会带 resume；非法值按 0 处理，避免异常滚动位置。
   const rawResume = Number(router.params.resume)
   const restoreScrollTop = Number.isFinite(rawResume) && rawResume > 0 ? rawResume : 0
-  const { entry, neighbors, isLoading, isAnswerLoading } = useEntry(entryId)
+  const { entry, neighbors, isLoading, isAnswerLoading } = useEntry(entryId, hintedDirectionId)
   const { catalog } = useCatalog()
   const { toggle, isFavorited, markRead, history } = useUserLibrary()
 
-  // 阅读历史只记录一次：deps 用 entryId，避免收藏等操作触发重复写入
+  // 阅读历史只记录一次：依赖用解析后的 entry.id 字符串而非 entry 对象。
+  // entry 是正文合并后的新对象，正文到达时引用会变；若依赖 entry 会重复写入历史。
+  // 同时保留「条目必须存在」的守卫，避免为不存在的 ID 写入阅读记录。
+  const resolvedEntryId = entry?.id ?? ''
   useEffect(() => {
-    if (entry) markRead(entry.id)
-  }, [entry, markRead])
+    if (resolvedEntryId) markRead(resolvedEntryId)
+  }, [resolvedEntryId, markRead])
 
   const direction = useMemo(
     () => (catalog && entry?.directionId ? findDirection(catalog, entry.directionId) : null),

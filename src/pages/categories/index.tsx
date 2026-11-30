@@ -124,7 +124,7 @@ export default function Categories() {
                   entry={entry}
                   index={null}
                   showSection
-                  onClick={() => goEntry(entry.id, true)}
+                  onClick={() => goEntry(entry.id, true, 0, entry.directionId)}
                 />
               ))}
             </View>
@@ -162,7 +162,7 @@ export default function Categories() {
                 entry={entry}
                 index={null}
                 showSection
-                onClick={() => goEntry(entry.id, true)}
+                onClick={() => goEntry(entry.id, true, 0, entry.directionId)}
               />
             ))}
           </View>

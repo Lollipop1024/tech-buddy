@@ -95,6 +95,17 @@ function positiveInt(value: unknown): value is number {
 
 const DIRECTION_IDS: DirectionId[] = ['frontend', 'backend', 'ai', 'scenario']
 
+/**
+ * 判断未知值是否为合法方向 ID；路由 query 来自外部，必须先收窄再传给服务层。
+ * @param value - 路由参数或运行时未知值
+ * @returns 合法时为 DirectionId，否则 undefined
+ */
+export function asDirectionId(value: unknown): DirectionId | undefined {
+  return typeof value === 'string' && DIRECTION_IDS.includes(value as DirectionId)
+    ? (value as DirectionId)
+    : undefined
+}
+
 /** 可选的方向数据：只保留合法项，缺失时返回 undefined，保持旧目录兼容 */
 function normalizeDirections(raw: unknown): Direction[] | undefined {
   if (!Array.isArray(raw)) return undefined
@@ -333,6 +344,22 @@ export async function loadDirectionAnswers(directionId: DirectionId): Promise<Di
     })
   answersCache.set(directionId, request)
   return request
+}
+
+/**
+ * 跳转详情页前的即发即忘预取：列表项点击时提前启动对应方向正文请求，
+ * 让「取目录」与「取正文」两条云端调用并行，消除详情页的串行瀑布。
+ *
+ * 为什么放在服务层：预取失败必须被吞掉（列表点击不能被网络错误阻断），
+ * 真实加载仍由 useEntry 通过 loadDirectionAnswers 完成并展示错误态；
+ * 两者共享同一份 answersCache，因此预取不会造成重复请求。
+ * @param directionId - 已通过 asDirectionId 校验的合法方向 ID
+ */
+export function prefetchDirectionAnswers(directionId: DirectionId): void {
+  void loadDirectionAnswers(directionId).catch(() => {
+    // 预取失败静默：详情页会重新发起 loadDirectionAnswers 并按自身逻辑提示。
+    // 失败的 Promise 已从 answersCache 删除，不会留下永久拒绝的缓存项。
+  })
 }
 
 /** 清空正文缓存：目录刷新或发布后调用，避免展示过期正文 */

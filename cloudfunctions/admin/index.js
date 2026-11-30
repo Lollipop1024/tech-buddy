@@ -65,8 +65,11 @@ const PUBLIC_ACTIONS = new Set([
   'getUserState', 'saveUserState'
 ])
 
-// 普通用户的反馈与用户态同步不应触发管理员 openid 探测审计，避免审计表被高频流量污染
+// 高频只读与用户态写入不应触发管理员 openid 探测审计，避免审计表被流量污染；
+// 管理员身份探测仍由 checkAdmin 承担，首次配置流程不受影响。
+// getCatalog / getEntries 是每次打开详情页必经的公开 action，写入审计只有成本没有收益。
 const BOOTSTRAP_SKIP_ACTIONS = new Set([
+  'getCatalog', 'getEntries',
   'submitFeedback', 'getMyFeedback', 'getUserState', 'saveUserState'
 ])
 

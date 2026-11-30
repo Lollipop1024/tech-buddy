@@ -55,7 +55,7 @@ export default function CategoryPage() {
             key={entry.id}
             entry={entry}
             index={sort === 'order' ? entry.order : null}
-            onClick={() => goEntry(entry.id, true)}
+            onClick={() => goEntry(entry.id, true, 0, entry.directionId)}
           />
         ))}
       </View>

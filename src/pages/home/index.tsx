@@ -71,14 +71,14 @@ export default function Home() {
   const handleResume = (): void => {
     setShowResumePrompt(false)
     if (!resumeRecord) return
-    goEntry(resumeRecord.entryId, true, resumeRecord.scrollTop)
+    goEntry(resumeRecord.entryId, true, resumeRecord.scrollTop, resumeEntry?.directionId)
   }
 
   const handleRestart = (): void => {
     setShowResumePrompt(false)
     if (!resumeRecord || !catalogKey) return
     clearProgress(catalogKey)
-    goEntry(resumeRecord.entryId, true, 0)
+    goEntry(resumeRecord.entryId, true, 0, resumeEntry?.directionId)
   }
 
   const handleDismiss = (): void => {
@@ -132,7 +132,7 @@ export default function Home() {
   )
 
   const handleOpenDaily = (): void => {
-    if (dailyPick) goEntry(dailyPick.id, true)
+    if (dailyPick) goEntry(dailyPick.id, true, 0, dailyPick.directionId)
   }
 
   const handleShuffle = (): void => {
@@ -290,7 +290,7 @@ export default function Home() {
                 entry={entry}
                 index={null}
                 showSection
-                onClick={() => goEntry(entry.id, true)}
+                onClick={() => goEntry(entry.id, true, 0, entry.directionId)}
               />
             ))}
           </View>

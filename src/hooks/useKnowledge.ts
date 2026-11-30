@@ -200,9 +200,14 @@ export function useSectionEntries(sectionId: string, sort: SortMode = 'order') {
  *
  * 云端骨架不含正文：正文按方向分片存储，进入详情页时按需拉取并填充。
  * 正文未就绪前 answer 为空串，页面据此展示加载态。
+ *
+ * 性能：详情页旧链路必须等目录返回才知道 directionId，导致「目录 → 正文」串行两次云调用。
+ * 列表跳转时已把方向作为 hint 传入，正文请求可与目录请求并行；目录返回后以真实方向为准，
+ * 若 hint 有误会用正确方向重新加载，因此 hint 只加速不会改变最终结果。
  * @param entryId - 条目 ID
+ * @param hintedDirectionId - 列表跳转时透传的方向，缺省时按原逻辑从目录推导
  */
-export function useEntry(entryId: string) {
+export function useEntry(entryId: string, hintedDirectionId?: DirectionId) {
   const { catalog, isLoading, error } = useCatalog()
   const entry = useMemo<KnowledgeEntry | null>(
     () => (catalog ? findEntry(catalog, entryId) : null),
@@ -218,27 +223,32 @@ export function useEntry(entryId: string) {
 
   // 骨架条目已带正文（本地种子 / 旧版整包）时直接使用，无需再拉取。
   const inlineAnswer = entry?.answer ?? ''
-  const directionId = entry?.directionId
+  // 目录就绪后以条目真实方向为准；目录未返回时用路由透传的 hint 提前并行拉正文。
+  // hint 只影响请求时机，不影响最终内容：目录返回后真实方向不同会触发本 effect 重跑。
+  const directionId = entry?.directionId ?? hintedDirectionId
 
   useEffect(() => {
-    if (!entry) {
-      setAnswer('')
-      setAnswerArtifacts({})
-      return
-    }
     if (inlineAnswer) {
       // 骨架自带正文（本地种子 / 旧版整包）：产物也已在骨架条目上，无需分片覆盖
       setAnswer(inlineAnswer)
       setAnswerArtifacts({})
+      setIsAnswerLoading(false)
       return
     }
-    if (!directionId) return
+    // 目录未返回且无方向 hint：此时无法定位正文分片，等待目录就绪即可。
+    if (!directionId) {
+      setAnswer('')
+      setAnswerArtifacts({})
+      setIsAnswerLoading(false)
+      return
+    }
     let active = true
     setIsAnswerLoading(true)
     loadDirectionAnswers(directionId)
       .then((answers) => {
         if (!active) return
-        const payload = answers[entry.id]
+        // 用路由 entryId 取载荷：目录未就绪时 entry 仍为 null，但预取结果已按方向缓存。
+        const payload = answers[entryId]
         setAnswer(payload?.answer ?? '')
         // 分片是正文的权威来源：其产物优先于骨架，消除「骨架与分片版本不同步
         // 导致后面代码块高亮失效」的隐患，与管理端 fillAnswers 口径一致。
@@ -260,7 +270,7 @@ export function useEntry(entryId: string) {
     return () => {
       active = false
     }
-  }, [entry, inlineAnswer, directionId])
+  }, [entryId, inlineAnswer, directionId])
 
   const mergedEntry = useMemo<KnowledgeEntry | null>(
     () =>

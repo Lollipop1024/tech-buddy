@@ -201,4 +201,9 @@ test('我的页外观面板：文案与对齐细节符合规范', () => {
   // 风格 chip 显式 gap，控制色点与文字间距
   const chipBlock = mine.match(/\.themeChip \{[\s\S]*?\}/)?.[0] ?? ''
   assert.ok(chipBlock.includes('gap: 6px'), '风格 chip 缺少色点与文字的显式间距')
+  // 组合预览需保持紧凑，避免在小屏与平板上占用过多纵向空间
+  const previewSurface = mine.match(/\.previewSurface \{[\s\S]*?\}/)?.[0] ?? ''
+  assert.ok(previewSurface.includes('padding: 10px 12px'), '预览卡片内边距未压缩')
+  const previewDot = mine.match(/\.previewDot \{[\s\S]*?\}/)?.[0] ?? ''
+  assert.ok(previewDot.includes('width: 10px') && previewDot.includes('height: 10px'), '预览圆点未缩小')
 })

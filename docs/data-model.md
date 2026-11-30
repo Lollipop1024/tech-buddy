@@ -202,7 +202,7 @@ UserKnowledgeState（本地用户态）
 | `history` | 按 `entryId` 去重，`readAt` 取并集，按时间倒序保留最近 100 |
 | `dailyReads` | 每个日期键取 `max(local, remote)`，保留最近 180 天 |
 | `readingRecords` | 按 `ownerKey + catalogKey` 分组，每组保留 `updatedAt` 较新者，上限 8 |
-| `historyClearedAt` | tombstone 时间戳；合并时丢弃 `readAt < historyClearedAt` 的 history/dailyReads，防止清空后被旧设备复活 |
+| `historyClearedAt` | tombstone 时间戳；合并时以该值较新一侧的 history/dailyReads 为权威整块覆盖另一侧，防止清空后被旧设备复活（不用 UTC 日期比本地日期键，避免跨时区误判一天） |
 
 **触发条件与优先级**（同时只运行一个同步任务，`syncing` 期间忽略其它触发）：
 

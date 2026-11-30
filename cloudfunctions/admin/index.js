@@ -7,6 +7,7 @@
 const cloud = require('wx-server-sdk')
 const catalogActions = require('./actions/catalog')
 const feedbackActions = require('./actions/feedback')
+const userStateActions = require('./actions/user-state')
 const notifyActions = require('./actions/notify')
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
@@ -56,11 +57,18 @@ function checkAdmin() {
 
 const buildContext = () => ({ cloud, db, actions: { ensureCollections: catalogActions.ensureCollections } })
 
-// 免鉴权白名单：目录只读 + 反馈公开提交/自查；反馈的读取与处理仍限管理员
-const PUBLIC_ACTIONS = new Set(['checkAdmin', 'getCatalog', 'getEntries', 'submitFeedback', 'getMyFeedback'])
+// 免鉴权白名单：目录只读 + 反馈公开提交/自查 + 用户态同步（按服务端 openid 隔离）；
+// 反馈的读取与处理、目录写入仍限管理员
+const PUBLIC_ACTIONS = new Set([
+  'checkAdmin', 'getCatalog', 'getEntries',
+  'submitFeedback', 'getMyFeedback',
+  'getUserState', 'saveUserState'
+])
 
-// 普通用户提交反馈不应触发管理员 openid 探测审计，避免审计表被反馈流量污染
-const BOOTSTRAP_SKIP_ACTIONS = new Set(['submitFeedback', 'getMyFeedback'])
+// 普通用户的反馈与用户态同步不应触发管理员 openid 探测审计，避免审计表被高频流量污染
+const BOOTSTRAP_SKIP_ACTIONS = new Set([
+  'submitFeedback', 'getMyFeedback', 'getUserState', 'saveUserState'
+])
 
 const ROUTES = {
   checkAdmin: () => ({ success: true, data: checkAdmin() }),
@@ -72,7 +80,9 @@ const ROUTES = {
   submitFeedback: (event, context) => feedbackActions.submitFeedback(event, context),
   getMyFeedback: (event, context) => feedbackActions.getMyFeedback(event, context),
   getFeedback: (event, context) => feedbackActions.getFeedback(event, context),
-  updateFeedbackStatus: (event, context) => feedbackActions.updateFeedbackStatus(event, context)
+  updateFeedbackStatus: (event, context) => feedbackActions.updateFeedbackStatus(event, context),
+  getUserState: (event, context) => userStateActions.getUserState(event, context),
+  saveUserState: (event, context) => userStateActions.saveUserState(event, context)
 }
 
 // 破坏性 action 清单：成功执行后额外写审计，保证可追溯

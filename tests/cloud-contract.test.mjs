@@ -14,7 +14,7 @@ const seed = JSON.parse(fs.readFileSync(path.join(root, 'src/mock/knowledge-cata
 
 test('admin 云函数注册目录与反馈 action', () => {
   const source = read('cloudfunctions/admin/index.js')
-  for (const action of ['getCatalog', 'getEntries', 'replaceCatalog', 'replaceDirection', 'clearCatalog', 'checkAdmin', 'submitFeedback', 'getMyFeedback', 'getFeedback', 'updateFeedbackStatus']) {
+  for (const action of ['getCatalog', 'getEntries', 'replaceCatalog', 'replaceDirection', 'clearCatalog', 'checkAdmin', 'submitFeedback', 'getMyFeedback', 'getFeedback', 'updateFeedbackStatus', 'getUserState', 'saveUserState']) {
     assert.ok(source.includes(action), `缺少 action ${action}`)
   }
   for (const dead of [
@@ -23,7 +23,7 @@ test('admin 云函数注册目录与反馈 action', () => {
   ]) {
     assert.ok(!source.includes(dead), `旧 action 未移除：${dead}`)
   }
-  assert.match(source, /PUBLIC_ACTIONS.*checkAdmin.*getCatalog.*getEntries.*submitFeedback.*getMyFeedback/s, '公开白名单必须包含反馈提交与自查')
+  assert.match(source, /PUBLIC_ACTIONS[\s\S]*checkAdmin[\s\S]*getCatalog[\s\S]*getEntries[\s\S]*submitFeedback[\s\S]*getMyFeedback[\s\S]*getUserState[\s\S]*saveUserState[\s\S]*\)/, '公开白名单必须包含反馈提交与用户态同步')
   // 反馈的读取与处理不在白名单内，必须管理员鉴权
   assert.match(source, /const ROUTES = \{[\s\S]*getFeedback[\s\S]*updateFeedbackStatus/s, '管理端反馈路由缺失')
   // 破坏性 action 必须在审计清单内，成功执行也留痕

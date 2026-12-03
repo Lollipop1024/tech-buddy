@@ -1,4 +1,4 @@
-import { Image, Input, Text, Textarea, View } from '@tarojs/components'
+import { Button, Image, Input, Text, Textarea, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { useEffect, useState } from 'react'
 import AppShell from '@/components/layout/AppShell'
@@ -9,13 +9,14 @@ import {
   FEEDBACK_CATEGORIES,
   FEEDBACK_MAX_CONTACT,
   FEEDBACK_MIN_DESCRIPTION,
+  getFeedbackFieldErrors,
   loadFeedback,
   refreshFeedback,
   resolveFeedbackImageUrls,
   submitFeedback,
   validateFeedback
 } from '@/services/feedback'
-import type { FeedbackCategoryName, FeedbackItem, FeedbackStatus } from '@/services/feedback'
+import type { FeedbackCategoryName, FeedbackFieldErrors, FeedbackItem, FeedbackStatus } from '@/services/feedback'
 import styles from './index.module.scss'
 
 /** 反馈状态展示文案 */
@@ -37,6 +38,8 @@ export default function Help() {
   const [description, setDescription] = useState('')
   const [contact, setContact] = useState('')
   const [error, setError] = useState('')
+  /** 字段级错误：在对应输入项下方就地展示，避免用户只看到底部一条总提示 */
+  const [fieldErrors, setFieldErrors] = useState<FeedbackFieldErrors>({})
   const [submitting, setSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [history, setHistory] = useState<FeedbackItem[]>(() => loadFeedback())
@@ -68,10 +71,31 @@ export default function Help() {
   const categoryLabel = (name: string): string =>
     FEEDBACK_CATEGORIES.find((item) => item.name === name)?.label ?? name
 
+  /** 用户重新输入/选择时立即清除该字段错误，避免红字滞后于修正动作 */
+  const clearFieldError = (field: keyof FeedbackFieldErrors): void => {
+    setFieldErrors((current) => ({ ...current, [field]: undefined }))
+  }
+
+  /** 失焦时只校验当前字段，按字段告知问题而不是等提交后一次性报错 */
+  const validateFieldOnBlur = (field: keyof FeedbackFieldErrors): void => {
+    const errors = getFeedbackFieldErrors({ category: category as FeedbackCategoryName, description, contact })
+    setFieldErrors((current) => ({ ...current, [field]: errors[field] }))
+  }
+
+  /** 表单顶部摘要使用的错误列表；提交失败等非字段错误不混入其中 */
+  const fieldErrorList = Object.values(fieldErrors).filter((value): value is string => Boolean(value))
+
   /** 提交反馈：校验 → 云端落库（失败本机暂存）→ 刷新历史与状态 */
   const handleSubmit = async (): Promise<void> => {
     if (submitting) return
     setError('')
+    const nextFieldErrors = getFeedbackFieldErrors({ category: category as FeedbackCategoryName, description, contact })
+    setFieldErrors(nextFieldErrors)
+    if (Object.values(nextFieldErrors).some(Boolean)) {
+      setSubmitted(false)
+      return
+    }
+    // 字段校验通过后再走服务层总校验，覆盖截图数量等非表单可见字段
     const invalid = validateFeedback({ category: category as FeedbackCategoryName, description, contact })
     if (invalid) {
       setSubmitted(false)
@@ -89,6 +113,7 @@ export default function Help() {
       const next = await refreshFeedback()
       setHistory(next.some((record) => record.id === item.id) ? next : [item, ...next])
       setSubmitted(true)
+      setFieldErrors({})
       setDescription('')
       setContact('')
       Taro.showToast({ title: '提交成功，已进入待处理', icon: 'success' })
@@ -174,18 +199,26 @@ export default function Help() {
           <Text className={styles.sectionHint}>提交后可在下方查看处理状态</Text>
         </View>
         <View className={styles.formCard}>
+          {fieldErrorList.length > 0 ? (
+            <View className={styles.errorSummary}>请先修正：{fieldErrorList.join('；')}</View>
+          ) : null}
+
           <Text className={styles.fieldLabel}>问题分类</Text>
           <View className={styles.chips}>
             {FEEDBACK_CATEGORIES.map((item) => (
               <View
                 key={item.name}
                 className={`${styles.chip}${category === item.name ? ` ${styles.chipActive}` : ''}`}
-                onClick={() => setCategory(item.name)}
+                onClick={() => {
+                  setCategory(item.name)
+                  clearFieldError('category')
+                }}
               >
                 <Text>{item.label}</Text>
               </View>
             ))}
           </View>
+          {fieldErrors.category ? <Text className={styles.fieldError}>{fieldErrors.category}</Text> : null}
 
           <Text className={styles.fieldLabel}>问题描述</Text>
           <Textarea
@@ -193,8 +226,13 @@ export default function Help() {
             value={description}
             placeholder={`请描述你遇到的问题或建议（至少 ${FEEDBACK_MIN_DESCRIPTION} 个字）`}
             maxlength={500}
-            onInput={(event) => setDescription(event.detail.value)}
+            onInput={(event) => {
+              setDescription(event.detail.value)
+              clearFieldError('description')
+            }}
+            onBlur={() => validateFieldOnBlur('description')}
           />
+          {fieldErrors.description ? <Text className={styles.fieldError}>{fieldErrors.description}</Text> : null}
 
           <Text className={styles.fieldLabel}>联系方式（选填）</Text>
           <Input
@@ -202,15 +240,25 @@ export default function Help() {
             value={contact}
             placeholder={`便于回复处理结果，不超过 ${FEEDBACK_MAX_CONTACT} 个字符`}
             maxlength={FEEDBACK_MAX_CONTACT}
-            onInput={(event) => setContact(event.detail.value)}
+            onInput={(event) => {
+              setContact(event.detail.value)
+              clearFieldError('contact')
+            }}
+            onBlur={() => validateFieldOnBlur('contact')}
           />
           <Text className={styles.privacyNote}>
             联系方式仅用于处理反馈时联系你，仅管理员可见，不会展示给其他用户。
           </Text>
+          {fieldErrors.contact ? <Text className={styles.fieldError}>{fieldErrors.contact}</Text> : null}
 
-          <View className={styles.submit} onClick={() => void handleSubmit()}>
+          <Button
+            className={`${styles.submit}${submitting ? ` ${styles.submitDisabled}` : ''}`}
+            disabled={submitting}
+            loading={submitting}
+            onClick={() => void handleSubmit()}
+          >
             {submitting ? '提交中…' : '提交反馈'}
-          </View>
+          </Button>
           {error ? <Text className={styles.error}>{error}</Text> : null}
 
           {submitted ? (

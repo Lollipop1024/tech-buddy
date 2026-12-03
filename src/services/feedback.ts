@@ -168,20 +168,45 @@ export function loadFeedback(): FeedbackItem[] {
   return readMirror().sort((left, right) => right.createdAt - left.createdAt)
 }
 
-/** 校验提交入参，与云函数同口径；返回中文错误信息或 null */
-export function validateFeedback(input: FeedbackSubmit): string | null {
+/** 表单可见字段的错误信息：未出错的字段不写入，便于就地展示与错误摘要 */
+export interface FeedbackFieldErrors {
+  /** 问题分类未选择时提示 */
+  category?: string
+  /** 问题描述过短/过长时提示 */
+  description?: string
+  /** 联系方式超长时提示 */
+  contact?: string
+}
+
+/**
+ * 按字段校验表单，供页面在字段下方就地展示错误。
+ * 与 validateFeedback 共用同一套口径，避免“字段没红字但提交被拒”的不一致体验。
+ * @param input - 表单当前值，字段含义见 FeedbackSubmit
+ * @returns 字段名 → 中文错误；全部合法时返回空对象
+ */
+export function getFeedbackFieldErrors(input: FeedbackSubmit): FeedbackFieldErrors {
+  const errors: FeedbackFieldErrors = {}
   const description = input.description.trim()
   if (description.length < FEEDBACK_MIN_DESCRIPTION) {
-    return `问题描述至少需要 ${FEEDBACK_MIN_DESCRIPTION} 个字，请补充更多细节`
-  }
-  if (description.length > FEEDBACK_MAX_DESCRIPTION) {
-    return `问题描述不能超过 ${FEEDBACK_MAX_DESCRIPTION} 个字`
+    errors.description = `问题描述至少需要 ${FEEDBACK_MIN_DESCRIPTION} 个字，请补充更多细节`
+  } else if (description.length > FEEDBACK_MAX_DESCRIPTION) {
+    errors.description = `问题描述不能超过 ${FEEDBACK_MAX_DESCRIPTION} 个字`
   }
   if (input.contact.trim().length > FEEDBACK_MAX_CONTACT) {
-    return `联系方式不能超过 ${FEEDBACK_MAX_CONTACT} 个字符`
+    errors.contact = `联系方式不能超过 ${FEEDBACK_MAX_CONTACT} 个字符`
   }
   if (!FEEDBACK_CATEGORIES.some((category) => category.name === input.category)) {
-    return '请选择反馈分类'
+    errors.category = '请选择反馈分类'
+  }
+  return errors
+}
+
+/** 校验提交入参，与云函数同口径；返回中文错误信息或 null */
+export function validateFeedback(input: FeedbackSubmit): string | null {
+  // 先返回可见字段错误，保证页面就地提示与提交拦截使用同一份结果
+  const fieldErrors = getFeedbackFieldErrors(input)
+  for (const field of ['description', 'contact', 'category'] as const) {
+    if (fieldErrors[field]) return fieldErrors[field] ?? null
   }
   if (input.images && input.images.length > FEEDBACK_MAX_IMAGES) {
     return `最多上传 ${FEEDBACK_MAX_IMAGES} 张截图`

@@ -25,10 +25,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 36px;
-  padding: 0 16px;
+  // 44px 是移动端最小触控热区；视觉高度由字体与内边距决定，不再为紧凑而牺牲可点性。
+  min-height: var(--tap-min, 44px);
+  padding: 0 var(--space-4, 16px);
   border-radius: 12px;
-  font-size: 14px;
+  font-size: var(--fs-body, 14px);
   font-weight: 600;
   text-align: center;
   box-sizing: border-box;
@@ -74,9 +75,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 28px;
-  margin: -5px -8px;
-  padding: 5px 8px;
+  min-height: 44px;
+  // 负外边距抵消扩大的透明热区，保持文字基线与原视觉对齐不变。
+  margin: -12px -8px;
+  padding: 12px 8px;
   border-radius: 10px;
   font-size: 13px;
   color: var(--primary, #4f46e5);
@@ -92,65 +94,65 @@
 
 /** 标准内容卡：白底 + 发丝线 + 16px 圆角 + 16px 内边距，全站统一 */
 @mixin surface-card {
-  padding: 16px;
+  padding: var(--space-4, 16px);
   border: 1px solid var(--border, #e5e7eb);
   border-radius: 16px;
   background: var(--surface, #fff);
 }
 
 // ---------------------------------------------------------------------------
-// 统一字阶：全站只允许以下档位，避免各页自定散装字号
+// 统一字阶：全站只允许以下八档，数值来自 app.scss 的 --fs-* 令牌
 // 辅助 11/12 / 正文 13/14 / 强调 15 / 区块标题 17 / 页面标题 22 / Hero 24
 // ---------------------------------------------------------------------------
 
 /** 辅助说明文字：11px 弱色 */
 @mixin type-caption {
-  font-size: 11px;
-  color: var(--text-weak, #9ca3af);
+  font-size: var(--fs-caption, 11px);
+  color: var(--text-weak);
 }
 
 /** 次级文字 / 标签：12px 次级色 */
 @mixin type-meta {
-  font-size: 12px;
+  font-size: var(--fs-meta, 12px);
   color: var(--text-sub, #6b7280);
 }
 
 /** 正文与列表项：13px 次级色 */
 @mixin type-body {
-  font-size: 13px;
+  font-size: var(--fs-body-sm, 13px);
   color: var(--text-sub, #6b7280);
 }
 
 /** 正文主文字：14px 主色文字 */
 @mixin type-text {
-  font-size: 14px;
+  font-size: var(--fs-body, 14px);
   color: var(--text, #1f2937);
 }
 
 /** 强调内容（题目标题 / 列表标题）：15px 600 主文字 */
 @mixin type-emphasis {
-  font-size: 15px;
+  font-size: var(--fs-emphasis, 15px);
   font-weight: 600;
   color: var(--text, #1f2937);
 }
 
 /** 区块标题：17px 700 主色，与主题风格匹配 */
 @mixin type-section {
-  font-size: 17px;
+  font-size: var(--fs-section, 17px);
   font-weight: 700;
   color: var(--primary, #4f46e5);
 }
 
 /** 页面标题：22px 700 主文字 */
 @mixin type-page {
-  font-size: 22px;
+  font-size: var(--fs-page, 22px);
   font-weight: 700;
   color: var(--text, #1f2937);
 }
 
 /** Hero 标题：24px 700，配合主题渐变背景保持白字对比 */
 @mixin type-hero {
-  font-size: 24px;
+  font-size: var(--fs-hero, 24px);
   font-weight: 700;
   color: #ffffff;
 }

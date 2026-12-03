@@ -66,7 +66,8 @@ const cartoonLight: ThemeVars = {
   '--border': '#E5E7EB',
   '--text': '#1F2937',
   '--text-sub': '#6B7280',
-  '--text-weak': '#9CA3AF',
+  // 弱文字需在 surface/bg/surface-2 三种浅底上都达到 4.5:1，gray-400 仅 2.54:1
+  '--text-weak': '#6B7380',
   '--success': '#10B981',
   '--warning': '#F59E0B',
   '--danger': '#EF4444',
@@ -92,7 +93,8 @@ const cartoonLight: ThemeVars = {
 
 const cartoonDark: ThemeVars = {
   '--primary': '#818CF8',
-  '--on-primary': '#FFFFFF',
+  // 夜间主色是浅靛紫，白字仅 2.98:1；改用深墨蓝字保证实心按钮/表头可读
+  '--on-primary': '#151A33',
   '--primary-soft': '#26295B',
   '--accent': '#A78BFA',
   '--bg': '#0F1222',
@@ -138,7 +140,8 @@ const minimalLight: ThemeVars = {
   '--border': '#DCE9E2',
   '--text': '#1F332B',
   '--text-sub': '#5A7268',
-  '--text-weak': '#8AA398',
+  // 浅豆绿弱文字在三种浅底上均 ≥4.5:1，保留色相但不牺牲可读性
+  '--text-weak': '#5F756A',
   '--success': '#059669',
   '--warning': '#B45309',
   '--danger': '#DC2626',
@@ -174,7 +177,8 @@ const minimalDark: ThemeVars = {
   '--border': '#2E4639',
   '--text': '#E8F2EC',
   '--text-sub': '#A8BDAF',
-  '--text-weak': '#7A9486',
+  // 次级面比卡片面更亮，弱文字需提亮到 4.8:1 才不会被背景吃掉
+  '--text-weak': '#89A294',
   '--success': '#34D399',
   '--warning': '#FBBF24',
   '--danger': '#F87171',
@@ -210,7 +214,8 @@ const coolLight: ThemeVars = {
   '--border': '#E9DFF7',
   '--text': '#2A1A3A',
   '--text-sub': '#6B5B85',
-  '--text-weak': '#9A8CAA',
+  // 浅紫弱文字在三种浅底上均 ≥4.5:1，避免淡紫底上出现灰-on-灰
+  '--text-weak': '#75678F',
   '--success': '#10B981',
   '--warning': '#F59E0B',
   '--danger': '#EF4444',
@@ -387,7 +392,8 @@ const sunsetDark: ThemeVars = {
   '--border': '#C2410C',
   '--text': '#FFF7ED',
   '--text-sub': '#FFEDD5',
-  '--text-weak': '#FDBA74',
+  // 暖阳夜间次级面偏亮，弱文字提亮到 4.98:1，避免时间戳与元信息糊成一片
+  '--text-weak': '#FFCBA0',
   '--success': '#34D399',
   '--warning': '#FBBF24',
   '--danger': '#F87171',

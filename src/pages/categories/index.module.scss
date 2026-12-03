@@ -43,7 +43,7 @@
 
 .mode {
   @include ui.btn-secondary;
-  min-height: 32px;
+  min-height: 44px;
   padding: 0 14px;
   font-size: 12px;
 }
@@ -63,7 +63,7 @@
 
 .chip {
   @include ui.btn-secondary;
-  min-height: 32px;
+  min-height: 44px;
   padding: 0 14px;
   font-size: 12px;
 }

@@ -5,8 +5,8 @@
   background: var(--surface);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
-  padding: 28rpx;
-  margin-bottom: 24rpx;
+  padding: var(--space-4, 16px);
+  margin-bottom: var(--space-6, 24px);
 }
 .clickable {
   @include ui.pressable;
@@ -26,7 +26,7 @@
   display: inline-block;
   padding: 4rpx 16rpx;
   border-radius: 999rpx;
-  font-size: 22rpx;
+  font-size: var(--fs-caption, 11px);
   line-height: 1.6;
   background: var(--surface-2);
   color: var(--text-sub);

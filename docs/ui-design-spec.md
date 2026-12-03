@@ -74,11 +74,15 @@ src/pages/mine/index.tsx     主题与模式切换入口
 | 文本 | `--text` `--text-sub` `--text-weak` | 主文、次文、弱文与元信息 |
 | 语义 | `--success` `--warning` `--danger` `--success-soft` `--warning-soft` `--danger-soft` | 进度、提示、危险操作及其浅底（状态标签、提示条、破坏性按钮） |
 | 形态 | `--radius` `--radius-lg` `--shadow` `--font-family` | 圆角、大圆角、阴影、系统字体 |
+| 触控 | `--tap-min` | 所有可点区域的最小命中尺寸（44px），视觉高度不参与缩写 |
+| 字阶 | `--fs-caption/meta/body-sm/body/emphasis/section/page/hero` | 全站仅八档字号，共享 mixin 与通用组件必须消费 |
+| 间距 | `--space-1/2/3/4/6/8` | 4/8 基准间距节奏，卡片内边距与区块间距按层级取用 |
 | 动效 | `--ease-out` `--ease-in-out` `--duration-xs/sm/md` | 统一缓动曲线与时长（app.scss 全局声明） |
 
 > 视觉基准：《AI Agent 项目面试回答手册》（ai-agent-interview-prep.html）。全站对齐其靛蓝 `#4F46E5` 主色、
 > Tailwind gray 中性阶、白卡 + 1px 描边 + 大圆角 + 极浅阴影，以及琥珀问答块 / 深蓝板岩代码块 /
-> 靛蓝表头斑马纹表格等内容形态；`themes.ts`、`app.scss`、`styles/design.scss`（遗留 rpx 色板）三处取值需同步维护。
+> 靛蓝表头斑马纹表格等内容形态；`themes.ts`、`app.scss`、`styles/design.scss`（遗留 rpx 色板）、
+> `scripts/generate-menu-icons.mjs`（预着色图标色板）四处取值需同步维护，`tests/theme-contrast.test.mjs` 负责守卫。
 
 ### 3.3 六风格定位
 
@@ -93,7 +97,7 @@ src/pages/mine/index.tsx     主题与模式切换入口
 
 每套风格均配备完整配色体系：品牌色（主色/浅主色/强调色）、表面色（页面底/卡片/次级面/描边）、文本色（主/次/弱）、语义色（成功/警示/危险及其浅底）、内容色（Hero 渐变/问答块/代码块）、四方向色，以及圆角与阴影。`themes.ts` 与 `app.scss` 两套取值必须逐字一致。
 
-暗夜模式为每套风格提供独立取值：背景转深灰 / 近黑，文本转亮，主色保持色相并重算对比度；浅色主色（护眼/酷炫/海洋/暖阳/清新夜间）配深色 `--on-primary`，保证表头与实心按钮可读。日间弱文字（`--text-weak`）统一加深到与浅底对比度 ≥ 4.5，避免辨识困难。
+暗夜模式为每套风格提供独立取值：背景转深灰 / 近黑，文本转亮，主色保持色相并重算对比度；浅色主色（卡通/护眼/酷炫/海洋/暖阳/清新夜间）配深色 `--on-primary`，保证表头与实心按钮可读。**六风格 × 双模式的 `--text/text-sub/text-weak` 对 `--surface/bg/surface-2` 均须达到 4.5:1**，实心按钮的 `--on-primary` 对 `--primary` 同理；该约束由 `tests/theme-contrast.test.mjs` 自动验证，不得为“层级更淡”而回退。
 
 - **模式设置**：三态选项日间 / 夜间 / 跟随系统，默认日间（首次使用不被动跟随系统）。
   跟随系统时订阅系统主题变化（小程序 `onThemeChange`，H5 `matchMedia`）实时切换；
@@ -321,3 +325,5 @@ src/pages/mine/index.tsx     主题与模式切换入口
 4. 不得恢复 Pixso 画布、旧 `practice` / `question-bank` 页面及其文档描述。
 5. 本机控制台不保存密钥或模型配置；运行参数集中在 `tools/console/console-config.json`。
 6. 全中文文案，不引入 i18n。
+7. 可点区域命中尺寸不得低于 `--tap-min`（44px）；按钮、chip、文字链接与 TabBar 项统一复用 `interactions.scss` 的共享 mixin，不得用负 margin 缩小热区。
+8. 表单错误必须就地展示并配顶部摘要；提交按钮需带禁用与加载语义，避免重复提交。

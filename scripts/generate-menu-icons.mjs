@@ -73,7 +73,7 @@ const DIRECTION_PATHS = {
 // ---- 主题色板：与 src/theme/themes.ts 的 --primary / --text-weak / --dir-* 同步 ----
 const PALETTE = {
   'cartoon-light': {
-    primary: '#4F46E5', muted: '#9CA3AF',
+    primary: '#4F46E5', muted: '#6B7380',
     dir: { frontend: '#4F46E5', backend: '#10B981', ai: '#7C3AED', scenario: '#F59E0B' }
   },
   'cartoon-dark': {
@@ -81,15 +81,15 @@ const PALETTE = {
     dir: { frontend: '#818CF8', backend: '#34D399', ai: '#A78BFA', scenario: '#FBBF24' }
   },
   'minimal-light': {
-    primary: '#2F6F5E', muted: '#8AA398',
+    primary: '#2F6F5E', muted: '#5F756A',
     dir: { frontend: '#2F6F5E', backend: '#059669', ai: '#7C3AED', scenario: '#B45309' }
   },
   'minimal-dark': {
-    primary: '#7FC4A8', muted: '#7A9486',
+    primary: '#7FC4A8', muted: '#89A294',
     dir: { frontend: '#7FC4A8', backend: '#34D399', ai: '#A78BFA', scenario: '#FBBF24' }
   },
   'cool-light': {
-    primary: '#C026D3', muted: '#9A8CAA',
+    primary: '#C026D3', muted: '#75678F',
     dir: { frontend: '#C026D3', backend: '#10B981', ai: '#7C3AED', scenario: '#F59E0B' }
   },
   'cool-dark': {
@@ -109,7 +109,7 @@ const PALETTE = {
     dir: { frontend: '#C2410C', backend: '#16A34A', ai: '#7C3AED', scenario: '#D97706' }
   },
   'sunset-dark': {
-    primary: '#FB923C', muted: '#FDBA74',
+    primary: '#FB923C', muted: '#FFCBA0',
     dir: { frontend: '#FB923C', backend: '#34D399', ai: '#A78BFA', scenario: '#FBBF24' }
   },
   'fresh-light': {

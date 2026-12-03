@@ -156,7 +156,7 @@
 
 .chip {
   @include ui.btn-secondary;
-  min-height: 32px;
+  min-height: 44px;
   padding: 0 14px;
   font-size: 12px;
 }
@@ -203,9 +203,32 @@
   color: var(--text-weak, #9ca3af);
 }
 
+// 字段错误摘要：置于表单顶部，汇总所有字段问题，避免用户提交后才发现底部一条提示
+.errorSummary {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--danger-soft, #fee2e2);
+  color: var(--danger, #ef4444);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+// 字段级错误：紧跟对应输入项，位置与问题一一对应
+.fieldError {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--danger, #ef4444);
+}
+
 .submit {
   @include ui.btn-primary;
-  margin-top: 4px;
+  // Taro Button 默认带左右外边距，显式清零才能与卡片内容左缘对齐
+  margin: 4px 0 0;
+  line-height: normal;
+}
+
+.submitDisabled {
+  opacity: 0.6;
 }
 
 .error {
@@ -243,8 +266,9 @@
 
 .sync,
 .clear {
+  // 复用文字链接 mixin：透明热区扩到 44px，但视觉排版仍是一行文字
+  @include ui.btn-link;
   font-size: 13px;
-  @include ui.pressable;
 }
 
 .sync {

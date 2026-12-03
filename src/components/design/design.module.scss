@@ -124,6 +124,8 @@
 
 .tabItem {
   flex: 1;
+  // 单个 tab 命中区 ≥44px（88rpx 约等于 44px），图标视觉尺寸不变。
+  min-height: 88rpx;
   padding: d.r(2) 0;
   @include d.column;
   align-items: center;

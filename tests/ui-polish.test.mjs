@@ -65,6 +65,21 @@ test('设计层提供统一字阶 mixin，页面标题对齐主题风格', () =>
   assert.ok(home.includes('@include ui.type-section'), '首页区块标题未走统一字阶')
 })
 
+test('触控热区、字阶与间距令牌由 app.scss 定义并被共享样式消费', () => {
+  const app = read('src/app.scss')
+  const shared = read('src/styles/interactions.scss')
+  const ui = read('src/components/ui/ui.module.scss')
+
+  for (const token of ['--tap-min: 44px', '--fs-caption', '--fs-hero', '--space-4', '--space-6']) {
+    assert.ok(app.includes(token), `app.scss 缺少令牌 ${token}`)
+  }
+  for (const token of ['--tap-min', '--fs-body', '--fs-section', '--space-4']) {
+    assert.ok(shared.includes(`var(${token}`), `共享交互样式未消费令牌 ${token}`)
+  }
+  assert.ok(ui.includes('var(--space-4'), '通用卡片未使用间距令牌')
+  assert.ok(ui.includes('var(--fs-caption'), '通用标签未使用字阶令牌')
+})
+
 test('目录加载反馈覆盖首页/专题/我的/收藏', () => {
   const home = read('src/pages/home/index.tsx')
   const categories = read('src/pages/categories/index.tsx')

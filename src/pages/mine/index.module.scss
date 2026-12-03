@@ -198,7 +198,7 @@
 
 .themeChip {
   @include ui.btn-secondary;
-  min-height: 32px;
+  min-height: 44px;
   padding: 0 10px;
   gap: 6px;
   font-size: 12px;
@@ -376,7 +376,7 @@
 
 .syncIntervalChip {
   @include ui.btn-secondary;
-  min-height: 30px;
+  min-height: 44px;
   padding: 0 12px;
   font-size: 12px;
 }
@@ -444,7 +444,7 @@
 
 .syncBtn {
   @include ui.btn-secondary;
-  min-height: 34px;
+  min-height: 44px;
   align-self: flex-start;
 }
 

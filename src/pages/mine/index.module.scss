@@ -189,8 +189,10 @@
 }
 
 // 主题风格选择：行内 chips + 主色色点预览；选中态为实心主色胶囊（与全站筛选 chip 一致）
+// 六套风格在窄屏自动换行，避免 6 个胶囊挤在一行溢出卡片。
 .themeChips {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 

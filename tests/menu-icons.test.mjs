@@ -9,7 +9,7 @@ const themesTs = readFileSync(join(root, 'src', 'theme', 'themes.ts'), 'utf8')
 const iconModule = readFileSync(join(root, 'src', 'assets', 'menu-icons.ts'), 'utf8')
 const themeIcon = readFileSync(join(root, 'src', 'components', 'design', 'ThemeIcon.tsx'), 'utf8')
 
-const THEMES = ['cartoon', 'minimal', 'cool']
+const THEMES = ['cartoon', 'minimal', 'cool', 'ocean', 'sunset', 'fresh']
 const MODES = ['light', 'dark']
 const STATES = ['active', 'inactive']
 const MENU_ICONS = [
@@ -40,7 +40,7 @@ function strokeOf(file) {
   return match[1].toUpperCase()
 }
 
-test('所有菜单图标的 6 主题模式 × 2 状态变体齐全', () => {
+test('所有菜单图标的 12 主题模式 × 2 状态变体齐全', () => {
   for (const theme of THEMES) {
     for (const mode of MODES) {
       for (const name of MENU_ICONS) {
@@ -53,7 +53,7 @@ test('所有菜单图标的 6 主题模式 × 2 状态变体齐全', () => {
   }
 })
 
-test('所有方向图标的 6 主题模式变体齐全', () => {
+test('所有方向图标的 12 主题模式变体齐全', () => {
   for (const theme of THEMES) {
     for (const mode of MODES) {
       for (const name of DIRECTIONS) {

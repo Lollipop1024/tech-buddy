@@ -6,7 +6,7 @@
 //   · 卡片：白底 + 1px 灰边 + 大圆角（toc 16px / tech-point 20px）+ 极浅阴影
 // 新增主题只需在此补充一套取值并在 app.scss 增加对应选择器块，组件层无需改动。
 
-export type ThemeName = 'cartoon' | 'minimal' | 'cool'
+export type ThemeName = 'cartoon' | 'minimal' | 'cool' | 'ocean' | 'sunset' | 'fresh'
 /** 解析后的实际模式（用于 CSS 变量取值），只有两种 */
 export type ThemeMode = 'light' | 'dark'
 /** 用户可设置的三态选项：在 light/dark 之上增加 system（跟随手机系统） */
@@ -270,16 +270,232 @@ const coolDark: ThemeVars = {
   '--dir-scenario-soft': '#33270E'
 }
 
+// 海洋蓝：专业冷静的青蓝色系，适合长时间专注阅读；中等圆角 + 轻阴影。
+const oceanLight: ThemeVars = {
+  '--primary': '#0369A1',
+  '--on-primary': '#FFFFFF',
+  '--primary-soft': '#E0F2FE',
+  '--accent': '#0891B2',
+  '--bg': '#F0F9FF',
+  '--surface': '#FFFFFF',
+  '--surface-2': '#F0F9FF',
+  '--border': '#BAE6FD',
+  '--text': '#0C4A6E',
+  '--text-sub': '#075985',
+  '--text-weak': '#0369A1',
+  '--success': '#059669',
+  '--warning': '#D97706',
+  '--danger': '#DC2626',
+  '--checkin': '#0891B2',
+  '--success-soft': '#D1FAE5',
+  '--warning-soft': '#FEF3C7',
+  '--danger-soft': '#FEE2E2',
+  '--hero-gradient': 'linear-gradient(135deg, #0369A1 0%, #0891B2 100%)',
+  '--radius': '20rpx',
+  '--radius-lg': '28rpx',
+  '--shadow': '0 4rpx 20rpx rgba(3,105,161,0.08)',
+  '--font-family': baseFont,
+  '--dir-frontend': '#0369A1',
+  '--dir-frontend-soft': '#E0F2FE',
+  '--dir-backend': '#059669',
+  '--dir-backend-soft': '#D1FAE5',
+  '--dir-ai': '#7C3AED',
+  '--dir-ai-soft': '#EDE9FE',
+  '--dir-scenario': '#D97706',
+  '--dir-scenario-soft': '#FEF3C7'
+}
+
+const oceanDark: ThemeVars = {
+  '--primary': '#38BDF8',
+  // 夜间主色为浅蓝，配深墨蓝字保证实心按钮/表头对比度
+  '--on-primary': '#082F49',
+  '--primary-soft': '#0C4A6E',
+  '--accent': '#22D3EE',
+  '--bg': '#082F49',
+  '--surface': '#0C4A6E',
+  '--surface-2': '#075985',
+  '--border': '#155E75',
+  '--text': '#E0F2FE',
+  '--text-sub': '#BAE6FD',
+  '--text-weak': '#7DD3FC',
+  '--success': '#34D399',
+  '--warning': '#FBBF24',
+  '--danger': '#F87171',
+  '--checkin': '#22D3EE',
+  '--success-soft': '#0F2E26',
+  '--warning-soft': '#33270E',
+  '--danger-soft': '#450A0A',
+  '--hero-gradient': 'linear-gradient(135deg, #0C4A6E 0%, #0369A1 100%)',
+  '--radius': '20rpx',
+  '--radius-lg': '28rpx',
+  '--shadow': '0 8rpx 24rpx rgba(0,0,0,0.30)',
+  '--font-family': baseFont,
+  '--dir-frontend': '#38BDF8',
+  '--dir-frontend-soft': '#0C4A6E',
+  '--dir-backend': '#34D399',
+  '--dir-backend-soft': '#0F2E26',
+  '--dir-ai': '#A78BFA',
+  '--dir-ai-soft': '#2A2350',
+  '--dir-scenario': '#FBBF24',
+  '--dir-scenario-soft': '#33270E'
+}
+
+// 暖阳橙：温暖活力的橙琥珀色系，适合轻松浏览；大圆角 + 柔和阴影。
+const sunsetLight: ThemeVars = {
+  '--primary': '#C2410C',
+  '--on-primary': '#FFFFFF',
+  '--primary-soft': '#FFEDD5',
+  '--accent': '#F59E0B',
+  '--bg': '#FFF7ED',
+  '--surface': '#FFFFFF',
+  '--surface-2': '#FFF7ED',
+  '--border': '#FED7AA',
+  '--text': '#7C2D12',
+  '--text-sub': '#9A3412',
+  '--text-weak': '#C2410C',
+  '--success': '#16A34A',
+  '--warning': '#D97706',
+  '--danger': '#DC2626',
+  '--checkin': '#F59E0B',
+  '--success-soft': '#DCFCE7',
+  '--warning-soft': '#FEF3C7',
+  '--danger-soft': '#FEE2E2',
+  '--hero-gradient': 'linear-gradient(135deg, #C2410C 0%, #F59E0B 100%)',
+  '--radius': '28rpx',
+  '--radius-lg': '36rpx',
+  '--shadow': '0 4rpx 24rpx rgba(194,65,12,0.10)',
+  '--font-family': baseFont,
+  '--dir-frontend': '#C2410C',
+  '--dir-frontend-soft': '#FFEDD5',
+  '--dir-backend': '#16A34A',
+  '--dir-backend-soft': '#DCFCE7',
+  '--dir-ai': '#7C3AED',
+  '--dir-ai-soft': '#EDE9FE',
+  '--dir-scenario': '#D97706',
+  '--dir-scenario-soft': '#FEF3C7'
+}
+
+const sunsetDark: ThemeVars = {
+  '--primary': '#FB923C',
+  // 夜间主色为浅橙，配深棕字保证对比度
+  '--on-primary': '#431407',
+  '--primary-soft': '#7C2D12',
+  '--accent': '#FBBF24',
+  '--bg': '#431407',
+  '--surface': '#7C2D12',
+  '--surface-2': '#9A3412',
+  '--border': '#C2410C',
+  '--text': '#FFF7ED',
+  '--text-sub': '#FFEDD5',
+  '--text-weak': '#FDBA74',
+  '--success': '#34D399',
+  '--warning': '#FBBF24',
+  '--danger': '#F87171',
+  '--checkin': '#FBBF24',
+  '--success-soft': '#0F2E26',
+  '--warning-soft': '#33270E',
+  '--danger-soft': '#450A0A',
+  '--hero-gradient': 'linear-gradient(135deg, #7C2D12 0%, #EA580C 100%)',
+  '--radius': '28rpx',
+  '--radius-lg': '36rpx',
+  '--shadow': '0 8rpx 28rpx rgba(0,0,0,0.30)',
+  '--font-family': baseFont,
+  '--dir-frontend': '#FB923C',
+  '--dir-frontend-soft': '#7C2D12',
+  '--dir-backend': '#34D399',
+  '--dir-backend-soft': '#0F2E26',
+  '--dir-ai': '#A78BFA',
+  '--dir-ai-soft': '#2A2350',
+  '--dir-scenario': '#FBBF24',
+  '--dir-scenario-soft': '#33270E'
+}
+
+// 小清新：薄荷青绿系，浅底通透、主色沉稳，适合轻松专注；中圆角 + 轻阴影。
+const freshLight: ThemeVars = {
+  '--primary': '#0F766E',
+  '--on-primary': '#FFFFFF',
+  '--primary-soft': '#CCFBF1',
+  '--accent': '#14B8A6',
+  '--bg': '#F0FDFA',
+  '--surface': '#FFFFFF',
+  '--surface-2': '#F0FDFA',
+  '--border': '#99F6E4',
+  '--text': '#134E4A',
+  '--text-sub': '#115E59',
+  '--text-weak': '#0F766E',
+  '--success': '#059669',
+  '--warning': '#D97706',
+  '--danger': '#DC2626',
+  '--checkin': '#14B8A6',
+  '--success-soft': '#D1FAE5',
+  '--warning-soft': '#FEF3C7',
+  '--danger-soft': '#FEE2E2',
+  '--hero-gradient': 'linear-gradient(135deg, #0F766E 0%, #14B8A6 100%)',
+  '--radius': '20rpx',
+  '--radius-lg': '28rpx',
+  '--shadow': '0 4rpx 20rpx rgba(15,118,110,0.10)',
+  '--font-family': baseFont,
+  '--dir-frontend': '#0F766E',
+  '--dir-frontend-soft': '#CCFBF1',
+  '--dir-backend': '#059669',
+  '--dir-backend-soft': '#D1FAE5',
+  '--dir-ai': '#7C3AED',
+  '--dir-ai-soft': '#EDE9FE',
+  '--dir-scenario': '#D97706',
+  '--dir-scenario-soft': '#FEF3C7'
+}
+
+const freshDark: ThemeVars = {
+  '--primary': '#2DD4BF',
+  // 夜间主色为浅薄荷，配深墨绿字保证对比度
+  '--on-primary': '#042F2E',
+  '--primary-soft': '#134E4A',
+  '--accent': '#5EEAD4',
+  '--bg': '#042F2E',
+  '--surface': '#134E4A',
+  '--surface-2': '#115E59',
+  '--border': '#0F766E',
+  '--text': '#F0FDFA',
+  '--text-sub': '#CCFBF1',
+  '--text-weak': '#5EEAD4',
+  '--success': '#34D399',
+  '--warning': '#FBBF24',
+  '--danger': '#F87171',
+  '--checkin': '#5EEAD4',
+  '--success-soft': '#0F2E26',
+  '--warning-soft': '#33270E',
+  '--danger-soft': '#450A0A',
+  '--hero-gradient': 'linear-gradient(135deg, #134E4A 0%, #0F766E 100%)',
+  '--radius': '20rpx',
+  '--radius-lg': '28rpx',
+  '--shadow': '0 8rpx 24rpx rgba(0,0,0,0.30)',
+  '--font-family': baseFont,
+  '--dir-frontend': '#2DD4BF',
+  '--dir-frontend-soft': '#134E4A',
+  '--dir-backend': '#34D399',
+  '--dir-backend-soft': '#0F2E26',
+  '--dir-ai': '#A78BFA',
+  '--dir-ai-soft': '#2A2350',
+  '--dir-scenario': '#FBBF24',
+  '--dir-scenario-soft': '#33270E'
+}
+
 export const themes: Record<ThemeName, Record<ThemeMode, ThemeVars>> = {
   cartoon: { light: cartoonLight, dark: cartoonDark },
   minimal: { light: minimalLight, dark: minimalDark },
-  cool: { light: coolLight, dark: coolDark }
+  cool: { light: coolLight, dark: coolDark },
+  ocean: { light: oceanLight, dark: oceanDark },
+  sunset: { light: sunsetLight, dark: sunsetDark },
+  fresh: { light: freshLight, dark: freshDark }
 }
 
 export const THEME_OPTIONS: { name: ThemeName; label: string }[] = [
   { name: 'cartoon', label: '卡通' },
   { name: 'minimal', label: '护眼' },
-  { name: 'cool', label: '酷炫' }
+  { name: 'cool', label: '酷炫' },
+  { name: 'ocean', label: '海洋' },
+  { name: 'sunset', label: '暖阳' },
+  { name: 'fresh', label: '清新' }
 ]
 
 /** 主题模式选项：日间 / 夜间 / 跟随系统；默认日间，首次使用不跟随系统 */

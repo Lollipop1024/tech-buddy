@@ -95,6 +95,30 @@ const PALETTE = {
   'cool-dark': {
     primary: '#E879F9', muted: '#9A85AC',
     dir: { frontend: '#E879F9', backend: '#34D399', ai: '#A78BFA', scenario: '#FBBF24' }
+  },
+  'ocean-light': {
+    primary: '#0369A1', muted: '#0369A1',
+    dir: { frontend: '#0369A1', backend: '#059669', ai: '#7C3AED', scenario: '#D97706' }
+  },
+  'ocean-dark': {
+    primary: '#38BDF8', muted: '#7DD3FC',
+    dir: { frontend: '#38BDF8', backend: '#34D399', ai: '#A78BFA', scenario: '#FBBF24' }
+  },
+  'sunset-light': {
+    primary: '#C2410C', muted: '#C2410C',
+    dir: { frontend: '#C2410C', backend: '#16A34A', ai: '#7C3AED', scenario: '#D97706' }
+  },
+  'sunset-dark': {
+    primary: '#FB923C', muted: '#FDBA74',
+    dir: { frontend: '#FB923C', backend: '#34D399', ai: '#A78BFA', scenario: '#FBBF24' }
+  },
+  'fresh-light': {
+    primary: '#0F766E', muted: '#0F766E',
+    dir: { frontend: '#0F766E', backend: '#059669', ai: '#7C3AED', scenario: '#D97706' }
+  },
+  'fresh-dark': {
+    primary: '#2DD4BF', muted: '#5EEAD4',
+    dir: { frontend: '#2DD4BF', backend: '#34D399', ai: '#A78BFA', scenario: '#FBBF24' }
   }
 }
 

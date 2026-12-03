@@ -90,7 +90,7 @@ test('来源图标已生成并注册', () => {
   const script = read('scripts/generate-menu-icons.mjs')
   assert.ok(script.includes('source: ['), '生成脚本缺少来源图标 path')
   const images = fs.readdirSync(path.join(root, 'src', 'assets', 'images'))
-  for (const theme of ['cartoon', 'minimal', 'cool']) {
+  for (const theme of ['cartoon', 'minimal', 'cool', 'ocean', 'sunset', 'fresh']) {
     for (const mode of ['light', 'dark']) {
       assert.ok(
         images.includes(`mi-source-${theme}-${mode}-active.svg`),

@@ -20,6 +20,8 @@
   display: block;
   font-size: 22px;
   font-weight: 700;
+  // 显式走主题文字色，避免继承 page 的硬编码深色在暗色主题下不可读
+  color: var(--text, #1f2937);
 }
 
 .subtitle {
@@ -82,21 +84,35 @@
   font-size: 13px;
 }
 
+// 反馈管理入口的待处理角标：按钮设为定位上下文，红点贴在右上角提示有新反馈。
+.withBadge {
+  position: relative;
+}
+
+.badge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--danger, #ef4444);
+  color: var(--on-primary, #ffffff);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
 .primary {
   background: var(--primary, #4f46e5);
   border-color: var(--primary, #4f46e5);
   color: var(--on-primary, #ffffff);
 }
 
-// 一键清空等破坏性操作按钮：红色醒目，浅底走主题 token 保证暗色对比度
-.danger {
-  border-color: var(--danger, #ef4444);
-  background: var(--danger-soft, #fee2e2);
-  color: var(--danger, #ef4444);
-}
-
-.section,
-.form {
+.section {
   margin-top: 24px;
   padding: 16px;
   border: 1px solid var(--border, #e5e7eb);
@@ -109,90 +125,20 @@
   margin-bottom: 10px;
   font-size: 16px;
   font-weight: 700;
+  color: var(--text, #1f2937);
 }
 
-.hint {
-  display: block;
-  margin: 6px 0 12px;
-  font-size: 11px;
-  color: var(--text-weak, #9ca3af);
-}
-
-.input,
-.textarea {
-  width: 100%;
-  border: 1px solid var(--border, #e5e7eb);
-  border-radius: 10px;
-  background: var(--surface-2, #f9fafb);
-  font-size: 13px;
-}
-
-.input {
-  height: 40px;
-  margin-bottom: 10px;
-  padding: 0 12px;
-}
-
-.textarea {
-  min-height: 180px;
-  margin-bottom: 12px;
-  padding: 12px;
-  font-family: monospace;
-  font-size: 12px;
-}
-
-.list {
-  margin-top: 16px;
-  border: 1px solid var(--border, #e5e7eb);
-  border-radius: 14px;
-  background: var(--surface, #fff);
-  overflow: hidden;
-}
-
-.row {
+// 筛选区标题行：标题与刷新按钮同行，省下一次纵向占用；窄屏仍保持两端对齐。
+.sectionHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 56px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--border, #e5e7eb);
-}
+  margin-bottom: 10px;
 
-.row:last-child {
-  border-bottom: none;
-}
-
-.rowBody {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  flex: 1;
-  min-width: 0;
-}
-
-.rowTitle {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.rowMeta {
-  font-size: 11px;
-  color: var(--text-weak, #9ca3af);
-}
-
-.remove {
-  @include ui.btn-danger;
-  min-height: 32px;
-  padding: 0 12px;
-  font-size: 12px;
-}
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 8px 0 14px;
+  .sectionTitle {
+    margin-bottom: 0;
+  }
 }
 
 .chip {
@@ -207,18 +153,6 @@
   background: var(--primary, #4f46e5);
   color: var(--on-primary, #ffffff);
   font-weight: 600;
-}
-
-.picker {
-  width: 100%;
-  min-height: 40px;
-  margin-bottom: 10px;
-  padding: 9px 12px;
-  border: 1px solid var(--border, #e5e7eb);
-  border-radius: 10px;
-  background: var(--surface-2, #f9fafb);
-  color: var(--text, #1f2937);
-  font-size: 13px;
 }
 
 .back {
@@ -258,6 +192,8 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  // 与筛选卡拉开明确间距：两者同为背景卡，紧贴时视觉上像同一块区域
+  margin-top: 20px;
 }
 
 .feedbackItem {
@@ -384,7 +320,9 @@
 }
 
 .noteInput {
+  box-sizing: border-box;
   width: 100%;
+  max-width: 100%;
   min-height: 72px;
   padding: 10px;
   border: 1px solid var(--border, #e5e7eb);

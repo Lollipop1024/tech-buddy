@@ -20,13 +20,15 @@ export default function AdminGate({ children }: PropsWithChildren) {
     }
   }, [isAdmin])
 
+  // admin-root 提供主题文字色/背景色：否则未显式设色的文字会继承 page 的硬编码深色，
+  // 在暗色管理页上与深色背景对比度不足（见 app.scss 的 .admin-root 说明）。
   if (loading) {
     return (
-      <View className={themeClassName}>
+      <View className={`admin-root ${themeClassName}`}>
         <Text>校验权限…</Text>
       </View>
     )
   }
-  if (!isAdmin) return <View className={themeClassName} />
-  return <View className={themeClassName}>{children}</View>
+  if (!isAdmin) return <View className={`admin-root ${themeClassName}`} />
+  return <View className={`admin-root ${themeClassName}`}>{children}</View>
 }

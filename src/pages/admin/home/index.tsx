@@ -1,12 +1,11 @@
-import { Text, Textarea, View } from '@tarojs/components'
-import Taro from '@tarojs/taro'
-import { useState } from 'react'
+import { Text, View } from '@tarojs/components'
+import Taro, { useDidShow } from '@tarojs/taro'
+import { useEffect, useState } from 'react'
 import AdminGate from '@/components/AdminGate'
-import { useAdminCatalogDraft } from '@/hooks/useAdminCatalogDraft'
-import { goAdminCategories, goAdminEntries, goAdminFeedback, goHome } from '@/router'
-import { clearCatalog, publishCatalog, publishDirection } from '@/services/admin.api'
-import { normalizeCatalog } from '@/services/knowledge'
 import { invalidateCatalogCache } from '@/hooks/useKnowledge'
+import { goAdminFeedback, goHome } from '@/router'
+import { fetchPendingFeedbackCount, publishCatalog, publishDirection } from '@/services/admin.api'
+import { normalizeCatalog } from '@/services/knowledge'
 import type { DirectionId, KnowledgeCatalog } from '@/types/knowledge'
 import styles from '../admin.module.scss'
 
@@ -61,30 +60,23 @@ interface ImportedFile {
   directions: DirectionId[]
 }
 
-/** 管理台首页：内容概览 + 整包 JSON 导入/导出 + 发布 */
+/**
+ * 管理台首页：只保留数据集导入发布与反馈处理两个入口。
+ * 内容创作在本机 Markdown + 控制台完成，手机端只做导入发布，不走草稿编辑。
+ */
 function AdminHomeContent() {
-  const { draft, setDraft, save, saving, message, setMessage, info, refresh } = useAdminCatalogDraft()
-  const [jsonText, setJsonText] = useState('')
   const [importing, setImporting] = useState(false)
+  const [message, setMessage] = useState('')
+  /** 待处理反馈数：开发者进入管理台即可看到新反馈，无需逐个页面翻找 */
+  const [pendingFeedback, setPendingFeedback] = useState(0)
 
-  /** 粘贴 JSON 后整包校验；失败给出中文原因，不覆盖当前草稿 */
-  const handleImport = () => {
-    try {
-      const parsed: unknown = JSON.parse(jsonText)
-      setDraft(normalizeCatalog(parsed))
-      Taro.showToast({ title: '导入成功，请检查后发布', icon: 'none' })
-    } catch (error) {
-      Taro.showToast({ title: error instanceof Error ? error.message : 'JSON 解析失败', icon: 'none' })
-    }
-  }
-
-  /** 导出当前草稿，便于备份或离线编辑 */
-  const handleExport = () => {
-    if (!draft) return
-    void Taro.setClipboardData({ data: JSON.stringify(draft, null, 2) })
-      .then(() => Taro.showToast({ title: '目录 JSON 已复制', icon: 'none' }))
-      .catch(() => Taro.showToast({ title: '复制失败', icon: 'none' }))
-  }
+  // 首次进入与每次从后台切回都刷新角标，覆盖用户提交反馈后开发者回到小程序的场景。
+  useEffect(() => {
+    void fetchPendingFeedbackCount().then(setPendingFeedback)
+  }, [])
+  useDidShow(() => {
+    void fetchPendingFeedbackCount().then(setPendingFeedback)
+  })
 
   /**
    * 解析并发布一批数据集文件。
@@ -177,8 +169,6 @@ function AdminHomeContent() {
           // 发布后清除用户端目录缓存：否则小程序进程内其它页面仍用旧目录，
           // 表现为「云端已更新但首页/专题页还是旧数据」，必须重启才生效。
           invalidateCatalogCache()
-          // 刷新管理草稿，让统计与列表立即反映线上内容。
-          refresh()
           // 模拟器的文件对话框只能单选：导入成功后询问是否继续，形成连续导入。
           // 真机一次多选（files.length > 1）时不打扰，导入完即结束。
           if (files.length === 1) {
@@ -200,68 +190,12 @@ function AdminHomeContent() {
     })
   }
 
-  /**
-   * 一键清空云端全部数据集。
-   *
-   * 破坏性操作：删除骨架与四个方向正文分片，清空后小程序回退展示本地种子。
-   * 二次确认后才执行；文案明确说明影响，避免误触。
-   */
-  const handleClearCatalog = () => {
-    void Taro.showModal({
-      title: '清空云端数据集',
-      content: '将删除全部专题、知识点与四个方向的正文，且不可恢复。清空后小程序临时展示本地示例内容，需重新导入数据包。确定清空？',
-      confirmText: '全部清空',
-      confirmColor: '#ef4444',
-      cancelText: '取消'
-    })
-      .then((modal) => {
-        if (!modal.confirm) return
-        setImporting(true)
-        return clearCatalog()
-          .then((result) => {
-            const dirs = result.removed.directions
-            setMessage(`云端数据已清空${dirs.length ? `（含 ${dirs.length} 个方向分片）` : ''}，当前展示本地示例目录`)
-            // 清空后同步清除用户端缓存，避免其它页面继续显示清空前的目录
-            invalidateCatalogCache()
-            refresh()
-          })
-          .catch((error: unknown) => {
-            setMessage(error instanceof Error ? error.message : '清空失败，请重试')
-          })
-          .finally(() => setImporting(false))
-      })
-      .catch(() => {
-        // showModal 异常不阻断流程
-      })
-  }
-
   return (
     <View className={styles.page}>
       <Text className={styles.title}>内容管理台</Text>
-      <Text className={styles.subtitle}>整包维护专题与知识点；保存前会做字段校验</Text>
-
-      <View className={styles.stats}>
-        <View className={styles.stat}>
-          <Text className={styles.statValue}>{draft?.categories.length ?? 0}</Text>
-          <Text className={styles.statLabel}>专题</Text>
-        </View>
-        <View className={styles.stat}>
-          <Text className={styles.statValue}>{draft?.entries.length ?? 0}</Text>
-          <Text className={styles.statLabel}>知识点</Text>
-        </View>
-        <View className={styles.stat}>
-          <Text className={styles.statValue}>{info.source === 'cloud' ? '云端' : '本地'}</Text>
-          <Text className={styles.statLabel}>当前来源</Text>
-        </View>
-      </View>
-
+      <Text className={styles.subtitle}>导入数据包即发布；查看并处理用户反馈</Text>
       {message ? <Text className={styles.message}>{message}</Text> : null}
-
       <View className={styles.actions}>
-        <View className={styles.button} onClick={goAdminCategories}>维护专题</View>
-        <View className={styles.button} onClick={goAdminEntries}>编辑条目</View>
-        <View className={styles.button} onClick={goAdminFeedback}>反馈管理</View>
-        <View className={styles.button} onClick={handleExport}>导出 JSON</View>
         <View
           className={styles.button}
           onClick={() => {
@@ -270,31 +204,16 @@ function AdminHomeContent() {
         >
           {importing ? '导入中…' : '批量导入数据包'}
         </View>
-        <View className={`${styles.button} ${styles.primary}`} onClick={() => void save()}>
-          {saving ? '发布中…' : '保存并发布'}
-        </View>
         <View
-          className={`${styles.button} ${styles.danger}`}
-          onClick={() => {
-            if (!importing && !saving) handleClearCatalog()
-          }}
+          className={`${styles.button}${pendingFeedback > 0 ? ` ${styles.withBadge}` : ''}`}
+          onClick={goAdminFeedback}
         >
-          一键清空
+          反馈管理
+          {pendingFeedback > 0 ? (
+            <Text className={styles.badge}>{pendingFeedback > 99 ? '99+' : pendingFeedback}</Text>
+          ) : null}
         </View>
       </View>
-
-      <View className={styles.section}>
-        <Text className={styles.sectionTitle}>整包导入</Text>
-        <Text className={styles.hint}>粘贴目录 JSON 后载入草稿；批量导入支持多选（模拟器单选，导完可继续导入下一个）</Text>
-        <Textarea
-          className={styles.textarea}
-          placeholder='粘贴 knowledge-catalog.json 的完整内容'
-          value={jsonText}
-          onInput={(event) => setJsonText(event.detail.value)}
-        />
-        <View className={styles.button} onClick={handleImport}>校验并载入草稿</View>
-      </View>
-
       <Text className={styles.back} onClick={goHome}>返回首页</Text>
     </View>
   )

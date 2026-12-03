@@ -171,20 +171,20 @@ test('模拟器单选对话框下提供连续导入兜底', () => {
   assert.ok(admin.includes('if (files.length === 1)'), '未区分单文件与多文件场景')
 })
 
-test('管理台提供一键清空入口且必须二次确认', () => {
+test('管理台收敛为导入发布与反馈处理两个入口', () => {
   const admin = read('src/pages/admin/home/index.tsx')
-  const api = read('src/services/admin.api.ts')
-  const style = read('src/pages/admin/admin.module.scss')
+  const config = read('src/app.config.ts')
 
-  assert.ok(admin.includes('一键清空'), '管理台缺少清空入口')
-  assert.ok(admin.includes('handleClearCatalog'), '缺少清空处理函数')
-  // 破坏性操作必须先弹窗确认，文案说明不可恢复的后果。
-  assert.ok(admin.includes('不可恢复'), '确认文案未说明不可恢复')
-  assert.ok(api.includes("callCloud<ClearCatalogResult>('clearCatalog'"), '服务层未封装 clearCatalog')
-  assert.ok(api.includes('confirm: true'), '清空调用未带显式确认标记')
-  // 危险按钮使用独立样式，与普通操作区分。
-  assert.ok(admin.includes('styles.danger'), '清空按钮未使用危险样式')
-  assert.ok(style.includes('.danger'), '样式缺少 danger 类')
+  assert.ok(admin.includes('批量导入数据包'), '缺少导入入口')
+  assert.ok(admin.includes('反馈管理'), '缺少反馈入口')
+  assert.ok(admin.includes('goAdminFeedback'), '反馈入口未接路由')
+  // 其余能力已移除：整包草稿、整包导入、清空、编辑页跳转。
+  assert.ok(!admin.includes('useAdminCatalogDraft'), '仍残留草稿发布')
+  assert.ok(!admin.includes('clearCatalog'), '仍残留一键清空')
+  assert.ok(!admin.includes('整包导入'), '仍残留整包导入')
+  assert.ok(!admin.includes('goAdminCategories'), '仍残留专题维护入口')
+  assert.ok(!admin.includes('goAdminEntries'), '仍残留条目维护入口')
+  assert.ok(config.includes("pages: ['home/index', 'feedback/index']"), '分包仍注册已删页面')
 })
 
 test('页面按数据集层级组织：首页方向卡、专题章节、详情轨道、我的进度', () => {
@@ -276,19 +276,18 @@ test('大纲与模型服务产物已全部移除', () => {
   assert.ok(!read('src/services/index.ts').includes('./outline'))
 })
 
-test('管理台四页统一使用共享样式，并维护方向/章节归属', () => {
-  for (const page of ['home', 'categories', 'entries', 'settings']) {
+test('管理台两页统一使用共享样式，编辑页已清理', () => {
+  for (const page of ['home', 'feedback']) {
     const source = read(`src/pages/admin/${page}/index.tsx`)
     assert.ok(source.includes('../admin.module.scss'), `${page} 未使用共享样式`)
   }
   assert.ok(exists('src/pages/admin/admin.module.scss'))
   assert.ok(!exists('src/pages/admin/home/index.module.scss'))
   assert.ok(!exists('src/components/knowledge/CategoryCard.tsx'))
-  const categories = read('src/pages/admin/categories/index.tsx')
-  assert.ok(categories.includes('sections: [...(current.sections ?? []), section]'), '新增专题未同步章节')
-  const entries = read('src/pages/admin/entries/index.tsx')
-  assert.ok(entries.includes('directionId: selectedSection.directionId'), '新增条目缺少方向归属')
-  assert.ok(entries.includes('sectionTitle: selectedSection.title'), '新增条目缺少章节标题')
+  for (const page of ['categories', 'entries', 'settings']) {
+    assert.ok(!exists(`src/pages/admin/${page}/index.tsx`), `已删页面 ${page} 仍存在`)
+  }
+  assert.ok(!exists('src/hooks/useAdminCatalogDraft.ts'), '整包草稿 hook 未删除')
 })
 
 test('UI 规范文档已清除历史画布与出题页面描述', () => {

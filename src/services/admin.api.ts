@@ -54,22 +54,6 @@ export function publishDirection(
   return callCloud<PublishDirectionResult>('replaceDirection', { catalog, directionId })
 }
 
-/** clearCatalog 返回体：云端内容已全部清空 */
-export interface ClearCatalogResult {
-  /** 被删除内容的清单：骨架与有数据的方向分片 */
-  removed: { catalog: boolean; directions: string[] }
-  clearedAt: number
-}
-
-/**
- * 一键清空云端全部数据集（骨架 + 四个方向正文分片）。
- * 破坏性操作：清空后小程序回退展示本地种子，需要重新导入数据包。
- * 云函数侧要求 confirm: true，且无论成败都写审计。
- */
-export function clearCatalog(): Promise<ClearCatalogResult> {
-  return callCloud<ClearCatalogResult>('clearCatalog', { confirm: true })
-}
-
 /** 管理员反馈列表返回体 */
 export interface FeedbackListResult {
   items: FeedbackItem[]
@@ -90,6 +74,24 @@ export interface FeedbackFilter {
  */
 export function fetchFeedbackList(filter: FeedbackFilter = {}): Promise<FeedbackListResult> {
   return callCloud<FeedbackListResult>('getFeedback', filter)
+}
+
+/**
+ * 管理员获取待处理反馈数量，仅用于管理台角标。
+ * 只取一条记录但读云函数返回的 total，避免为角标拉取全量反馈（含联系方式）。
+ * @returns 待处理条数；管理员鉴权失败或云端不可用时返回 0，不打断管理台其它功能
+ */
+export async function fetchPendingFeedbackCount(): Promise<number> {
+  try {
+    const result = await callCloud<FeedbackListResult>('getFeedback', {
+      status: 'pending',
+      limit: 1,
+      offset: 0
+    })
+    return typeof result?.total === 'number' ? result.total : 0
+  } catch {
+    return 0
+  }
 }
 
 /** 管理员处理反馈：标记状态并追加处理记录 */

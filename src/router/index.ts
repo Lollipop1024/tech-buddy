@@ -155,22 +155,7 @@ export const goAdminHome = (): void => {
   void Taro.navigateTo({ url: '/pages/admin/home/index' })
 }
 
-/** 进入管理台专题维护 */
-export const goAdminCategories = (): void => {
-  void Taro.navigateTo({ url: '/pages/admin/categories/index' })
-}
-
-/** 进入管理台知识点维护 */
-export const goAdminEntries = (): void => {
-  void Taro.navigateTo({ url: '/pages/admin/entries/index' })
-}
-
 /** 进入管理端反馈管理（查看反馈、标记处理状态） */
 export const goAdminFeedback = (): void => {
   void Taro.navigateTo({ url: '/pages/admin/feedback/index' })
-}
-
-/** 进入管理台站点设置 */
-export const goAdminSettings = (): void => {
-  void Taro.navigateTo({ url: '/pages/admin/settings/index' })
 }

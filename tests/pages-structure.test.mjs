@@ -9,7 +9,7 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8')
 const exists = (rel) => fs.existsSync(path.join(root, rel))
 
 const MAIN_PAGES = ['home', 'categories', 'category', 'entry', 'favorites', 'mine', 'help']
-const ADMIN_PAGES = ['home', 'categories', 'entries', 'feedback', 'settings']
+const ADMIN_PAGES = ['home', 'feedback']
 
 test('app.config 只注册知识库页面与 admin 分包', () => {
   const config = read('src/app.config.ts')
@@ -63,6 +63,9 @@ test('路由层只暴露知识库语义导航', () => {
   }
   assert.ok(!router.includes('goPractice'), '旧的刷题导航未清理')
   assert.ok(!router.includes('goQuestionBank'), '旧题库导航未清理')
+  for (const fn of ['goAdminCategories', 'goAdminEntries', 'goAdminSettings']) {
+    assert.ok(!router.includes(fn), `已删页面导航 ${fn} 未清理`)
+  }
 })
 
 test('出题功能相关目录与文件已删除', () => {

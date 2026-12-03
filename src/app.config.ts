@@ -14,7 +14,7 @@ export default defineAppConfig({
   subPackages: [
     {
       root: 'pages/admin',
-      pages: ['home/index', 'categories/index', 'entries/index', 'feedback/index', 'settings/index']
+      pages: ['home/index', 'feedback/index']
     }
   ],
   window: {

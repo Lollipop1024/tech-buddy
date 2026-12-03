@@ -43,6 +43,13 @@ export default function Help() {
   /** 反馈截图临时 URL：历史列表变化后批量解析，失败项不渲染 */
   const [imageUrls, setImageUrls] = useState<Record<string, string>>({})
 
+  // 进入页面即同步云端：修复「提交后历史不显示」的另一半原因——此前只有手动点同步才拉云端，
+  // 从题目反馈弹窗跳进来时仅能读到本机镜像，镜像损坏或跨设备时历史为空。
+  // refreshFeedback 在云端不可用时会回退到本机镜像，不会让页面变空。
+  useEffect(() => {
+    void refreshFeedback().then(setHistory)
+  }, [])
+
   useEffect(() => {
     void resolveFeedbackImageUrls(history.flatMap((item) => item.images ?? [])).then(setImageUrls)
   }, [history])

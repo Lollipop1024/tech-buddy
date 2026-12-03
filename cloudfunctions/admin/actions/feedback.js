@@ -11,6 +11,7 @@
  * - 状态标记与处理记录只允许管理员写入，云函数侧二次鉴权，前端 AdminGate 仅做体验层拦截。
  */
 const notifyActions = require('./notify')
+const webhookActions = require('./webhook')
 
 const COLLECTION = 'feedback'
 const MAX_DESCRIPTION = 500
@@ -106,11 +107,28 @@ async function submitFeedback(event, context) {
   }
   const res = await context.db.collection(COLLECTION).add({ data: payload })
   const result = { success: true, data: { id: res._id, ...payload } }
+
+  // 结构化日志：开发者在云开发控制台检索 [FEEDBACK][NEW] 即可定位每一次新提交。
+  // 只记录 openid 后四位与元数据，联系方式和反馈正文不进日志，避免敏感信息扩散。
+  console.info('[FEEDBACK][NEW]', JSON.stringify({
+    id: result.data.id,
+    category: payload.category,
+    entryId: payload.entryId || '',
+    openidTail: openid.slice(-4),
+    createdAt: payload.createdAt
+  }))
+
   // 邮件推送在落库之后执行：入队/发送失败只记录日志，不改变提交成功的结果
   try {
     await notifyActions.enqueue(context, result.data)
   } catch (error) {
     console.warn('[feedback] 邮件推送入队失败（不影响提交）', error && error.message)
+  }
+  // 群机器人通知独立于邮件：即使邮件未配置，Webhook 也能让开发者即时感知。
+  try {
+    await webhookActions.notifyWebhook(result.data)
+  } catch (error) {
+    console.warn('[feedback] 群机器人通知失败（不影响提交）', error && error.message)
   }
   return result
 }

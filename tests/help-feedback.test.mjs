@@ -128,6 +128,39 @@ test('帮助页与管理端反馈页注册路由并可从入口进入', () => {
   assert.ok(adminHome.includes('goAdminFeedback'), '管理台首页未接入反馈管理')
 })
 
+test('镜像读写格式一致，提交与进入帮助页都能刷新历史', () => {
+  const service = read('src/services/feedback.ts')
+  // 写入是数组，读取必须接受数组；只接受对象会让 loadFeedback 恒为空
+  assert.ok(service.includes('Taro.setStorageSync(FEEDBACK_STORAGE_KEY, sorted)'), '镜像写入为数组')
+  assert.ok(service.includes('Array.isArray(raw)\n      ? (raw as FeedbackItem[])'), '镜像读取未兼容数组格式')
+  const help = read('src/pages/help/index.tsx')
+  assert.ok(help.includes('void refreshFeedback().then(setHistory)'), '进入帮助页未自动同步云端历史')
+})
+
+test('管理端提供待处理角标与静默轮询，开发者可感知新反馈', () => {
+  const api = read('src/services/admin.api.ts')
+  assert.ok(api.includes('export async function fetchPendingFeedbackCount'), '缺少待处理数量查询')
+  assert.ok(api.includes("status: 'pending'") && api.includes('limit: 1'), '角标查询未走轻量过滤')
+  const home = read('src/pages/admin/home/index.tsx')
+  assert.ok(home.includes('fetchPendingFeedbackCount'), '管理台首页未拉取待处理数量')
+  assert.ok(home.includes('useDidShow'), '后台切回未刷新角标')
+  assert.ok(home.includes('styles.badge'), '反馈管理入口缺少角标')
+  const feedback = read('src/pages/admin/feedback/index.tsx')
+  assert.ok(feedback.includes('setInterval(() => void load(true), 30000)'), '反馈页缺少静默轮询')
+  assert.ok(feedback.includes('silent = false'), '轮询未与手动刷新区分')
+})
+
+test('云函数落库后输出结构化日志并支持群机器人通知', () => {
+  const action = read('cloudfunctions/admin/actions/feedback.js')
+  assert.ok(action.includes("require('./webhook')"), '未接入群机器人模块')
+  assert.ok(action.includes('[FEEDBACK][NEW]'), '缺少可检索的新反馈结构化日志')
+  assert.ok(action.includes('openidTail'), '日志未做 openid 脱敏')
+  assert.ok(action.includes('webhookActions.notifyWebhook'), '落库后未触发群通知')
+  const webhook = read('cloudfunctions/admin/actions/webhook.js')
+  assert.ok(webhook.includes('FEEDBACK_WEBHOOK_URL'), '缺少 Webhook 地址配置')
+  assert.ok(webhook.includes("msgtype: 'text'") && webhook.includes("msg_type: 'text'"), '未兼容企业微信与飞书')
+})
+
 test('收藏/历史/专题索引保留且有明确摘要说明', () => {
   const services = read('src/mock/design-data.ts')
   assert.ok(services.includes('我的收藏'), '缺少收藏入口')

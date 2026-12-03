@@ -45,9 +45,12 @@ function AdminFeedbackContent() {
   const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
 
-  /** 拉取反馈列表：筛选条件变化或保存后刷新 */
-  const load = useCallback(async () => {
-    setLoading(true)
+  /**
+   * 拉取反馈列表：筛选变化、保存后或轮询时刷新。
+   * @param silent - 轮询时为 true，不切换 loading 态、不覆盖已有错误提示，避免列表闪烁
+   */
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true)
     try {
       const result = await fetchFeedbackList({
         status: statusFilter || undefined,
@@ -59,14 +62,18 @@ function AdminFeedbackContent() {
       const fileIds = result.items.flatMap((item) => item.images ?? [])
       setImageUrls(await resolveFeedbackImageUrls(fileIds))
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : '加载反馈失败，请重试')
+      // 轮询失败静默跳过，用户手动刷新时再给出可理解提示
+      if (!silent) setMessage(error instanceof Error ? error.message : '加载反馈失败，请重试')
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }, [statusFilter, categoryFilter])
 
   useEffect(() => {
     void load()
+    // 前台停留时每 30 秒静默刷新，让开发者无需手动点刷新即可发现新反馈。
+    const timer = setInterval(() => void load(true), 30000)
+    return () => clearInterval(timer)
   }, [load])
 
   /** 统计各状态数量，用于概览 */
@@ -126,7 +133,10 @@ function AdminFeedbackContent() {
       </View>
 
       <View className={styles.section}>
-        <Text className={styles.sectionTitle}>筛选</Text>
+        <View className={styles.sectionHead}>
+          <Text className={styles.sectionTitle}>筛选</Text>
+          <View className={styles.button} onClick={() => void load()}>{loading ? '加载中…' : '刷新列表'}</View>
+        </View>
         <View className={styles.filterRow}>
           <View className={styles.filterGroup}>
             <Text className={styles.filterLabel}>状态</Text>
@@ -169,7 +179,6 @@ function AdminFeedbackContent() {
             </View>
           </View>
         </View>
-        <View className={styles.button} onClick={() => void load()}>{loading ? '加载中…' : '刷新列表'}</View>
       </View>
 
       {items.length === 0 && !loading ? (

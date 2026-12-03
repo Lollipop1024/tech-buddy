@@ -128,12 +128,20 @@ function toFeedbackItem(raw: FeedbackItem | CloudFeedback, source: 'cloud' | 'lo
   }
 }
 
-/** 读取并校验本机镜像；坏数据按空列表处理 */
+/**
+ * 读取并校验本机镜像；坏数据按空列表处理。
+ * 当前镜像格式是按时间倒序的数组（writeMirror 写入）；早期版本曾按 id 索引存对象，
+ * 这里两种格式都归一化，避免「写入后历史仍为空」的读写格式矛盾。
+ */
 function readMirror(): FeedbackItem[] {
   try {
     const raw = Taro.getStorageSync(FEEDBACK_STORAGE_KEY) as unknown
-    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return []
-    return Object.values(raw as Record<string, FeedbackItem>)
+    const items: FeedbackItem[] = Array.isArray(raw)
+      ? (raw as FeedbackItem[])
+      : typeof raw === 'object' && raw !== null
+        ? Object.values(raw as Record<string, FeedbackItem>)
+        : []
+    return items
       .filter((item) => typeof item.id === 'string' && typeof item.createdAt === 'number')
       .map((item) => toFeedbackItem(item, item.source === 'local' ? 'local' : 'cloud'))
       .slice()

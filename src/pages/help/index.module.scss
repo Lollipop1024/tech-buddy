@@ -168,7 +168,11 @@
 }
 
 .textarea {
+  // 小程序原生 textarea 的 width:100% 默认不含 padding/border，
+  // 叠加后右侧会溢出屏幕；显式 border-box 锁住内容宽度。
+  box-sizing: border-box;
   width: 100%;
+  max-width: 100%;
   min-height: 96px;
   padding: 12px;
   border: 1px solid var(--border, #e5e7eb);
@@ -180,7 +184,9 @@
 }
 
 .input {
+  box-sizing: border-box;
   width: 100%;
+  max-width: 100%;
   height: 40px;
   padding: 0 12px;
   border: 1px solid var(--border, #e5e7eb);

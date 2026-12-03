@@ -99,6 +99,10 @@ export default function EntryPage() {
           <View className={styles.layout}>
             <View className={styles.content}>
               <View className={styles.card}>
+                {/* 题号徽标：明确当前题是本章第几题，与阅读进度分开呈现，避免混淆 */}
+                {neighborPosition > 0 && neighborTotal > 0 ? (
+                  <Text className={styles.entryIndex}>本章第 {neighborPosition} 题 / 共 {neighborTotal} 题</Text>
+                ) : null}
                 {/* 标题独占整行：长题目不再被右侧按钮挤压换行；操作按钮移至元信息下方单独一行 */}
                 <Text className={styles.title}>{displayTitle(entry.title)}</Text>
                 <View className={styles.meta}>

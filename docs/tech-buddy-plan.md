@@ -67,11 +67,10 @@ Tech Buddy 是**面试知识库**，不是刷题/考试系统。产品只做一�
 
 | 路径 | 职责 |
 | --- | --- |
-| `pages/admin/home/index` | 内容总览、整包 JSON 导入/导出 |
-| `pages/admin/categories/index` | 专题分类维护 |
-| `pages/admin/entries/index` | 知识点条目新增/编辑/删除 |
+| `pages/admin/home/index` | 数据集文件批量导入发布（导入即生效）、反馈入口与待处理角标 |
 | `pages/admin/feedback/index` | 用户反馈查看、筛选、状态标记与处理记录 |
-| `pages/admin/settings/index` | 站点介绍与展示设置 |
+
+管理台收敛为「导入发布 + 反馈处理」两个入口。内容唯一事实源是本机 Markdown，经控制台单向解析构建为数据集；手机端不再提供整包 JSON 粘贴、专题/条目编辑、站点设置与一键清空。
 
 TabBar 为自绘四 tab：`首页 / 专题 / 收藏 / 我的`；桌面端隐藏底部 tab，改用顶部横向导航。
 

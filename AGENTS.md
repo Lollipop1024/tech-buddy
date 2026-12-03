@@ -312,7 +312,7 @@ refactor(utils): 抽离格式化函数并补充 JSDoc
 
 ### 16.1 适用范围
 - **管理端**仅在 `src/pages/admin/` 分包中实现，复用同一套 Taro + React 技术栈与设计组件，不再维护独立 Vite 子应用。
-- 管理端职责：查看内容统计、维护专题分类与知识点条目、整包 JSON 导入/导出与发布、用户反馈管理（查看/筛选/状态标记）、站点展示设置。
+- 管理端职责：数据集文件批量导入发布（导入即生效）与用户反馈管理（查看/筛选/状态标记）。内容唯一事实源是本机 Markdown，经控制台单向解析构建；手机端不提供整包 JSON 粘贴、专题/条目编辑、站点设置与一键清空。
 - `cloudfunctions/admin` 是唯一云端入口，提供目录与反馈两组 action：目录侧 `checkAdmin` / `getCatalog` / `getEntries` / `replaceCatalog` / `replaceDirection` / `clearCatalog`；反馈侧公开 `submitFeedback` / `getMyFeedback`，管理端 `getFeedback` / `updateFeedbackStatus`。骨架存 `knowledge_catalog` 单文档，正文按方向分片存 `knowledge_entries`，用户反馈逐条存 `feedback` 集合，不存在条目级集合。`clearCatalog` 为破坏性操作：必须显式 `confirm: true`，管理台入口需二次确认，无论成败都写审计；反馈的读取与处理不在公开白名单内，云函数侧二次鉴权，联系方式仅管理员可见。
 
 ### 16.2 数据与契约边界

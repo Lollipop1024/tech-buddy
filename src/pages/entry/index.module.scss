@@ -60,6 +60,20 @@
   margin-top: 16px;
 }
 
+// 本章题号徽标：琥珀底上的半透明白胶囊，与反馈/收藏按钮同一视觉层级但左对齐，
+// 让用户第一眼就能区分「本章第几题」（位置信息）与进度条上的「已读多少」（阅读状态）。
+.entryIndex {
+  display: inline-block;
+  margin-bottom: 10px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--qa-text, #92400e);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 // 标题独占整行，长题目可完整换行，不再被操作按钮压缩成窄列。
 // 统一走全站 type-page 字阶（22px/700），不再用散装 20px 造成与正文不协调。
 .title {

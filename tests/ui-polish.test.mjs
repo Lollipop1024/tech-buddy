@@ -17,6 +17,35 @@ test('主题注册表与全局样式补齐语义浅底与 Hero 渐变', () => {
   }
 })
 
+test('管理台根节点继承主题文字色，暗色主题标题不继承 page 硬编码深色', () => {
+  const app = read('src/app.scss')
+  const rootBlock = app.match(/\.admin-root\s*\{([^}]*)\}/)
+  assert.ok(rootBlock && rootBlock[1].includes('color: var(--text)'), 'admin-root 未设置主题文字色')
+  const gate = read('src/components/AdminGate.tsx')
+  assert.ok(gate.includes('admin-root'), 'AdminGate 根节点未挂 admin-root')
+  const admin = read('src/pages/admin/admin.module.scss')
+  assert.ok(/\.title\s*\{[^}]*color: var\(--text/s.test(admin), '管理页主标题未显式使用主题文字色')
+  assert.ok(/\.sectionTitle\s*\{[^}]*color: var\(--text/s.test(admin), '管理页区块标题未显式使用主题文字色')
+})
+
+test('反馈管理列表与筛选区留白，处理记录输入框锁定 border-box 防溢出', () => {
+  const admin = read('src/pages/admin/admin.module.scss')
+  assert.match(admin, /\.feedbackList\s*\{[^}]*margin-top/s, '反馈列表与筛选区缺少间距')
+  assert.ok(!/\.input,/.test(admin), '整包导入输入框样式未清理')
+  assert.match(admin, /\.noteInput\s*\{[^}]*box-sizing: border-box/s, '处理记录输入框未锁 border-box')
+  const help = read('src/pages/help/index.module.scss')
+  assert.match(help, /\.textarea\s*\{[^}]*box-sizing: border-box/s, '问题描述文本框未锁 border-box')
+  assert.match(help, /\.input\s*\{[^}]*box-sizing: border-box/s, '联系方式输入框未锁 border-box')
+})
+
+test('管理台首页只保留批量导入与反馈两个入口', () => {
+  const home = read('src/pages/admin/home/index.tsx')
+  assert.ok(home.includes('批量导入数据包'), '主发布路径入口缺失')
+  assert.ok(home.includes('反馈管理'), '反馈入口缺失')
+  assert.ok(!home.includes('Textarea'), '整包导入文本框未移除')
+  assert.ok(!home.includes('整包导入'), '整包导入未移除')
+})
+
 test('Hero 渐变与主题风格匹配，不写死单一配色', () => {
   const home = read('src/pages/home/index.module.scss')
   assert.ok(home.includes('var(--hero-gradient'), '首页 Hero 未使用主题渐变变量')
@@ -95,9 +124,12 @@ test('问候语语气自然，Hero 保留全部信息并采用现代装饰', () 
 test('主色实心背景统一使用 on-primary 文字色，浅色主色配深字', () => {
   const themes = read('src/theme/themes.ts')
   assert.ok(themes.includes("'--on-primary': string"), '主题契约缺少 on-primary token')
-  // 护眼夜间 / 酷炫夜间主色为浅色，必须配深色字，否则表头与按钮白字看不清
+  // 护眼/酷炫/海洋/暖阳/清新夜间主色为浅色，必须配深色字，否则表头与按钮白字看不清
   const minimalDark = themes.match(/const minimalDark[\s\S]*?'--on-primary': '(#[0-9A-Fa-f]{6})'/)?.[1]
   const coolDark = themes.match(/const coolDark[\s\S]*?'--on-primary': '(#[0-9A-Fa-f]{6})'/)?.[1]
+  const oceanDark = themes.match(/const oceanDark[\s\S]*?'--on-primary': '(#[0-9A-Fa-f]{6})'/)?.[1]
+  const sunsetDark = themes.match(/const sunsetDark[\s\S]*?'--on-primary': '(#[0-9A-Fa-f]{6})'/)?.[1]
+  const freshDark = themes.match(/const freshDark[\s\S]*?'--on-primary': '(#[0-9A-Fa-f]{6})'/)?.[1]
   const brightness = (hex) => {
     const r = parseInt(hex.slice(1, 3), 16)
     const g = parseInt(hex.slice(3, 5), 16)
@@ -106,9 +138,12 @@ test('主色实心背景统一使用 on-primary 文字色，浅色主色配深�
   }
   assert.ok(brightness(minimalDark) < 80, `护眼夜间 on-primary ${minimalDark} 不够深`)
   assert.ok(brightness(coolDark) < 80, `酷炫夜间 on-primary ${coolDark} 不够深`)
+  assert.ok(brightness(oceanDark) < 80, `海洋夜间 on-primary ${oceanDark} 不够深`)
+  assert.ok(brightness(sunsetDark) < 80, `暖阳夜间 on-primary ${sunsetDark} 不够深`)
+  assert.ok(brightness(freshDark) < 80, `清新夜间 on-primary ${freshDark} 不够深`)
 
   const app = read('src/app.scss')
-  assert.equal((app.match(/--on-primary:/g) || []).length, 6, '六套主题未全部声明 on-primary')
+  assert.equal((app.match(/--on-primary:/g) || []).length, 12, '十二套主题未全部声明 on-primary')
   const shared = read('src/styles/interactions.scss')
   assert.ok(shared.includes('color: var(--on-primary, #ffffff)'), '主按钮未使用 on-primary')
   const table = read('src/components/knowledge/AnswerContent.module.scss')

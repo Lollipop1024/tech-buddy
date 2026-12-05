@@ -1,0 +1,188 @@
+// 登录页：单列卡片，移动端优先；按钮层级统一复用 interactions.scss。
+@use '../../styles/interactions.scss' as ui;
+
+.header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 28px 16px 20px;
+}
+
+.headerIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--primary-soft, #eef2ff);
+}
+
+.title {
+  @include ui.type-page;
+}
+
+.subtitle {
+  @include ui.type-meta;
+  text-align: center;
+}
+
+.card {
+  @include ui.surface-card;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.modeTabs {
+  display: flex;
+  gap: 8px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--surface-2, #f9fafb);
+}
+
+.modeTab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--text-sub, #6b7280);
+  @include ui.pressable;
+}
+
+.modeTabActive {
+  background: var(--surface, #ffffff);
+  color: var(--primary, #4f46e5);
+  font-weight: 600;
+  box-shadow: var(--shadow, 0 4rpx 24rpx rgba(31, 41, 55, 0.06));
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.panelTitle {
+  @include ui.type-emphasis;
+}
+
+.fieldLabel {
+  @include ui.type-meta;
+  margin-top: 4px;
+}
+
+.input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 12px;
+  background: var(--surface, #ffffff);
+  color: var(--text, #1f2937);
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+.codeRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.codeInput {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 12px;
+  background: var(--surface, #ffffff);
+  color: var(--text, #1f2937);
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+.codeBtn {
+  @include ui.btn-secondary;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 12px;
+  color: var(--primary, #4f46e5);
+  border-color: var(--primary-soft, #eef2ff);
+}
+
+.primaryBtn {
+  @include ui.btn-primary;
+  width: 100%;
+  margin-top: 8px;
+}
+
+.btnDisabled {
+  opacity: 0.6;
+}
+
+.textBtn {
+  @include ui.btn-link;
+  align-self: center;
+  color: var(--text-sub, #6b7280);
+}
+
+.note {
+  @include ui.type-body;
+  line-height: 1.6;
+}
+
+.loggedTitle {
+  @include ui.type-emphasis;
+}
+
+.loggedAccount {
+  @include ui.type-text;
+}
+
+.devBox {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--primary-soft, #eef2ff);
+}
+
+.devText {
+  font-size: 12px;
+  color: var(--primary, #4f46e5);
+}
+
+.errorBox {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--danger-soft, #fee2e2);
+}
+
+.errorText {
+  font-size: 12px;
+  color: var(--danger, #ef4444);
+  line-height: 1.5;
+}
+
+.footer {
+  margin-top: 18px;
+  padding: 0 4px;
+}
+
+@media (min-width: 1024px) {
+  .card {
+    max-width: 520px;
+    margin: 0 auto;
+  }
+
+  .footer {
+    max-width: 520px;
+    margin: 18px auto 0;
+  }
+}

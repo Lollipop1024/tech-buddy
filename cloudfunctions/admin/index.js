@@ -8,6 +8,7 @@ const cloud = require('wx-server-sdk')
 const catalogActions = require('./actions/catalog')
 const feedbackActions = require('./actions/feedback')
 const userStateActions = require('./actions/user-state')
+const authActions = require('./actions/auth')
 const notifyActions = require('./actions/notify')
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
@@ -57,20 +58,22 @@ function checkAdmin() {
 
 const buildContext = () => ({ cloud, db, actions: { ensureCollections: catalogActions.ensureCollections } })
 
-// 免鉴权白名单：目录只读 + 反馈公开提交/自查 + 用户态同步（按服务端 openid 隔离）；
+// 免鉴权白名单：目录只读 + 反馈公开提交/自查 + 用户登录 + 用户态同步（按服务端 openid 隔离）；
 // 反馈的读取与处理、目录写入仍限管理员
 const PUBLIC_ACTIONS = new Set([
   'checkAdmin', 'getCatalog', 'getEntries',
   'submitFeedback', 'getMyFeedback',
-  'getUserState', 'saveUserState'
+  'getUserState', 'saveUserState',
+  'login', 'sendPhoneCode', 'loginByPhone'
 ])
 
-// 高频只读与用户态写入不应触发管理员 openid 探测审计，避免审计表被流量污染；
+// 高频只读、登录与用户态写入不应触发管理员 openid 探测审计，避免审计表被流量污染；
 // 管理员身份探测仍由 checkAdmin 承担，首次配置流程不受影响。
 // getCatalog / getEntries 是每次打开详情页必经的公开 action，写入审计只有成本没有收益。
 const BOOTSTRAP_SKIP_ACTIONS = new Set([
   'getCatalog', 'getEntries',
-  'submitFeedback', 'getMyFeedback', 'getUserState', 'saveUserState'
+  'submitFeedback', 'getMyFeedback', 'getUserState', 'saveUserState',
+  'login', 'sendPhoneCode', 'loginByPhone'
 ])
 
 const ROUTES = {
@@ -85,7 +88,10 @@ const ROUTES = {
   getFeedback: (event, context) => feedbackActions.getFeedback(event, context),
   updateFeedbackStatus: (event, context) => feedbackActions.updateFeedbackStatus(event, context),
   getUserState: (event, context) => userStateActions.getUserState(event, context),
-  saveUserState: (event, context) => userStateActions.saveUserState(event, context)
+  saveUserState: (event, context) => userStateActions.saveUserState(event, context),
+  login: (event, context) => authActions.login(event, context),
+  sendPhoneCode: (event, context) => authActions.sendPhoneCode(event, context),
+  loginByPhone: (event, context) => authActions.loginByPhone(event, context)
 }
 
 // 破坏性 action 清单：成功执行后额外写审计，保证可追溯

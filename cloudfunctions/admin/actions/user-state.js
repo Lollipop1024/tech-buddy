@@ -12,6 +12,8 @@
  */
 
 const COLLECTION = 'user_knowledge_state'
+/** 账户集合：文档存在即代表该 openid 已完成登录（docs/data-model.md §5.3） */
+const USERS_COLLECTION = 'users'
 const SCHEMA_VERSION = '1.1.0'
 const MAX_FAVORITES = 500
 const MAX_HISTORY = 100
@@ -161,12 +163,33 @@ function mergeStates(local, remote) {
 }
 
 /**
+ * 判断服务端身份是否已完成登录：openid 存在且 users 集合有对应账户记录。
+ * 读取动作不抛错，仅返回布尔，供 getUserState 静默回退空态。
+ */
+async function isLoggedIn(context) {
+  const openid = context.cloud.getWXContext().OPENID || ''
+  if (!openid) return false
+  const user = await context.db.collection(USERS_COLLECTION).doc(openid).get().catch(() => ({ data: null }))
+  return Boolean(user.data)
+}
+
+/**
+ * 写入前的同步身份守卫：未登录直接拒绝，不允许把本机数据挂到匿名 openid 下。
+ * @returns {Promise<string>} 服务端 openid
+ */
+async function requireLogin(context) {
+  const openid = context.cloud.getWXContext().OPENID || ''
+  if (!openid || !(await isLoggedIn(context))) throw new Error('未登录，暂不可云同步')
+  return openid
+}
+
+/**
  * 读取当前用户云端用户态；未登录或首次使用时返回 null。
  * @returns {Promise<{success:boolean,data:{state:object|null}}>}
  */
 async function getUserState(event, context) {
+  if (!(await isLoggedIn(context))) return { success: true, data: { state: null } }
   const openid = context.cloud.getWXContext().OPENID || ''
-  if (!openid) return { success: true, data: { state: null } }
   const res = await context.db.collection(COLLECTION).doc(openid).get().catch(() => ({ data: null }))
   if (!res.data) return { success: true, data: { state: null } }
   return { success: true, data: { state: normalizeState(res.data.state || res.data) } }
@@ -178,8 +201,7 @@ async function getUserState(event, context) {
  * @returns {Promise<{success:boolean,data:{state:object}}>}
  */
 async function saveUserState(event, context) {
-  const openid = context.cloud.getWXContext().OPENID || ''
-  if (!openid) throw new Error('未登录，暂不可云同步')
+  const openid = await requireLogin(context)
   const local = normalizeState(event.state)
   await context.actions.ensureCollections(context.db, [COLLECTION])
   const collection = context.db.collection(COLLECTION)
@@ -200,5 +222,8 @@ module.exports = {
   saveUserState,
   normalizeState,
   mergeStates,
-  COLLECTION
+  isLoggedIn,
+  requireLogin,
+  COLLECTION,
+  USERS_COLLECTION
 }

@@ -150,6 +150,15 @@ export const goHelp = (): void => {
   void Taro.navigateTo({ url: '/pages/help/index' })
 }
 
+/**
+ * 进入登录页（微信授权 / 手机号验证码）。
+ * 用 navigateTo 保留来源页面，登录成功后 navigateBack 即可回到原处；
+ * 若栈深已达上限导致跳转失败，登录页仍可从「我的」入口再次进入。
+ */
+export const goLogin = (): void => {
+  void Taro.navigateTo({ url: '/pages/login/index' })
+}
+
 /** 进入管理台首页 */
 export const goAdminHome = (): void => {
   void Taro.navigateTo({ url: '/pages/admin/home/index' })

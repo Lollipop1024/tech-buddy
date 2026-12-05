@@ -20,19 +20,17 @@ import {
 import type { SyncMeta, SyncResult } from '@/services/sync'
 import { isAutoSyncDue } from '@/utils/sync-meta'
 import { applyRemoteState, setSyncDirtyMarker } from '@/hooks/useKnowledge'
+import { useAuthStore } from './auth'
 
 /** 同步 store 暴露的状态与操作 */
 interface SyncState {
   meta: SyncMeta
   /** 是否正在同步（模块级锁的镜像，供 UI 禁用按钮） */
   isSyncing: boolean
-  /** 是否有可用 openid（由 App 启动探测后设置） */
-  hasIdentity: boolean
   setEnabled: (enabled: boolean) => void
   setInterval: (intervalMs: number) => void
   syncNow: () => Promise<SyncResult>
   checkAutoSync: () => Promise<void>
-  setHasIdentity: (has: boolean) => void
   refresh: () => void
 }
 
@@ -48,13 +46,9 @@ setSyncDirtyMarker(() => {
 export const useSyncStore = create<SyncState>((set, get) => ({
   meta: loadSyncMeta(),
   isSyncing: false,
-  hasIdentity: false,
 
   /** 刷新元数据（页面 onShow 时调用，读取其它实例可能写入的变化） */
   refresh: () => set({ meta: loadSyncMeta() }),
-
-  /** 用户设置 openid 探测结果；无 openid 时禁用自动同步 */
-  setHasIdentity: (hasIdentity) => set({ hasIdentity }),
 
   setEnabled: (enabled) => {
     const meta = setSyncEnabled(loadSyncMeta(), enabled)
@@ -72,7 +66,9 @@ export const useSyncStore = create<SyncState>((set, get) => ({
   syncNow: async () => {
     const blocked = (message: string): SyncResult => ({ success: false, message, state: null })
     if (inFlight) return blocked('同步进行中')
-    if (!get().hasIdentity) return blocked('未登录，暂不可云同步')
+    // 云函数以 users 集合中的账户记录放行写入；客户端提前拦截并给出登录引导，
+    // 本地数据与 dirty 保持不变，登录后首次 syncNow 会完整上传。
+    if (!useAuthStore.getState().user) return blocked('请先登录后再同步')
     inFlight = true
     set({ isSyncing: true })
     try {
@@ -95,7 +91,7 @@ export const useSyncStore = create<SyncState>((set, get) => ({
     if (inFlight) return
     const meta = loadSyncMeta()
     set({ meta })
-    if (!get().hasIdentity) return
+    if (!useAuthStore.getState().user) return
     const due = isAutoSyncDue(meta)
     // 失败重试：由 performSync 写入的 nextSyncAt 承担（失败时已设为退避时间），此处同样按到期判断
     if (!due) return

@@ -8,8 +8,9 @@ import AppShell from '@/components/layout/AppShell'
 import { Skeleton } from '@/components/ui'
 import { MINE_SERVICES } from '@/mock/design-data'
 import { useCatalog, useReadingProgress, useUserLibrary } from '@/hooks/useKnowledge'
-import { goAdminHome, goCategories, goFavorites, goHelp, goTab } from '@/router'
+import { goAdminHome, goCategories, goFavorites, goHelp, goLogin, goTab } from '@/router'
 import { SYNC_INTERVALS } from '@/services/sync'
+import { useAuthStore } from '@/store/auth'
 import { useSyncStore } from '@/store/sync'
 import { useThemeStore } from '@/store/useThemeStore'
 import { useUserStore } from '@/store/user'
@@ -31,7 +32,10 @@ const SYNC_STATUS_VIEW: Record<SyncStatus, { label: string; className: string }>
 /** 我的：用户资料、阅读统计、主题切换与服务入口 */
 export default function Mine() {
   const profile = useUserStore((state) => state.profile)
-  const { theme, mode, resolvedMode, setTheme, setMode } = useThemeStore()
+  const user = useAuthStore((state) => state.user)
+  const logout = useAuthStore((state) => state.logout)
+  const isLoggedIn = Boolean(user)
+  const { theme, mode, resolvedMode, glassEnabled, setTheme, setMode, setGlassEnabled } = useThemeStore()
   const { stats, isLoading } = useCatalog()
   const { favorites, state } = useUserLibrary()
   const { progress } = useReadingProgress()
@@ -41,7 +45,6 @@ export default function Mine() {
   // 数据同步：从 store 读取配置与状态，页面 onShow 刷新以反映其它实例的写入
   const syncMeta = useSyncStore((storeState) => storeState.meta)
   const isSyncing = useSyncStore((storeState) => storeState.isSyncing)
-  const hasIdentity = useSyncStore((storeState) => storeState.hasIdentity)
   const setEnabled = useSyncStore((storeState) => storeState.setEnabled)
   const setIntervalMs = useSyncStore((storeState) => storeState.setInterval)
   const syncNow = useSyncStore((storeState) => storeState.syncNow)
@@ -56,11 +59,30 @@ export default function Mine() {
     refreshSync()
   }, [refreshSync])
 
-  /** 立即同步：调 store 并用 Toast 反馈结果 */
+  /** 立即同步：未登录时改走登录入口，已登录则调 store 并用 Toast 反馈结果 */
   const handleSyncNow = async (): Promise<void> => {
     if (isSyncing) return
+    if (!isLoggedIn) {
+      goLogin()
+      return
+    }
     const result = await syncNow()
     await Taro.showToast({ title: result.message, icon: 'none', duration: 2000 })
+  }
+
+  /** 退出登录：只解除账户绑定，本机收藏与阅读记录原样保留 */
+  const handleLogout = (): void => {
+    Taro.showModal({
+      title: '退出登录',
+      content: '退出后本机数据仍会保留，但不再跨设备同步。',
+      confirmText: '退出',
+      confirmColor: '#EF4444',
+      success: (result) => {
+        if (!result.confirm) return
+        logout()
+        Taro.showToast({ title: '已退出登录', icon: 'none' })
+      }
+    })
   }
 
   /** 整月日历与连续数据均来自本地 dailyReads，不上传云端 */
@@ -104,16 +126,39 @@ export default function Mine() {
 
   return (
     <AppShell active='mine'>
-      <View className={styles.profile}>
+      {/* 资料行：未登录时点击进入登录页；已登录时摘要展示账户身份 */}
+      <View className={styles.profile} onClick={() => { if (!isLoggedIn) goLogin() }}>
         <Image
           className={styles.avatar}
           src={profile.avatar || asset('default_avatar.gif')}
           mode='aspectFill'
         />
         <View className={styles.profileBody}>
-          <Text className={styles.name}>{profile.nickname || '面试备考者'}</Text>
-          <Text className={styles.signature}>{profile.signature || '按专题梳理面试知识点'}</Text>
+          <Text className={styles.name}>
+            {isLoggedIn && user?.nickname ? user.nickname : (profile.nickname || '面试备考者')}
+          </Text>
+          <Text className={styles.signature}>
+            {isLoggedIn
+              ? `${user?.phone ?? '微信账号'} · 已登录${profile.signature ? ` · ${profile.signature}` : ''}`
+              : '未登录 · 点击登录并开启跨设备同步'}
+          </Text>
         </View>
+        <View className={styles.profileBadge}>
+          <ThemeIcon name='circleuser' state={isLoggedIn ? 'active' : 'inactive'} size='sm' />
+        </View>
+      </View>
+
+      {/* 账户状态条：明确告知「本机数据」与「云端账户」的边界，并给出唯一操作入口 */}
+      <View className={styles.accountBar}>
+        <Text className={styles.accountText}>
+          {isLoggedIn ? '账户已绑定，收藏与阅读记录可跨设备同步' : '数据仅保存在本机，登录后自动关联账户'}
+        </Text>
+        <Text
+          className={styles.accountAction}
+          onClick={() => { if (isLoggedIn) handleLogout(); else goLogin() }}
+        >
+          {isLoggedIn ? '退出登录' : '去登录'}
+        </Text>
       </View>
 
       {/* 目录加载中给骨架屏：统计行 + 日历卡占位，避免数字从 0 跳变 */}
@@ -225,6 +270,23 @@ export default function Mine() {
             <Text className={styles.groupHint}>跟随系统时随手机设置自动切换</Text>
           </View>
 
+          {/* 毛玻璃开关：只控制导航层与弹窗遮罩。卡片正文始终实底；引擎不支持模糊时自动回退，开关仍可切换 */}
+          <View className={styles.appearanceGroup}>
+            <Text className={styles.groupLabel}>毛玻璃效果</Text>
+            <View className={styles.glassRow}>
+              <View className={styles.glassCopy}>
+                <Text className={styles.glassRowLabel}>导航栏与弹窗背景模糊</Text>
+                <Text className={styles.groupHint}>卡片与正文始终实底；不支持的设备自动回退实底</Text>
+              </View>
+              <Switch
+                className={styles.glassSwitch}
+                checked={glassEnabled}
+                color='var(--primary, #4f46e5)'
+                onChange={(event) => setGlassEnabled(event.detail.value)}
+              />
+            </View>
+          </View>
+
           {/* 组合预览：直接取当前风格 × 实际模式的变量值渲染样例，所见即所得 */}
           <View className={styles.previewBox}>
             <Text className={styles.previewLabel}>当前组合预览</Text>
@@ -242,7 +304,7 @@ export default function Mine() {
               </View>
             </View>
             <Text className={styles.previewDesc}>
-              {themeLabel} · {resolvedMode === 'dark' ? '夜间' : '日间'}
+              {themeLabel} · {resolvedMode === 'dark' ? '夜间' : '日间'} · 毛玻璃{glassEnabled ? '开' : '关'}
             </Text>
           </View>
         </View>
@@ -260,19 +322,22 @@ export default function Mine() {
           <Text className={styles.sectionHint}>收藏与阅读记录跨设备合并</Text>
         </View>
         <View className={styles.syncCard}>
-          {/* 自动同步开关：无 openid 时禁用并提示 */}
+          {/* 自动同步开关：未登录时禁用，避免产生永远发不出去的同步任务 */}
           <View className={styles.syncRow}>
             <Text className={styles.syncRowLabel}>自动同步</Text>
             <Switch
               className={styles.syncSwitch}
               checked={syncMeta.enabled}
-              disabled={!hasIdentity}
+              disabled={!isLoggedIn}
               color='var(--primary, #4f46e5)'
               onChange={(event) => setEnabled(event.detail.value)}
             />
           </View>
-          {!hasIdentity ? (
-            <Text className={styles.groupHint}>未登录，暂不可云同步；可手动同步仅本机数据</Text>
+          {!isLoggedIn ? (
+            <View className={styles.loginBanner}>
+              <Text className={styles.loginHint}>未登录，暂不可云同步；本机数据会暂存，登录后自动关联账户</Text>
+              <Text className={styles.loginLink} onClick={() => goLogin()}>登录并同步</Text>
+            </View>
           ) : null}
 
           {/* 间隔档位：三档互斥；关闭时灰显但保留选择 */}
@@ -308,12 +373,12 @@ export default function Mine() {
             ) : null}
           </View>
 
-          {/* 立即同步：开关关闭时也可手动触发；进行中或无身份时禁用 */}
+          {/* 立即同步：未登录时作为登录入口（不看开关状态）；同步中禁用 */}
           <View
-            className={`${styles.syncBtn}${isSyncing || !hasIdentity ? ` ${styles.syncBtnDisabled}` : ''}`}
-            onClick={() => { if (hasIdentity && !isSyncing) void handleSyncNow() }}
+            className={`${styles.syncBtn}${isSyncing ? ` ${styles.syncBtnDisabled}` : ''}`}
+            onClick={() => { if (!isSyncing) void handleSyncNow() }}
           >
-            <Text>{isSyncing ? '同步中…' : '立即同步'}</Text>
+            <Text>{isSyncing ? '同步中…' : isLoggedIn ? '立即同步' : '登录后同步'}</Text>
           </View>
         </View>
       </View>

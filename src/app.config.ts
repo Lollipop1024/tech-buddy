@@ -9,7 +9,8 @@ export default defineAppConfig({
     'pages/entry/index',
     'pages/favorites/index',
     'pages/mine/index',
-    'pages/help/index'
+    'pages/help/index',
+    'pages/login/index'
   ],
   subPackages: [
     {

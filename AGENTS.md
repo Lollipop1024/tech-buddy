@@ -313,7 +313,7 @@ refactor(utils): 抽离格式化函数并补充 JSDoc
 ### 16.1 适用范围
 - **管理端**仅在 `src/pages/admin/` 分包中实现，复用同一套 Taro + React 技术栈与设计组件，不再维护独立 Vite 子应用。
 - 管理端职责：数据集文件批量导入发布（导入即生效）与用户反馈管理（查看/筛选/状态标记）。内容唯一事实源是本机 Markdown，经控制台单向解析构建；手机端不提供整包 JSON 粘贴、专题/条目编辑、站点设置与一键清空。
-- `cloudfunctions/admin` 是唯一云端入口，提供目录与反馈两组 action：目录侧 `checkAdmin` / `getCatalog` / `getEntries` / `replaceCatalog` / `replaceDirection` / `clearCatalog`；反馈侧公开 `submitFeedback` / `getMyFeedback`，管理端 `getFeedback` / `updateFeedbackStatus`。骨架存 `knowledge_catalog` 单文档，正文按方向分片存 `knowledge_entries`，用户反馈逐条存 `feedback` 集合，不存在条目级集合。`clearCatalog` 为破坏性操作：必须显式 `confirm: true`，管理台入口需二次确认，无论成败都写审计；反馈的读取与处理不在公开白名单内，云函数侧二次鉴权，联系方式仅管理员可见。
+- `cloudfunctions/admin` 是唯一云端入口，提供目录、反馈与账户三组 action：目录侧 `checkAdmin` / `getCatalog` / `getEntries` / `replaceCatalog` / `replaceDirection` / `clearCatalog`；反馈侧公开 `submitFeedback` / `getMyFeedback`，管理端 `getFeedback` / `updateFeedbackStatus`；账户侧公开 `login` / `sendPhoneCode` / `loginByPhone` / `getUserState` / `saveUserState`（登录与同步契约见 docs/data-model.md §5.3）。骨架存 `knowledge_catalog` 单文档，正文按方向分片存 `knowledge_entries`，用户反馈逐条存 `feedback` 集合，账户存 `users` / `phone_codes` / `phone_bindings`，同步态存 `user_knowledge_state`，不存在条目级集合。`clearCatalog` 为破坏性操作：必须显式 `confirm: true`，管理台入口需二次确认，无论成败都写审计；反馈的读取与处理不在公开白名单内，云函数侧二次鉴权，联系方式仅管理员可见。
 
 ### 16.2 数据与契约边界
 - 内容数据源为 `src/mock/knowledge-catalog.json`（本地种子，结构完整的最小样本）与云端 `knowledge_catalog`（骨架）+ `knowledge_entries`（正文按方向分片），类型契约在 `src/types/knowledge.ts`。
@@ -330,6 +330,7 @@ refactor(utils): 抽离格式化函数并补充 JSDoc
 
 ## 17. 内容解析与发布约定
 
+- 面试题 Markdown 的结构模板、字段顺序、新增题与追问扩展规则统一以 `docs/content-authoring-spec.md` 为准；新增或修改源文档前先读该规范，提交前执行 `npm run content:validate`，新增文件必须 0 警告、修改文件不得增加警告。
 - 源文档正本/派生关系与四方向配置统一登记在 `scripts/sources.json`；参考站 25 类映射放在 `scripts/reference-category-map.json`，只作为可选对齐标签，不作为主分类。禁止把索引或手册当题库直接导入。
 - 主分类是管理员上传时选定的四方向：`frontend / backend / ai / scenario`；解析器可按章节标题自动纠正混装文档中的方向，并在报告中留下警告。关键词匹配统一走 `scripts/keyword-match.mjs`：英文按 token 边界匹配（禁止 `ai` 命中 `chain`），中文按规范化短语匹配，弱证据/平票沿用文件方向；禁止在解析脚本里另写一套 `includes` 匹配。
 - 章节层级来自原文标题（如 `第一部分：Java基础（40-50分钟）`）自动解析，保留 `timeBudget`；解析器不得改写原文 `answer`，也不得生成任何派生讲解。

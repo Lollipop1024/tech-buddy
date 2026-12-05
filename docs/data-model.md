@@ -70,9 +70,27 @@ UserKnowledgeState（本地用户态）
 | `diagrams` | `MermaidDiagram[]` | 可空，构建期预渲染的 Mermaid 图表产物；仅用于加速展示，不改写 `answer` |
 | `highlightedBlocks` | `HighlightedBlock[]` | 可空，构建期预生成的代码高亮产物；仅用于展示，不改写 `answer` |
 
-> **存储位置**：`answer`、`diagrams`、`highlightedBlocks` 在云端只存于 `knowledge_entries` 正文分片，**不写入骨架**（见 §6）。本表描述领域模型本身，骨架与分片的字段归属以 §6 为准。
+> **存储位置**：`answer`、`blocks`、`diagrams`、`highlightedBlocks` 在云端只存于 `knowledge_entries` 正文分片，**不写入骨架**（见 §6）。本表描述领域模型本身，骨架与分片的字段归属以 §6 为准。
 
-**禁止字段**：`kind`、`type`（题型语义）、`options`、`answerKeys`、`score`、`correct` 等任何出题/判分字段。
+**禁止字段**：`kind`、`type`（题型语义）、`options`、`answerKeys`、`score`、`correct` 等任何出题/判分字段。注意 `ContentBlock.type` 是**内容块类型标签**（如 `body` / `followup`），不是题型字段。
+
+### 3.1 ContentBlock（通用内容块）
+
+正文除扁平 `answer` 外，可携带 `blocks` 数组表达语义分区。**解析器只识别 `::: <type> {meta}` 通用容器标记，把 `<type>` 当作不透明字符串，不内嵌任何业务分支**；新增内容类型只需在 `scripts/lib/block-types.mjs` 登记、提供端上渲染器与校验规则，无需改解析器。这是「追加追问无需改解析器」的契约基础。
+
+| 字段 | 类型 | 约束 |
+| --- | --- | --- |
+| `id` | string | 非空，`${type}-${sourceLine}-${body 哈希}`，与标题改动解耦 |
+| `type` | string | 内容块类型标签，不透明；未知类型端上按 `body` 原文回退渲染 |
+| `sourceLine` | number | ≥ 1，原文起始行号，用于溯源 |
+| `meta` | object | 可空，简单字符串/数字/布尔值；属性规则由类型注册表定义 |
+| `body` | string | 该块的受限 Markdown 原文，不含 `:::` 标记行 |
+| `codeStartIndex` | number | ≥ 0，该块之前已出现的代码围栏数；块内第 N 个代码围栏对应 `highlightedBlocks[codeStartIndex + N]` |
+| `diagramStartIndex` | number | ≥ 0，该块之前已出现的 Mermaid 围栏数；语义同上 |
+
+**锚点关系**：`answer` 仍是**完整原文**（各块 `body` 按原文顺序拼接，仅剔除 `:::` 标记行），因此 `diagrams` / `highlightedBlocks` 的全局 `index` 语义不变，构建期按最新 `answer` 生成产物即可自动对齐；`codeStartIndex` / `diagramStartIndex` 只用于端上分块渲染时把块内局部序号换算成全局序号。旧数据无 `blocks` 时端上走原有扁平渲染，行为完全不变。
+
+**追问语义边界**：`followup` 块表达「对主问题的解释性深入补充」，由 `meta.title` 提供追问标题、`body` 写回答原文。它**不是**题目、选项或判分对象，不得引入正确答案、分值、作答状态等题型概念（AGENTS.md §16.3）。已知类型与属性规则见 `scripts/lib/block-types.mjs`；未登记类型在控制台上传时只告警放行，不阻断发布。
 
 `MermaidDiagram`（`diagrams[]` 元素）契约：
 
@@ -109,6 +127,18 @@ UserKnowledgeState（本地用户态）
 当前预渲染器仅覆盖数据集实际使用的 `flowchart` / `graph` 子集（TD/LR 方向、常见节点形状、边标签、`:::class` 样式与 `<br/>` 换行）；不能解析的源码不生成 `diagrams` 项，端上按源码展示。此约束保证渲染逻辑零运行时依赖、主包不引入 Mermaid JS。
 
 正文渲染器支持受限 Markdown：多级标题 `#`~`######`、无序与有序列表（保留原文序号）、`---`/`***`/`___` 分隔线、表格、引用块、行内粗体/行内代码/链接，以及围栏代码块。链接只识别 `http(s)`，点击后复制地址并提示，不内嵌打开外部页面；表格单元格复用行内解析。
+
+**扩展块标记语法**：以独立一行 `::: <type> {meta}` 开始、独立一行 `:::` 结束，包裹的内容作为该块的 `body`。标记行在围栏（ ``` / ~~~ ）内不生效；未闭合的标记在构建报告中告警，并把剩余正文作为一个块保留，不丢内容。无标记的正文整体归入单个 `body` 块。示例：
+
+```md
+**答案：** 负载因子取 0.75 是空间与时间的折中……
+
+::: followup {title="为什么不是 0.5 或 1.0？"}
+取 0.5 时扩容太频繁，取 1.0 时哈希冲突概率上升。
+:::
+```
+
+端上渲染时，`followup` 块显示为可折叠追问卡片（默认收起，点击展开），标题取 `meta.title`，内部 `body` 复用同一套受限 Markdown 渲染；未知 `type` 按 `body` 原文平铺展示。块标记不改写 `answer` 的语义：`answer` 中追问正文仍在原位，旧端上版本按普通段落/标题完整可读。
 
 **代码块高亮采用端上运行时优先**：`AnswerContent` 用 `highlight.js/lib/core` 按需注册 html/xml/js/ts/java/python/sql/json/bash/css，对每个代码块直接运行时高亮为 token（`src/utils/code-highlight.ts`）。构建期 `highlightedBlocks` 仅作端上高亮失败时的兜底，两者都失败才逐字展示源码。这样所有代码块走同一条路径，不受数据集解析/发布/分片同步影响——**同一页面不会出现前几块高亮、后几块不高亮**，`npm run console` 解析发布也不再是高亮生效的前提。
 
@@ -212,7 +242,40 @@ UserKnowledgeState（本地用户态）
 
 **档位切换**：切换间隔立即把 `nextSyncAt` 重置为 `now + 新间隔`，不改 `lastSyncedAt`；关闭开关清空 `nextSyncAt` 但保留 `dirty` 与最后同步时间；重新开启时 `nextSyncAt = now + 当前间隔`，不立即同步。`dirty` 在每次本地写入时置 true，同步成功后置 false。
 
-**异常处理**：网络/云函数失败时保留本机权威态与 `dirty`，状态置 `failed` 并记录中文错误摘要，不阻断阅读；无 openid（未登录）时只本机可用，UI 明示。同步完成后用云端返回的合并态覆盖本机 `app:knowledge-state`（保留 `dirty=false`），使多设备最终一致。
+**异常处理**：网络/云函数失败时保留本机权威态与 `dirty`，状态置 `failed` 并记录中文错误摘要，不阻断阅读；未登录时只本机可用，UI 明示并引导登录。同步完成后用云端返回的合并态覆盖本机 `app:knowledge-state`（保留 `dirty=false`），使多设备最终一致。
+
+### 5.3 用户登录与账户绑定（v1）
+
+同步数据按账户隔离的前提是「先登录」：云端身份只取 `cloud.getWXContext().OPENID`，客户端不传也不信 openid。登录并不改变这个信任模型，只是把「当前微信身份」显式登记为账户，并据此放行用户态读写。
+
+**云端契约**：`admin` 云函数新增三个公开 action（加入 `PUBLIC_ACTIONS` 与 `BOOTSTRAP_SKIP_ACTIONS`）：
+
+| action | 入参 | 出参 | 说明 |
+| --- | --- | --- | --- |
+| `login` | `{ code, nickname? }` | `AuthUser` | 微信授权登录。`code` 来自 `Taro.login()`，仅用于确认授权时序；身份仍取云上下文 openid。`nickname` 可选，来自昵称授权弹窗或手动输入，仅作展示资料并云端归一化（去首尾空白、按 Unicode 码点截断至 20 字），不参与鉴权。openid 缺失或 code 为空返回明确错误 |
+| `sendPhoneCode` | `{ phone }` | `{ expiresIn, resendIn, devCode? }` | 手机号验证码下发。手机号须为大陆 11 位；60s 重发间隔、5 分钟有效、单日 5 次；验证码以 SHA-256 哈希落库，不明文存储 |
+| `loginByPhone` | `{ phone, code }` | `AuthUser` | 验证码登录。校验通过后把手机号绑定到当前 openid，号码已绑其它账户时拒绝，避免跨账户串数据 |
+
+`AuthUser` 出参：`{ openid, phone, phoneBound, loginMethods, nickname, avatar, lastLoginAt }`。`phone` 为脱敏串（`138****8000`），不向客户端暴露完整号码。`nickname` 为微信昵称，未填写时为空串；登录成功后端上把昵称镜像到 `useUserStore.profile`，「我的」页据此展示微信昵称。
+
+**昵称授权交互（两步确认）**：点击「微信授权登录」立即调用 `Taro.getUserProfile({ desc: '用于展示你的微信昵称，便于识别账户' })`，微信弹出官方授权框并在弹窗中展示 `desc` 说明获取内容与用途。授权成功后把真实昵称自动回填到可编辑的 `input type="nickname"`，用户可修改后点击「确认并登录」；用户拒绝、接口不可用或微信返回匿名占位（如「微信用户」）时，同样进入确认步骤，但改为手动输入入口并给出对应中文提示，还可点「重新授权获取昵称」再次弹窗。只有确认昵称后才走 `login` → `syncNow()` → 返回来源页。
+
+**账户写入幂等**：`users` / `phone_codes` / `phone_bindings` 统一用 `doc(_id).set()` 的 upsert 语义写入，不再回退到 `collection.add({ data: { _id } })`。后者在文档已存在时会抛 `-502001 DuplicateWrite`（端上表现为登录页红色错误框），是首次登录偶发失败的根源。`doc().set()` 的 data 不携带 `_id`，由 `doc(id)` 指定主键。
+
+**云端集合**：
+
+| 集合 | 文档 `_id` | 内容 |
+| --- | --- | --- |
+| `users` | openid | 账户记录：`openid`、`phone`、`loginMethods`（`wechat` / `phone`）、`createdAt`、`lastLoginAt` 等。存在即代表已登录 |
+| `phone_codes` | 手机号 | 验证码哈希、过期时间、发送次数、校验尝试次数；校验成功或过期后失效 |
+| `phone_bindings` | 手机号 | `{ openid, boundAt }`，保证一个手机号只绑定一个账户 |
+| `user_knowledge_state` | openid | 见 §5.2；`saveUserState` 现在额外要求 `users` 中存在该 openid，未登录直接拒绝 |
+
+**短信下发**：优先读环境变量 `SMS_WEBHOOK_URL`，以 `POST { phone, code, scene }` 交给任意短信网关；未配置且处于开发态（`NODE_ENV !== 'production'` 或 `ADMIN_DEV_BYPASS=1` 或 `SMS_DEV_MODE=1`）时只在云函数日志打印验证码并在出参返回 `devCode` 供本机联调；生产态既无网关又非开发模式则直接报错，杜绝「点了没收到」的静默失败。
+
+**客户端存储与状态**：`app:auth-state`（`{ schemaVersion, user: AuthUser }`）为登录态唯一持久化键，坏数据归一化后回退未登录。登录成功后同步镜像到 `useUserStore.openid`，使阅读记录的 `ownerKey` 从 `local` 切换为 openid；登出只清登录态，不清 `app:knowledge-state` 与 `app:sync-meta`。
+
+**未登录行为**：本地读写、收藏与阅读进度照常工作并持续标脏；自动同步与「立即同步」不发起云端请求，界面提示「登录后开启跨设备同步」并提供登录入口。登录成功后立即执行一次 `syncNow()`：上传本机完整快照 → 云端按 §5.2 规则合并 → 用合并态覆盖本机，完成本机数据与账户的绑定；同步失败不阻断登录，数据留在本地暂存区由后续触发继续上传。授权失败、验证码错误/过期、请求频繁、网络异常均在登录页就地展示中文提示。
 
 ---
 
@@ -220,7 +283,7 @@ UserKnowledgeState（本地用户态）
 
 云端分两层：**骨架**与**正文**。骨架保存目录结构与条目元信息，正文按方向分片单独保存。
 
-**骨架只保存元信息**：条目在骨架里只有 `id / categoryId / title / summary / tags / order / minutes / updatedAt / source / sourceHash / directionId / sectionId / sectionTitle / timeBudget / referenceCategoryId`。**正文 `answer` 与构建期产物 `diagrams` / `highlightedBlocks` 一律不写入骨架**，只存于 `knowledge_entries` 分片。原因是骨架是 `getCatalog` 的单一返回体：实测构建期 `highlight.json` 达 2MB，灌进骨架会让 `getCatalog` 响应体超过云函数 **1MB 返回上限**（端上表现为 `errCode -501000 EXCEED_MAX_RESPONSE_SIZE`，只能回退本地目录）。瘦身后骨架约 49KB，余量充足。产物在落库前由 `splitAnswersByDirection` 校验形状与体积（非法 svg 地址、重复 index、超限产物直接丢弃，端上按源码降级展示）。
+**骨架只保存元信息**：条目在骨架里只有 `id / categoryId / title / summary / tags / order / minutes / updatedAt / source / sourceHash / directionId / sectionId / sectionTitle / timeBudget / referenceCategoryId`。**正文 `answer`、通用内容块 `blocks` 与构建期产物 `diagrams` / `highlightedBlocks` 一律不写入骨架**，只存于 `knowledge_entries` 分片。原因是骨架是 `getCatalog` 的单一返回体：实测构建期 `highlight.json` 达 2MB，灌进骨架会让 `getCatalog` 响应体超过云函数 **1MB 返回上限**（端上表现为 `errCode -501000 EXCEED_MAX_RESPONSE_SIZE`，只能回退本地目录）。瘦身后骨架约 49KB，余量充足。产物在落库前由 `splitAnswersByDirection` 校验形状与体积（非法 svg 地址、重复 index、超限产物直接丢弃，端上按源码降级展示）。
 
 集合 `knowledge_catalog` 只有一个文档，保存骨架：
 
@@ -244,7 +307,11 @@ UserKnowledgeState（本地用户态）
   "directionId": "ai",
   "entries": {
     "13f4861e1b8b69": {
-      "answer": "**答案：** …",
+      "answer": "**答案：** …\n追问正文…",
+      "blocks": [
+        { "id": "body-3-a1b2", "type": "body", "sourceLine": 3, "body": "**答案：** …", "codeStartIndex": 0, "diagramStartIndex": 0 },
+        { "id": "followup-9-c3d4", "type": "followup", "sourceLine": 9, "meta": { "title": "为什么不是 0.5？" }, "body": "追问正文…", "codeStartIndex": 0, "diagramStartIndex": 0 }
+      ],
       "diagrams": [],
       "highlightedBlocks": []
     }
@@ -283,7 +350,7 @@ UserKnowledgeState（本地用户态）
 1. 保留全部章节（`sections`）与分类（`categories`），保证四方向与章节层级结构完整；
 2. 每个章节只保留 2 条代表性条目（正文最短者），保证列表、详情与上下篇导航链路可走通；
 3. 剔除 `diagrams` 与 `highlightedBlocks`：这两类构建期产物体积占比最高（约 66KB + 409KB），且端上缺失时按源码降级展示，不影响可读性；
-4. 保留条目的 `answer / sourceHash / sectionTitle / directionId / sectionId` 等回溯字段。
+4. 保留条目的 `answer / blocks / sourceHash / sectionTitle / directionId / sectionId` 等回溯字段：通用内容块属于原文语义分区，不是构建期产物，必须随种子保留，否则离线兜底会丢失追问。
 
 瘦身后种子约 166KB，主包 `common.js` 降至约 270KB，主包总体积约 1418KB（上限 2048KB）。`npm run dataset:seed` 只更新种子内已有条目的图表与高亮产物，不会误删未参与本次构建的条目产物。
 

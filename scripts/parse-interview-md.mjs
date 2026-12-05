@@ -7,6 +7,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { checkFileDirection, resolveDirection } from './keyword-match.mjs'
+import { splitContentBlocks } from './lib/content-blocks.mjs'
+import { isKnownBlockType, validateBlockMeta } from './lib/block-types.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
@@ -237,9 +239,25 @@ function parseMarkdown(fileConfig, direction, allDirections, warnings) {
     const endLine = Math.min(nextEntryLine, nextSectionLine + 1)
     const chunkLines = lines.slice(startLine, Math.max(startLine, endLine - 1))
     // 原文逐字保留：代码块、表格、图片、列表等标记交由端上渲染器处理。
-    // 仅去掉正文末尾用于分隔章节的 --- 水平线：它原本属于章节边界，
-    // 边界裁剪后留在题尾会造成「正文以孤立分隔线结束」的视觉噪音。
-    const chunkText = chunkLines.join('\n').trim().replace(/(?:\r?\n)*---\s*$/, '').trim()
+    // splitContentBlocks 只剔除通用的 ::: 标记行，并按围栏顺序算出产物偏移。
+    const { answer: chunkText, blocks } = splitContentBlocks(lines, startLine, startLine + chunkLines.length, {
+      sourcePath: draft.sourcePath,
+      warnings,
+      hashFn: hash
+    })
+    // 块类型告警数据驱动：注册表说不清的类型与属性问题都进解析报告，
+    // 控制台状态区直接展示 warnings，不需要为每种新类型改解析器或告警代码。
+    for (const block of blocks) {
+      const location = `${draft.sourcePath}:${block.sourceLine}`
+      if (!isKnownBlockType(block.type)) {
+        warnings.push(`${location}: 未登记的块类型 ::: ${block.type}，端上将按原文平铺展示`)
+        continue
+      }
+      const validation = validateBlockMeta(block.type, block.meta ?? {})
+      if (!validation.valid) {
+        warnings.push(`${location}: ${block.type} 块属性异常（${validation.errors.join('；')}）`)
+      }
+    }
     const chunkId = `${draft.directionId}-${hash(chunkText).slice(0, 10)}`
     const reference = matchReferenceCategory(`${draft.title} ${draft.section.title} ${chunkText.slice(0, 600)}`)
     const resolvedDirection = allDirections.find((item) => item.id === draft.directionId) || direction
@@ -263,6 +281,7 @@ function parseMarkdown(fileConfig, direction, allDirections, warnings) {
       rawTitle: draft.sourceIndex ? `${draft.sourceIndex} ${draft.title}` : draft.title,
       sourceKind: draft.sourceKind,
       answer: chunkText,
+      blocks,
       tags: [...new Set(tags.filter(Boolean))],
       minutes: estimateMinutes(chunkText),
       updatedAt: draft.updatedAt,

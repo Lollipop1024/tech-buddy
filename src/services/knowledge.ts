@@ -19,6 +19,7 @@ import { callCloud } from './cloud'
 import type {
   CatalogLoadInfo,
   CatalogStats,
+  ContentBlock,
   CategoryView,
   Direction,
   DirectionAnswers,
@@ -65,6 +66,12 @@ const MAX_HIGHLIGHTED_BLOCKS = 50
 const MAX_HIGHLIGHT_TOKENS = 2000
 /** 单块高亮文本总字符上限 */
 const MAX_HIGHLIGHT_TEXT_CHARS = 64 * 1024
+/** 单条最多携带的内容块数；与云函数 catalog.js 同口径 */
+const MAX_CONTENT_BLOCKS = 100
+/** 单个内容块正文字符上限 */
+const MAX_BLOCK_BODY_CHARS = 32 * 1024
+/** 单条所有内容块正文的字符总量上限，防止 blocks 与 answer 重复导致分片膨胀 */
+const MAX_CONTENT_BLOCKS_TOTAL_CHARS = 512 * 1024
 
 /** 目录加载结果：数据与诊断分离，页面可显式提示数据来源 */
 export interface CatalogResult {
@@ -91,6 +98,53 @@ function dateString(value: unknown): string {
 
 function positiveInt(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1
+}
+
+/** 非负整数闸门：内容块的序号与围栏偏移允许 0 */
+function nonNegativeInt(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0
+}
+
+/**
+ * 校验并归一化通用内容块。
+ * 未知 `type` 原样保留（端上按 body 回退渲染），只检查结构形状与体积，
+ * 避免新增内容类型时又要改端上校验逻辑。
+ * @param raw - 未知来源的 blocks 字段，undefined 表示旧数据
+ * @returns 归一化后的块数组；无有效块时返回 undefined
+ */
+function normalizeContentBlocks(raw: unknown): ContentBlock[] | undefined {
+  if (raw === undefined || raw === null) return undefined
+  if (!Array.isArray(raw)) return undefined
+  const blocks: ContentBlock[] = []
+  let totalChars = 0
+  for (const item of raw) {
+    if (blocks.length >= MAX_CONTENT_BLOCKS) break
+    if (!isRecord(item)) continue
+    const type = nonEmptyString(item.type) ? item.type : ''
+    const body = typeof item.body === 'string' ? item.body : ''
+    if (!type || !body || body.length > MAX_BLOCK_BODY_CHARS) continue
+    totalChars += body.length
+    if (totalChars > MAX_CONTENT_BLOCKS_TOTAL_CHARS) break
+    // meta 只保留简单标量，与类型注册表的约束一致，避免嵌套对象进入渲染层。
+    const meta: Record<string, string | number | boolean> | undefined = isRecord(item.meta)
+      ? Object.fromEntries(
+          Object.entries(item.meta).filter(
+            (entry): entry is [string, string | number | boolean] =>
+              typeof entry[1] === 'string' || typeof entry[1] === 'number' || typeof entry[1] === 'boolean'
+          )
+        )
+      : undefined
+    blocks.push({
+      id: nonEmptyString(item.id) ? item.id : `${type}-${nonNegativeInt(item.sourceLine) ? item.sourceLine : 0}-${body.length}`,
+      type,
+      sourceLine: nonNegativeInt(item.sourceLine) ? item.sourceLine : 0,
+      meta,
+      body,
+      codeStartIndex: nonNegativeInt(item.codeStartIndex) ? item.codeStartIndex : 0,
+      diagramStartIndex: nonNegativeInt(item.diagramStartIndex) ? item.diagramStartIndex : 0
+    })
+  }
+  return blocks.length ? blocks : undefined
 }
 
 const DIRECTION_IDS: DirectionId[] = ['frontend', 'backend', 'ai', 'scenario']
@@ -282,6 +336,7 @@ export function normalizeCatalog(raw: unknown): KnowledgeCatalog {
       title: String(item.title),
       summary: optionalString(item.summary),
       answer: optionalString(item.answer),
+      blocks: normalizeContentBlocks(item.blocks),
       tags: Array.isArray(item.tags) ? item.tags.filter((tag): tag is string => typeof tag === 'string') : [],
       order: Number(item.order),
       minutes: Number(item.minutes),

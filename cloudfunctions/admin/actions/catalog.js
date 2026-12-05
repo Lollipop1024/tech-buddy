@@ -24,6 +24,10 @@ const MAX_HIGHLIGHTED_BLOCKS = 50
 /** 单块 token 上限：与构建期 code-highlight.mjs、端上 knowledge.ts 三处对齐 */
 const MAX_HIGHLIGHT_TOKENS = 2000
 const MAX_HIGHLIGHT_TEXT_CHARS = 64 * 1024
+/** 内容块闸门：与端上 knowledge.ts 同口径，防止扩展内容撑爆正文分片 */
+const MAX_CONTENT_BLOCKS = 100
+const MAX_BLOCK_BODY_CHARS = 32 * 1024
+const MAX_CONTENT_BLOCKS_TOTAL_CHARS = 512 * 1024
 
 const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isNonEmpty = (v) => typeof v === 'string' && v.trim().length > 0
@@ -233,6 +237,48 @@ function validateCatalog(raw) {
 }
 
 /**
+ * 校验并归一化通用内容块。
+ * 与端上 knowledge.ts 的 normalizeContentBlocks 同口径：未知 type 原样保留，
+ * 只检查结构形状与体积，新增内容类型不需要改云端校验。
+ * @param {unknown} raw 客户端传入的 blocks 字段
+ * @returns {Array<object>|undefined} 归一化后的块数组；无有效块时返回 undefined
+ */
+function normalizeContentBlocks(raw) {
+  if (!Array.isArray(raw)) return undefined
+  const blocks = []
+  let totalChars = 0
+  for (const rawBlock of raw) {
+    if (blocks.length >= MAX_CONTENT_BLOCKS) break
+    if (!isObject(rawBlock)) continue
+    const type = isNonEmpty(rawBlock.type) ? rawBlock.type : ''
+    const body = typeof rawBlock.body === 'string' ? rawBlock.body : ''
+    if (!type || !body || body.length > MAX_BLOCK_BODY_CHARS) continue
+    totalChars += body.length
+    if (totalChars > MAX_CONTENT_BLOCKS_TOTAL_CHARS) break
+    const meta = isObject(rawBlock.meta)
+      ? Object.fromEntries(
+          Object.entries(rawBlock.meta).filter(
+            ([, value]) => typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+          )
+        )
+      : undefined
+    const sourceLine = Number.isInteger(rawBlock.sourceLine) && rawBlock.sourceLine >= 0 ? rawBlock.sourceLine : 0
+    const codeStartIndex = Number.isInteger(rawBlock.codeStartIndex) && rawBlock.codeStartIndex >= 0 ? rawBlock.codeStartIndex : 0
+    const diagramStartIndex = Number.isInteger(rawBlock.diagramStartIndex) && rawBlock.diagramStartIndex >= 0 ? rawBlock.diagramStartIndex : 0
+    blocks.push({
+      id: isNonEmpty(rawBlock.id) ? rawBlock.id : `${type}-${sourceLine}-${body.length}`,
+      type,
+      sourceLine,
+      meta,
+      body,
+      codeStartIndex,
+      diagramStartIndex
+    })
+  }
+  return blocks.length ? blocks : undefined
+}
+
+/**
  * 从目录中按方向拆分正文与构建期产物。
  *
  * 产物闸门放在这里而不是 validateCatalog：骨架已不再承载产物（否则 getCatalog
@@ -250,6 +296,8 @@ function splitAnswersByDirection(entries) {
     const highlightedBlocks = normalizeHighlightedBlocks(entry.highlightedBlocks)
     result[directionId][entry.id] = {
       answer: entry.answer,
+      // 通用内容块：追问等扩展内容只存正文分片，不进骨架。
+      blocks: normalizeContentBlocks(entry.blocks),
       // 非法或超限产物在此被丢弃，端上按源码降级展示。
       diagrams,
       highlightedBlocks

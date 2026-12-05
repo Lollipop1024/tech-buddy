@@ -442,6 +442,11 @@ button, input, select { font: inherit; }
 .md-body li { margin: 4px 0 4px 20px; }
 .md-inline-code { padding: 1px 4px; border-radius: 4px; background: var(--primary-soft); color: var(--primary); }
 
+/* 追问折叠卡片：与端上 followup 块一致，默认收起，summary 显示 meta.title */
+.md-followup { margin: 10px 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.md-followup > summary { padding: 8px 10px; background: var(--primary-soft); color: var(--primary); font-weight: 600; cursor: pointer; }
+.md-followup > div { padding: 4px 10px 8px; }
+
 .md-code {
   margin: 10px 0;
   padding: 10px;

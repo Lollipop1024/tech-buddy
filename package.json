@@ -17,6 +17,7 @@
     "lint": "eslint --ext .ts,.tsx --no-error-on-unmatched-pattern src config cloudfunctions tests",
     "test": "node --test tests",
     "parse:entries": "node scripts/parse-interview-md.mjs",
+    "content:validate": "node scripts/validate-content-docs.mjs",
     "dataset:diagrams": "node scripts/render-mermaid.mjs",
     "dataset:highlight": "node scripts/render-highlight.mjs",
     "dataset:seed": "node scripts/render-mermaid.mjs --seed && node scripts/render-highlight.mjs --seed",

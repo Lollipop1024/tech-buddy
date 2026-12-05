@@ -229,3 +229,45 @@
   color: var(--text-sub, #6b7280);
   font-size: 12px;
 }
+
+// 追问折叠卡片：语义上属于解释性补充，视觉上用浅主色标题条与正文分区，
+// 默认收起避免长答案被追问淹没；内部正文复用上方全部段落样式。
+.followup {
+  margin: 14px 0;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface, #ffffff);
+}
+
+.followupHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  background: var(--primary-soft, #eef2ff);
+}
+
+.followupIcon {
+  flex-shrink: 0;
+  color: var(--primary, #4f46e5);
+  font-size: 13px;
+}
+
+.followupTitle {
+  flex: 1;
+  color: var(--primary, #4f46e5);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.followupHint {
+  flex-shrink: 0;
+  color: var(--text-weak, #9ca3af);
+  font-size: 11px;
+}
+
+.followupBody {
+  padding: 4px 14px 12px;
+}

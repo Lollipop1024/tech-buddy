@@ -125,7 +125,8 @@ test('端上正文、图表组件与构建脚本已形成闭环', () => {
   const block = read('src/components/knowledge/MermaidBlock.tsx')
   const build = read('scripts/build-dataset.mjs')
   const page = read('src/pages/entry/index.tsx')
-  assert.match(answer, /diagramIndex: isMermaid \? mermaidIndex\+\+ : undefined/)
+  // 分块渲染时 mermaid 序号要加上块之前的围栏偏移，才能命中按全文序号生成的图表产物。
+  assert.match(answer, /diagramIndex: isMermaid \? diagramOffset \+ mermaidIndex\+\+ : undefined/)
   assert.ok(answer.includes('<MermaidBlock'), '正文未接入图表组件')
   assert.ok(answer.includes('<CodePiece'), '缺少源码降级渲染')
   assert.ok(block.includes('mode=\'widthFix\''), '缺少适配宽度的图表模式')

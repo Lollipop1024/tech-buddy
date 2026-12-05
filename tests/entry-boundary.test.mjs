@@ -25,7 +25,8 @@ test('正文边界取下一题与下一章节较早者，避免吞入后续章�
 })
 
 test('正文末尾清除孤立的章节分隔线', () => {
-  const source = read('scripts/parse-interview-md.mjs')
+  // 块词法已抽到 content-blocks.mjs，题尾清理与 answer 生成同在该模块完成。
+  const source = read('scripts/lib/content-blocks.mjs')
   assert.ok(source.includes("replace(/(?:\\r?\\n)*---\\s*$/, '')"), '未清理题尾分隔线')
 })
 

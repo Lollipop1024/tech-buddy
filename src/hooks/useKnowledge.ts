@@ -216,6 +216,7 @@ export function useEntry(entryId: string, hintedDirectionId?: DirectionId) {
   const [answer, setAnswer] = useState('')
   /** 正文分片携带的构建期产物：骨架可能不含或版本较旧，需与正文一起合并 */
   const [answerArtifacts, setAnswerArtifacts] = useState<{
+    blocks?: KnowledgeEntry['blocks']
     diagrams?: KnowledgeEntry['diagrams']
     highlightedBlocks?: KnowledgeEntry['highlightedBlocks']
   }>({})
@@ -253,6 +254,7 @@ export function useEntry(entryId: string, hintedDirectionId?: DirectionId) {
         // 分片是正文的权威来源：其产物优先于骨架，消除「骨架与分片版本不同步
         // 导致后面代码块高亮失效」的隐患，与管理端 fillAnswers 口径一致。
         setAnswerArtifacts({
+          blocks: payload?.blocks,
           diagrams: payload?.diagrams,
           highlightedBlocks: payload?.highlightedBlocks
         })
@@ -278,6 +280,8 @@ export function useEntry(entryId: string, hintedDirectionId?: DirectionId) {
         ? {
             ...entry,
             answer,
+            // 分片内容块存在时覆盖骨架值；旧数据无 blocks 时保持扁平 answer 渲染路径。
+            blocks: answerArtifacts.blocks ?? entry.blocks,
             // 分片产物存在时覆盖骨架值，确保正文与配套高亮/图表来自同一版本
             diagrams: answerArtifacts.diagrams ?? entry.diagrams,
             highlightedBlocks: answerArtifacts.highlightedBlocks ?? entry.highlightedBlocks

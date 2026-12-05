@@ -5,10 +5,10 @@
  */
 import { Image, ScrollView, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { HIGHLIGHT_RENDERER_VERSION } from '@/types/knowledge'
-import type { HighlightedBlock, MermaidDiagram } from '@/types/knowledge'
+import type { ContentBlock, HighlightedBlock, MermaidDiagram } from '@/types/knowledge'
 import { highlightCode } from '@/utils/code-highlight'
 import MermaidBlock from './MermaidBlock'
 import styles from './AnswerContent.module.scss'
@@ -55,9 +55,13 @@ function isSafeImageSrc(src: string): boolean {
 
 /**
  * 把受限 Markdown 文本切成片段；围栏内逐字保留，表格与图片按结构提取。
- * @param answer - 条目 answer 原文
+ * 分块渲染时传入偏移，把块内局部围栏序号换算成 answer 全文中的全局序号，
+ * 从而继续命中构建期按全局序号生成的 diagrams / highlightedBlocks。
+ * @param answer - 块内受限 Markdown 原文
+ * @param codeOffset - 该块之前已出现的代码围栏数（含 mermaid 占位）
+ * @param diagramOffset - 该块之前已出现的 mermaid 围栏数
  */
-function parseAnswer(answer: string): AnswerPiece[] {
+function parseAnswer(answer: string, codeOffset = 0, diagramOffset = 0): AnswerPiece[] {
   const pieces: AnswerPiece[] = []
   const lines = answer.split(/\r?\n/)
   let codeLines: string[] | null = null
@@ -68,12 +72,12 @@ function parseAnswer(answer: string): AnswerPiece[] {
   // 围栏结束时统一生成片段：mermaid 块与代码高亮产物各自独立编号，与构建期一一对应。
   const pushCodePiece = () => {
     const isMermaid = codeLang.trim().toLowerCase() === 'mermaid'
-    const currentCodeIndex = codeIndex++
+    const currentCodeIndex = codeOffset + codeIndex++
     pieces.push({
       kind: isMermaid ? 'mermaid' : 'code',
       text: codeLines?.join('\n') ?? '',
       lang: codeLang,
-      diagramIndex: isMermaid ? mermaidIndex++ : undefined,
+      diagramIndex: isMermaid ? diagramOffset + mermaidIndex++ : undefined,
       codeIndex: isMermaid ? undefined : currentCodeIndex
     })
   }
@@ -220,6 +224,8 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
 export interface AnswerContentProps {
   /** 条目 answer 原文 */
   answer: string
+  /** 通用内容块；存在时按块类型分发渲染，缺失时按扁平 answer 渲染（旧数据兼容） */
+  blocks?: ContentBlock[]
   /** 构建期 Mermaid 图表产物；缺失时 mermaid 块按源码展示 */
   diagrams?: MermaidDiagram[]
   /** 构建期代码高亮产物；缺失时代码块按源码展示 */
@@ -260,28 +266,20 @@ function CodePiece({ piece, highlighted }: { piece: AnswerPiece; highlighted?: H
   )
 }
 
-/** 按片段类型渲染答案正文 */
-export default function AnswerContent({ answer, diagrams, highlightedBlocks }: AnswerContentProps) {
-  // 解析结果按 answer 缓存，长文 + 多次状态更新时避免重复正则扫描。
-  const pieces = useMemo(() => parseAnswer(answer), [answer])
-  // 图表与高亮产物按 index 建索引，渲染时不再线性查找。
-  const diagramMap = useMemo(
-    () => new Map<number, MermaidDiagram>((diagrams ?? []).map((item) => [item.index, item])),
-    [diagrams]
-  )
-  // 重复 index 保留首个，与 normalizeDiagrams / normalizeHighlightedBlocks 的闸门口径一致；
-  // 直接 new Map(array) 会保留末个，合并数据包出现重复 index 时导致同一块命中错误产物。
-  const highlightMap = useMemo(() => {
-    const map = new Map<number, HighlightedBlock>()
-    for (const item of highlightedBlocks ?? []) {
-      if (!map.has(item.index)) map.set(item.index, item)
-    }
-    return map
-  }, [highlightedBlocks])
+/** 片段渲染所需的产物索引与稳定 key 前缀 */
+interface AnswerPiecesProps {
+  pieces: AnswerPiece[]
+  diagramMap: Map<number, MermaidDiagram>
+  highlightMap: Map<number, HighlightedBlock>
+  keyPrefix: string
+}
+
+/** 按片段类型渲染一组解析后的正文片段；具体样式与 answer 扁平渲染完全共用 */
+function AnswerPieces({ pieces, diagramMap, highlightMap, keyPrefix }: AnswerPiecesProps): ReactNode {
   return (
-    <View className={styles.content}>
+    <>
       {pieces.map((piece, index) => {
-        const key = `${piece.kind}-${index}`
+        const key = `${keyPrefix}-${piece.kind}-${index}`
         switch (piece.kind) {
           case 'heading': {
             const headingClass = (piece.level ?? 2) <= 2 ? styles.heading : styles.subHeading
@@ -367,6 +365,110 @@ export default function AnswerContent({ answer, diagrams, highlightedBlocks }: A
             return <View key={key} className={styles.paragraph}>{renderInline(piece.text, key)}</View>
         }
       })}
+    </>
+  )
+}
+
+/**
+ * 追问块：默认收起的解释性补充，展开后复用同一套受限 Markdown 渲染。
+ * 未知 type 不进入此组件，按正文平铺，保证新增块类型不会丢内容。
+ */
+function FollowupBlock({
+  block,
+  pieces,
+  diagramMap,
+  highlightMap
+}: {
+  block: ContentBlock
+  pieces: AnswerPiece[]
+  diagramMap: Map<number, MermaidDiagram>
+  highlightMap: Map<number, HighlightedBlock>
+}): ReactNode {
+  const [expanded, setExpanded] = useState(false)
+  const rawTitle = block.meta?.title
+  const title = typeof rawTitle === 'string' && rawTitle.trim() ? rawTitle : '追问'
+  return (
+    <View className={styles.followup}>
+      <View className={styles.followupHeader} onClick={() => setExpanded(!expanded)}>
+        <Text className={styles.followupIcon}>{expanded ? '▾' : '▸'}</Text>
+        <Text className={styles.followupTitle}>{title}</Text>
+        <Text className={styles.followupHint}>{expanded ? '收起' : '展开'}</Text>
+      </View>
+      {expanded ? (
+        <View className={styles.followupBody}>
+          <AnswerPieces
+            pieces={pieces}
+            diagramMap={diagramMap}
+            highlightMap={highlightMap}
+            keyPrefix={`followup-${block.id}`}
+          />
+        </View>
+      ) : null}
+    </View>
+  )
+}
+
+/**
+ * 答案正文入口：按块类型分发渲染。
+ *
+ * 有 blocks 时逐块解析，用块记录的围栏偏移命中构建期按全局序号生成的产物；
+ * 无 blocks 时保持原有扁平 answer 渲染路径，旧目录、旧包与本地种子行为不变。
+ */
+export default function AnswerContent({ answer, blocks, diagrams, highlightedBlocks }: AnswerContentProps) {
+  // 图表与高亮产物按 index 建索引，渲染时不再线性查找。
+  const diagramMap = useMemo(
+    () => new Map<number, MermaidDiagram>((diagrams ?? []).map((item) => [item.index, item])),
+    [diagrams]
+  )
+  // 重复 index 保留首个，与 normalizeDiagrams / normalizeHighlightedBlocks 的闸门口径一致；
+  // 直接 new Map(array) 会保留末个，合并数据包出现重复 index 时导致同一块命中错误产物。
+  const highlightMap = useMemo(() => {
+    const map = new Map<number, HighlightedBlock>()
+    for (const item of highlightedBlocks ?? []) {
+      if (!map.has(item.index)) map.set(item.index, item)
+    }
+    return map
+  }, [highlightedBlocks])
+  // 两条路径都用 useMemo 无条件求值，避免 Hooks 规则违规。
+  const flatPieces = useMemo(() => (blocks?.length ? [] : parseAnswer(answer)), [answer, blocks])
+  const blockPieces = useMemo(
+    () => (blocks ?? []).map((block) => parseAnswer(block.body, block.codeStartIndex, block.diagramStartIndex)),
+    [blocks]
+  )
+
+  if (blocks?.length) {
+    return (
+      <View className={styles.content}>
+        {blocks.map((block, index) => {
+          const pieces = blockPieces[index] ?? []
+          if (block.type === 'followup') {
+            return (
+              <FollowupBlock
+                key={block.id || `followup-${index}`}
+                block={block}
+                pieces={pieces}
+                diagramMap={diagramMap}
+                highlightMap={highlightMap}
+              />
+            )
+          }
+          // body 与未登记类型统一按原文平铺：新增内容类型即使端上尚未注册也不会丢内容。
+          return (
+            <AnswerPieces
+              key={block.id || `block-${index}`}
+              pieces={pieces}
+              diagramMap={diagramMap}
+              highlightMap={highlightMap}
+              keyPrefix={`block-${index}`}
+            />
+          )
+        })}
+      </View>
+    )
+  }
+  return (
+    <View className={styles.content}>
+      <AnswerPieces pieces={flatPieces} diagramMap={diagramMap} highlightMap={highlightMap} keyPrefix='flat' />
     </View>
   )
 }

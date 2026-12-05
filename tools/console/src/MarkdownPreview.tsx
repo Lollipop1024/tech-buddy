@@ -112,11 +112,22 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
   return nodes
 }
 
-/** 渲染受限 Markdown 原文 */
-export default function MarkdownPreview({ content }: { content: string }) {
-  return (
-    <div className='md-body'>
-      {parseMarkdown(content).map((piece, index) => {
+/** 内容块：与 src/types/knowledge.ts 的 ContentBlock 同形，控制台只读消费 */
+interface PreviewBlock {
+  id: string
+  type: string
+  body: string
+  meta?: Record<string, string | number | boolean>
+}
+
+/**
+ * 渲染受限 Markdown 原文。
+ * 有 blocks 时按块分发：followup 用 details 折叠，未知类型平铺；
+ * 无 blocks 时保持扁平解析，预览与端上 AnswerContent 的兼容路径一致。
+ */
+export default function MarkdownPreview({ content, blocks }: { content: string; blocks?: PreviewBlock[] }) {
+  const renderPieces = (text: string, prefix: string) =>
+    parseMarkdown(text).map((piece, index) => {
         const key = `${piece.kind}-${index}`
         switch (piece.kind) {
           case 'heading':
@@ -158,7 +169,26 @@ export default function MarkdownPreview({ content }: { content: string }) {
           default:
             return <p key={key}>{renderInline(piece.text, key)}</p>
         }
-      })}
-    </div>
-  )
+      })
+
+  if (blocks?.length) {
+    return (
+      <div className='md-body'>
+        {blocks.map((block, index) => {
+          if (block.type === 'followup') {
+            const rawTitle = block.meta?.title
+            const title = typeof rawTitle === 'string' && rawTitle.trim() ? rawTitle : '追问'
+            return (
+              <details key={block.id || index} className='md-followup'>
+                <summary>{title}</summary>
+                <div>{renderPieces(block.body, `followup-${index}`)}</div>
+              </details>
+            )
+          }
+          return <div key={block.id || index}>{renderPieces(block.body, `block-${index}`)}</div>
+        })}
+      </div>
+    )
+  }
+  return <div className='md-body'>{renderPieces(content, 'flat')}</div>
 }

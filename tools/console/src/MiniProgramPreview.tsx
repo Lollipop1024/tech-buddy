@@ -4,9 +4,17 @@
  */
 import MarkdownPreview from './MarkdownPreview'
 
+interface PreviewBlock {
+  id: string
+  type: string
+  body: string
+  meta?: Record<string, string | number | boolean>
+}
+
 interface MiniProgramPreviewProps {
   title: string
   answer: string
+  blocks?: PreviewBlock[]
   source?: string
   minutes?: number
   tags?: string[]
@@ -17,6 +25,10 @@ export default function MiniProgramPreview(props: MiniProgramPreviewProps) {
   // 预览字段来自本地解析产物，可能缺字段；先收窄为安全值，避免单个字段缺失导致整页白屏。
   const answer = typeof props.answer === 'string' ? props.answer : ''
   const tags = Array.isArray(props.tags) ? props.tags : []
+  // 解析产物的 blocks 可能缺字段或类型不对，收窄为安全值后再交给预览渲染器。
+  const blocks = Array.isArray(props.blocks)
+    ? props.blocks.filter((block) => block && typeof block.id === 'string' && typeof block.type === 'string' && typeof block.body === 'string')
+    : undefined
 
   return (
     <div className='phoneFrame'>
@@ -42,7 +54,7 @@ export default function MiniProgramPreview(props: MiniProgramPreviewProps) {
           </div>
 
           <div className='phoneAnswerCard'>
-            <MarkdownPreview content={answer} />
+            <MarkdownPreview content={answer} blocks={blocks} />
           </div>
         </div>
         <div className='phoneTabbar'>

@@ -94,6 +94,7 @@ interface AppConfig {
 
 interface PreviewDetail extends PreviewItem {
   answer: string
+  blocks?: { id: string; type: string; body: string; meta?: Record<string, string | number | boolean> }[]
   sectionOrder?: number
   timeBudget?: string
   tier?: string
@@ -130,6 +131,7 @@ export default function App() {
   const [detail, setDetail] = useState<PreviewDetail | null>(null)
   const [jobs, setJobs] = useState<Job[]>([])
   const [message, setMessage] = useState('')
+  const [uploadWarnings, setUploadWarnings] = useState<string[]>([])
   const [error, setError] = useState('')
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [configDraft, setConfigDraft] = useState<ConsoleConfig | null>(null)
@@ -219,7 +221,8 @@ export default function App() {
         name: file.name,
         content: await file.text()
       })))
-      const result = await postJson<{ success: boolean; count: number }>('/api/import', { directionId, files: payload })
+      const result = await postJson<{ success: boolean; count: number; blockWarnings?: string[] }>('/api/import', { directionId, files: payload })
+      setUploadWarnings(Array.isArray(result.blockWarnings) ? result.blockWarnings : [])
       notify(`已导入 ${result.count} 个文档`)
       await loadBase()
     } catch (err) {
@@ -363,6 +366,12 @@ export default function App() {
             </label>
             <button className='action' onClick={() => void handleImportPath()}>使用源目录中的勾选文件</button>
           </div>
+          {uploadWarnings.length ? (
+            <details className='details'>
+              <summary>块标记告警（{uploadWarnings.length}）</summary>
+              <ul>{uploadWarnings.slice(0, 20).map((line, index) => <li key={index}>{line}</li>)}</ul>
+            </details>
+          ) : null}
           <div className='fileList'>
             {files.length === 0 ? <div className='empty'>源目录暂无已登记文档</div> : files.map((file) => (
               <label key={file.name} className='fileRow'>
@@ -492,6 +501,7 @@ export default function App() {
             </p>
             <MiniProgramPreview
               answer={detail.answer}
+              blocks={detail.blocks}
               title={detail.title}
               source={detail.source}
               minutes={detail.minutes}

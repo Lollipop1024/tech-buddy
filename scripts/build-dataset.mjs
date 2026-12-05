@@ -73,6 +73,8 @@ function main() {
       title: entry.title,
       summary: summarize(entry.answer),
       answer: entry.answer,
+      // 通用内容块：追问等扩展内容随正文一起打包；旧产物无此字段时保持 undefined。
+      blocks: entry.blocks || undefined,
       tags: entry.tags || [],
       order: nextOrder,
       minutes: entry.minutes,

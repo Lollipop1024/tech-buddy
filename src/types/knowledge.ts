@@ -110,6 +110,35 @@ export interface MermaidDiagram {
 }
 
 /** 知识点条目：标题 + 摘要 + 答案正文，无题型字段 */
+/**
+ * 内容块：条目正文的通用语义分区。
+ *
+ * 解析器只识别 `::: <type> {meta}` 容器标记并把正文切成块，
+ * 不解释 `<type>` 的业务语义；新增内容类型只需在块类型注册表登记
+ * 并提供端上渲染器即可，无需修改解析器。
+ * 追问（followup）是当前唯一预约的扩展类型，语义仍是解释性 prose，
+ * 不引入题型、选项、判分等概念（AGENTS.md §16.3）。
+ */
+export interface ContentBlock {
+  /** 稳定块 ID：`${type}-${sourceLine}-${body 哈希}`，与标题改动解耦 */
+  id: string
+  /** 块类型标签（不透明字符串）；未知类型按 body 原文回退渲染 */
+  type: string
+  /** 原文起始行号（1-based），用于溯源与稳定 ID */
+  sourceLine: number
+  /** 类型相关元数据，由块类型注册表定义；解析器不解释其语义 */
+  meta?: Record<string, string | number | boolean>
+  /** 该块的受限 Markdown 原文（不含 `:::` 标记行） */
+  body: string
+  /**
+   * 该块之前已出现的代码围栏数。
+   * 端上分块渲染时，块内第 N 个代码围栏对应 highlightedBlocks[codeStartIndex + N]。
+   */
+  codeStartIndex: number
+  /** 该块之前已出现的 Mermaid 围栏数；语义同 codeStartIndex */
+  diagramStartIndex: number
+}
+
 export interface KnowledgeEntry {
   /** 目录内唯一 ID */
   id: string
@@ -121,6 +150,8 @@ export interface KnowledgeEntry {
   summary: string
   /** 受限 Markdown 答案正文，见 docs/data-model.md §4；云端骨架中为空串，正文按方向拉取后填充 */
   answer: string
+  /** 通用内容块；与 answer 同属正文分片，骨架中缺省，旧数据缺失时按扁平 answer 渲染 */
+  blocks?: ContentBlock[]
   /** 去重后的短标签 */
   tags: string[]
   /** 同一分类内唯一，决定「序号 + 标题」的展示顺序 */
@@ -156,6 +187,8 @@ export interface KnowledgeEntry {
 export interface EntryAnswerPayload {
   /** 受限 Markdown 答案正文 */
   answer: string
+  /** 通用内容块；缺失时端上按 answer 扁平渲染，保持旧数据兼容 */
+  blocks?: ContentBlock[]
   /** 构建期 Mermaid 图表产物 */
   diagrams?: MermaidDiagram[]
   /** 构建期代码高亮产物 */

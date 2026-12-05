@@ -9,6 +9,8 @@ import path from 'node:path'
 import http from 'node:http'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { parseBlockMarker } from '../../scripts/lib/content-blocks.mjs'
+import { isKnownBlockType, parseBlockMeta, validateBlockMeta } from '../../scripts/lib/block-types.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '../..')
@@ -261,6 +263,37 @@ function createScopedSourcesFile(fileNames) {
   const file = path.join(GEN_DIR, 'parse-scope.json')
   writeJsonFile(file, scoped)
   return { file, selected: selected.map((item) => item.file), missing }
+}
+
+/**
+ * 上传即时校验：扫描 Markdown 里的通用块标记，按注册表报告未知类型与属性问题。
+ * 只读扫描，不改写原文；告警与解析报告同源，管理员在上传后即可发现拼写或属性错误。
+ * @param {string} text - Markdown 原文
+ * @param {string} fileName - 文件名，用于告警定位
+ * @returns {string[]} 中文告警列表
+ */
+function scanBlockMarkers(text, fileName) {
+  const warnings = []
+  let inFence = false
+  const lines = String(text || '').split(/\r?\n/)
+  for (const [index, line] of lines.entries()) {
+    // 围栏内的 ::: 是 Mermaid 样式类或代码内容，不参与块标记扫描。
+    if (/^\s{0,3}(`{3,}|~{3,})/.test(line)) {
+      inFence = !inFence
+      continue
+    }
+    if (inFence) continue
+    const marker = parseBlockMarker(line)
+    if (!marker || marker.isClose) continue
+    const location = `${fileName}:${index + 1}`
+    if (!isKnownBlockType(marker.type)) {
+      warnings.push(`${location}: 未登记的块类型 ::: ${marker.type}，端上将按原文平铺展示`)
+      continue
+    }
+    const validation = validateBlockMeta(marker.type, parseBlockMeta(marker.metaRaw))
+    if (!validation.valid) warnings.push(`${location}: ${marker.type} 块属性异常（${validation.errors.join('；')}）`)
+  }
+  return warnings
 }
 
 /** 启动一个可追踪的子任务；解析成功后自动串联渲染与构建，形成完整产物链路 */
@@ -527,14 +560,17 @@ async function handleApi(req, res, url) {
     const dir = path.join(UPLOAD_DIR, stamp)
     fs.mkdirSync(dir, { recursive: true })
     const names = []
+    const blockWarnings = []
     for (const item of body.files) {
       const name = safeBasename(item?.name)
       if (!name.endsWith('.md')) continue
-      fs.writeFileSync(path.join(dir, name), String(item?.content || ''))
+      const content = String(item?.content || '')
+      fs.writeFileSync(path.join(dir, name), content)
+      blockWarnings.push(...scanBlockMarkers(content, name))
       names.push(name)
     }
     const count = writeConsoleSources(dir, directionId, names)
-    sendJson(res, 200, { success: true, count, sourceDir: dir, directionId })
+    sendJson(res, 200, { success: true, count, sourceDir: dir, directionId, blockWarnings })
     return
   }
 

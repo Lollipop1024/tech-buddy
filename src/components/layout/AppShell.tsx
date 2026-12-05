@@ -6,6 +6,7 @@ import { Input, Text, View } from '@tarojs/components'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import ThemeIcon from '@/components/design/ThemeIcon'
+import { useGlassClass } from '@/hooks/useGlassClass'
 import { useThemeClass } from '@/hooks/useThemeClass'
 import { TAB_KEYS, TAB_LABELS } from '@/mock/design-data'
 import { goCategories, goTab } from '@/router'
@@ -39,8 +40,11 @@ export default function AppShell({ active, children, extra }: AppShellProps) {
   // 主题 class 必须挂在页面级节点：小程序端 App 层的状态更新不会传播到页面，
   // 挂在此处才能由页面自己的 state 驱动 .theme-x.mode 下的 CSS 变量重算。
   const themeClassName = useThemeClass()
+  // 毛玻璃 class 同样挂在页面级节点：小程序端 App 层状态更新不会传播到页面，
+  // 只有此处随用户开关重渲染，后代导航层与弹窗遮罩的玻璃样式才会同步切换。
+  const glassClassName = useGlassClass()
   return (
-    <View className={`${styles.shell} ${themeClassName}`}>
+    <View className={`${styles.shell} ${themeClassName} ${glassClassName}`}>
       {/* 桌面导航：>=1024px 显示，移动端隐藏 */}
       <View className={styles.desktopHeader}>
         <View className={styles.desktopInner}>

@@ -9,7 +9,7 @@ const themesTs = readFileSync(join(root, 'src', 'theme', 'themes.ts'), 'utf8')
 const iconModule = readFileSync(join(root, 'src', 'assets', 'menu-icons.ts'), 'utf8')
 const themeIcon = readFileSync(join(root, 'src', 'components', 'design', 'ThemeIcon.tsx'), 'utf8')
 
-const THEMES = ['cartoon', 'minimal', 'cool', 'ocean', 'sunset', 'fresh']
+const THEMES = ['cartoon', 'minimal', 'cool', 'ocean', 'sand', 'fresh']
 const MODES = ['light', 'dark']
 const STATES = ['active', 'inactive']
 const MENU_ICONS = [

@@ -1,5 +1,7 @@
 // 响应式外壳样式：移动端优先，>=1024px 切换为顶部导航 + 居中宽容器。
 // 视觉基准：ai-agent-interview-prep.html —— 白色 sticky 导航 + 灰阶描边 + 靛蓝选中态。
+@use '../../styles/interactions.scss' as ui;
+
 .shell {
   min-height: 100vh;
   // 固定底栏高度随视口缩放（TabBar 自身用 rpx），固定 80px 在平板
@@ -27,7 +29,8 @@
   z-index: 8;
   display: flex;
   flex-direction: column;
-  background: var(--surface, #ffffff);
+  // 导航层毛玻璃：不支持 backdrop-filter 的引擎回退为原实底。
+  @include ui.glass-surface;
   border-bottom: 1px solid var(--border, #e5e7eb);
 }
 
@@ -95,7 +98,8 @@
     position: sticky;
     top: 0;
     z-index: 9;
-    background: var(--surface, #ffffff);
+    // 桌面导航同样只在覆盖内容时使用毛玻璃，实底降级保持一致。
+    @include ui.glass-surface;
     border-bottom: 1px solid var(--border, #e5e7eb);
   }
 

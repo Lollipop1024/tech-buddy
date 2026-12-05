@@ -8,7 +8,7 @@ const root = path.resolve(import.meta.dirname, '..')
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8')
 const exists = (rel) => fs.existsSync(path.join(root, rel))
 
-const MAIN_PAGES = ['home', 'categories', 'category', 'entry', 'favorites', 'mine', 'help']
+const MAIN_PAGES = ['home', 'categories', 'category', 'entry', 'favorites', 'mine', 'help', 'login']
 const ADMIN_PAGES = ['home', 'feedback']
 
 test('app.config 只注册知识库页面与 admin 分包', () => {
@@ -50,15 +50,16 @@ test('主题 class 挂在页面级组件（小程序端 App 层状态更新不�
   assert.ok(hook.includes('themeClass'), '缺少页面级主题 class Hook')
   assert.ok(shell.includes('useThemeClass()'), 'AppShell 根节点未挂载主题 class')
   assert.ok(
-    /className=\{`\$\{styles\.shell\} \$\{themeClassName\}`\}/.test(shell),
-    'AppShell 根 View 未拼接主题 class'
+    /className=\{`\$\{styles\.shell\} \$\{themeClassName\} \$\{glassClassName\}`\}/.test(shell),
+    'AppShell 根 View 未拼接主题 class 与毛玻璃开关 class'
   )
+  assert.ok(shell.includes('useGlassClass()'), 'AppShell 根节点未挂载毛玻璃开关 class')
   assert.ok(gate.includes('useThemeClass()'), 'AdminGate 根节点未挂载主题 class')
 })
 
 test('路由层只暴露知识库语义导航', () => {
   const router = read('src/router/index.ts')
-  for (const fn of ['goCategories', 'goCategory', 'goEntry', 'goFavorites', 'goHelp', 'goAdminHome']) {
+  for (const fn of ['goCategories', 'goCategory', 'goEntry', 'goFavorites', 'goHelp', 'goLogin', 'goAdminHome']) {
     assert.ok(router.includes(fn), `缺少导航函数 ${fn}`)
   }
   assert.ok(!router.includes('goPractice'), '旧的刷题导航未清理')

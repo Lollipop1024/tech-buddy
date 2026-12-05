@@ -9,7 +9,8 @@
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: rgba(17, 24, 39, 0.48);
+  // 遮罩毛玻璃：模糊页面内容强化模态层级，弹窗面板保持实底确保文字可读。
+  @include ui.glass-overlay;
 }
 
 .dialog {

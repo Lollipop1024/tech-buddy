@@ -60,6 +60,24 @@ test('首页与我的页共用同一日历组件', () => {
   assert.ok(component.includes("variant = 'compact'"), '日历组件缺少默认摘要模式')
 })
 
+test('日历视觉契约：离散热力、周末标识与状态语义均由令牌表达', () => {
+  const component = read('src/components/knowledge/ReadingCalendar.tsx')
+  const styles = read('src/components/knowledge/ReadingCalendar.module.scss')
+
+  for (const name of ['heat0', 'heat1', 'heat2', 'heat3']) {
+    assert.ok(styles.includes(`.${name}`), `日历样式缺少 ${name} 档位`)
+  }
+  for (const token of ['--heat-1', '--heat-2', '--heat-3']) {
+    assert.ok(styles.includes(`var(${token})`), `日历未消费 ${token}`)
+  }
+  assert.ok(!component.includes('opacity:'), '不应再用透明度表达阅读强度')
+  assert.ok(component.includes('isFuture'), '未来日期未与未阅读日期区分')
+  assert.ok(component.includes('isWeekend'), '整月视图缺少周末标识')
+  assert.ok(component.includes('styles.legend'), '整月视图缺少热力图例')
+  assert.ok(styles.includes('prefers-reduced-motion'), '缺少减弱动效适配')
+  assert.ok(styles.includes('font-variant-numeric: tabular-nums'), '日期未使用等宽数字')
+})
+
 test('文档说明版本迁移、时区口径与清空行为', () => {
   const dataModel = read('docs/data-model.md')
   assert.ok(dataModel.includes('dailyReads'), '数据模型未登记日历字段')

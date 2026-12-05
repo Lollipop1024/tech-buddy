@@ -100,6 +100,44 @@
   background: var(--surface, #fff);
 }
 
+/**
+ * 毛玻璃导航层：只给 sticky 头部与底部 TabBar 这类常驻覆盖层使用。
+ * 先写实底再在 @supports 内切换为半透明是刻意顺序：微信小程序 Android X5/XWEB
+ * 与 Skyline 对 backdrop-filter 支持不一致，若直接写半透明，在不支持模糊的引擎上
+ * 会变成「正文透出但没有模糊」，导航文字对比度不可控。
+ */
+@mixin glass-surface {
+  // 关闭态与不支持模糊的引擎共用这条实底声明，保证视觉与性能都不退化。
+  background: var(--surface, #fff);
+
+  // 开关 class 挂在页面级根节点（AppShell / AdminGate），此处用后代选择器命中覆盖层。
+  // 只在用户开启时输出模糊声明，关闭后连合成层都不创建，而不是用 blur(0px) 空转。
+  :global(.glass-on) & {
+    @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      background: var(--glass-tint, rgba(255, 255, 255, 0.84));
+      -webkit-backdrop-filter: blur(var(--glass-blur, 16px));
+      backdrop-filter: blur(var(--glass-blur, 16px));
+    }
+  }
+}
+
+/**
+ * 毛玻璃弹窗遮罩：遮罩原本就是半透明黑，降级路径与改动前完全一致；
+ * 支持模糊时仅叠加 blur，让模态层与页面内容分层。弹窗面板保持 --surface 实底，
+ * 不随遮罩一起玻璃化，避免表单与长描述文字的对比度下降。
+ */
+@mixin glass-overlay {
+  // 无论开关状态如何，遮罩始终保持原有半透明黑；关闭时视觉与改动前逐像素一致。
+  background: var(--glass-overlay, rgba(17, 24, 39, 0.48));
+
+  :global(.glass-on) & {
+    @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      -webkit-backdrop-filter: blur(var(--glass-blur, 16px));
+      backdrop-filter: blur(var(--glass-blur, 16px));
+    }
+  }
+}
+
 // ---------------------------------------------------------------------------
 // 统一字阶：全站只允许以下八档，数值来自 app.scss 的 --fs-* 令牌
 // 辅助 11/12 / 正文 13/14 / 强调 15 / 区块标题 17 / 页面标题 22 / Hero 24

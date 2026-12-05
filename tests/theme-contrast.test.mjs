@@ -16,11 +16,13 @@ const appScss = readFileSync(join(root, 'src', 'app.scss'), 'utf8')
 const designScss = readFileSync(join(root, 'src', 'styles', 'design.scss'), 'utf8')
 const iconScript = readFileSync(join(root, 'scripts', 'generate-menu-icons.mjs'), 'utf8')
 
-const THEMES = ['cartoon', 'minimal', 'cool', 'ocean', 'sunset', 'fresh']
+const THEMES = ['cartoon', 'minimal', 'cool', 'ocean', 'sand', 'fresh']
 const MODES = ['light', 'dark']
 const TEXT_VARS = ['--text', '--text-sub', '--text-weak']
 const BACKGROUNDS = ['--surface', '--bg', '--surface-2']
 const AA_TEXT = 4.5
+/** 图形元素（热力条、状态描边）的非文本对比度门槛 */
+const AA_NON_TEXT = 3
 
 /**
  * 从 themes.ts 的某个主题/模式块中取出全部十六进制令牌。
@@ -113,6 +115,26 @@ test('实心主色按钮的 on-primary 文字达到 4.5:1', () => {
       const vars = themeVars(theme, mode)
       const value = contrast(vars.get('--on-primary'), vars.get('--primary'))
       assert.ok(value >= AA_TEXT, `${theme}/${mode} 的 on-primary 对比度仅 ${value}:1`)
+    }
+  }
+})
+
+test('阅读日历三档热力色逐档增强且对卡片表面达到 3:1', () => {
+  const heatVars = ['--heat-1', '--heat-2', '--heat-3']
+  for (const theme of THEMES) {
+    for (const mode of MODES) {
+      const vars = themeVars(theme, mode)
+      const values = heatVars.map((name) => contrast(vars.get(name), vars.get('--surface')))
+      for (const [index, value] of values.entries()) {
+        assert.ok(
+          value >= AA_NON_TEXT,
+          `${theme}/${mode} 的 ${heatVars[index]} 对 surface 仅 ${value}:1`
+        )
+      }
+      assert.ok(
+        values[0] < values[1] && values[1] < values[2],
+        `${theme}/${mode} 的热力档位未逐档增强：${values.join('/')}`
+      )
     }
   }
 })

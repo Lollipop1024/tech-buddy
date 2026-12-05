@@ -3,7 +3,7 @@
  *
  * 命名规则：mi-<语义名>-<主题>-<模式>-<状态>.svg
  *   · 语义名：home/bookopen/bookmark/circleuser/history/grid/circlehelp/settings/search/circlealert
- *   · 主题：cartoon / minimal / cool / ocean / sunset / fresh；模式：light / dark
+ *   · 主题：cartoon / minimal / cool / ocean / sand / fresh；模式：light / dark
  *   · 状态：active（主题主色）/ inactive（主题弱色，夜间自动提亮）
  *   · 方向图标：mi-dir-<direction>-<主题>-<模式>.svg（单态，取 --dir-* 色）
  *

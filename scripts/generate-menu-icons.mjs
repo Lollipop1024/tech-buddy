@@ -104,13 +104,13 @@ const PALETTE = {
     primary: '#38BDF8', muted: '#7DD3FC',
     dir: { frontend: '#38BDF8', backend: '#34D399', ai: '#A78BFA', scenario: '#FBBF24' }
   },
-  'sunset-light': {
-    primary: '#C2410C', muted: '#C2410C',
-    dir: { frontend: '#C2410C', backend: '#16A34A', ai: '#7C3AED', scenario: '#D97706' }
+  'sand-light': {
+    primary: '#78695C', muted: '#706559',
+    dir: { frontend: '#78695C', backend: '#4F7A63', ai: '#7A6A8F', scenario: '#8A5E2A' }
   },
-  'sunset-dark': {
-    primary: '#FB923C', muted: '#FFCBA0',
-    dir: { frontend: '#FB923C', backend: '#34D399', ai: '#A78BFA', scenario: '#FBBF24' }
+  'sand-dark': {
+    primary: '#D7C3AC', muted: '#B0A291',
+    dir: { frontend: '#D7C3AC', backend: '#7FCBA4', ai: '#C5B4D8', scenario: '#D9B36F' }
   },
   'fresh-light': {
     primary: '#0F766E', muted: '#0F766E',
@@ -129,6 +129,8 @@ function renderSvg(paths, color) {
 }
 
 let count = 0
+/** 本次应当存在的全部文件名；用于清理已移除主题遗留的 SVG */
+const expected = new Set()
 for (const [key, palette] of Object.entries(PALETTE)) {
   const [theme, mode] = key.split('-')
   // 菜单/状态图标：active 取主题主色，inactive 取弱色（夜间自动提亮）
@@ -137,6 +139,7 @@ for (const [key, palette] of Object.entries(PALETTE)) {
       const file = `mi-${name}-${theme}-${mode}-${state}.svg`
       const color = state === 'active' ? palette.primary : palette.muted
       fs.writeFileSync(path.join(targetDir, file), renderSvg(paths, color), 'utf8')
+      expected.add(file)
       count++
     }
   }
@@ -144,8 +147,17 @@ for (const [key, palette] of Object.entries(PALETTE)) {
   for (const [name, paths] of Object.entries(DIRECTION_PATHS)) {
     const file = `mi-dir-${name}-${theme}-${mode}.svg`
     fs.writeFileSync(path.join(targetDir, file), renderSvg(paths, palette.dir[name]), 'utf8')
+    expected.add(file)
     count++
   }
 }
 
-console.log(`[menu-icons] 已生成 ${count} 个图标到 ${path.relative(root, targetDir)}`)
+// 主题被替换/删除后，旧变体若留在资源目录会白占主包体积且可能造成误引用，统一清理。
+let removed = 0
+for (const file of fs.readdirSync(targetDir)) {
+  if (file.startsWith('mi-') && file.endsWith('.svg') && !expected.has(file)) {
+    fs.unlinkSync(path.join(targetDir, file))
+    removed++
+  }
+}
+console.log(`[menu-icons] 已生成 ${count} 个图标到 ${path.relative(root, targetDir)}，清理旧主题残留 ${removed} 个`)

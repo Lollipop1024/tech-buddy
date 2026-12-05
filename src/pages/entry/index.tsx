@@ -153,6 +153,7 @@ export default function EntryPage() {
                 ) : entry.answer ? (
                   <AnswerContent
                     answer={entry.answer}
+                    blocks={entry.blocks}
                     diagrams={entry.diagrams}
                     highlightedBlocks={entry.highlightedBlocks}
                   />

@@ -5,6 +5,7 @@
 // （fallback 取参考手册 ai-agent-interview-prep.html 的取值），随主题/日夜模式联动。
 // ============================================================================
 @use '../../styles/design.scss' as d;
+@use '../../styles/interactions.scss' as ui;
 
 .page {
   min-height: 100vh;
@@ -109,7 +110,8 @@
   right: 0;
   bottom: 0;
   z-index: 10;
-  background-color: var(--surface, #ffffff);
+  // 常驻底栏覆盖滚动内容，启用毛玻璃；不支持的引擎回退为实底。
+  @include ui.glass-surface;
   border-top: d.r(1) solid var(--border, #e5e7eb);
   // 全面屏 Home Indicator 区域不再遮挡 indicator 与文案。
   padding: d.r(10) d.r(8) calc(d.r(8) + env(safe-area-inset-bottom, 0px));

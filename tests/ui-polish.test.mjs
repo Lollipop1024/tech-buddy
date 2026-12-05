@@ -139,11 +139,11 @@ test('问候语语气自然，Hero 保留全部信息并采用现代装饰', () 
 test('主色实心背景统一使用 on-primary 文字色，浅色主色配深字', () => {
   const themes = read('src/theme/themes.ts')
   assert.ok(themes.includes("'--on-primary': string"), '主题契约缺少 on-primary token')
-  // 护眼/酷炫/海洋/暖阳/清新夜间主色为浅色，必须配深色字，否则表头与按钮白字看不清
+  // 护眼/酷炫/海洋/雾砂/清新夜间主色为浅色，必须配深色字，否则表头与按钮白字看不清
   const minimalDark = themes.match(/const minimalDark[\s\S]*?'--on-primary': '(#[0-9A-Fa-f]{6})'/)?.[1]
   const coolDark = themes.match(/const coolDark[\s\S]*?'--on-primary': '(#[0-9A-Fa-f]{6})'/)?.[1]
   const oceanDark = themes.match(/const oceanDark[\s\S]*?'--on-primary': '(#[0-9A-Fa-f]{6})'/)?.[1]
-  const sunsetDark = themes.match(/const sunsetDark[\s\S]*?'--on-primary': '(#[0-9A-Fa-f]{6})'/)?.[1]
+  const sandDark = themes.match(/const sandDark[\s\S]*?'--on-primary': '(#[0-9A-Fa-f]{6})'/)?.[1]
   const freshDark = themes.match(/const freshDark[\s\S]*?'--on-primary': '(#[0-9A-Fa-f]{6})'/)?.[1]
   const brightness = (hex) => {
     const r = parseInt(hex.slice(1, 3), 16)
@@ -154,7 +154,7 @@ test('主色实心背景统一使用 on-primary 文字色，浅色主色配深�
   assert.ok(brightness(minimalDark) < 80, `护眼夜间 on-primary ${minimalDark} 不够深`)
   assert.ok(brightness(coolDark) < 80, `酷炫夜间 on-primary ${coolDark} 不够深`)
   assert.ok(brightness(oceanDark) < 80, `海洋夜间 on-primary ${oceanDark} 不够深`)
-  assert.ok(brightness(sunsetDark) < 80, `暖阳夜间 on-primary ${sunsetDark} 不够深`)
+  assert.ok(brightness(sandDark) < 80, `雾砂夜间 on-primary ${sandDark} 不够深`)
   assert.ok(brightness(freshDark) < 80, `清新夜间 on-primary ${freshDark} 不够深`)
 
   const app = read('src/app.scss')

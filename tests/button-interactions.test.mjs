@@ -14,6 +14,7 @@ const INTERACTIVE_STYLES = [
   'src/pages/category/index.module.scss',
   'src/pages/entry/index.module.scss',
   'src/pages/mine/index.module.scss',
+  'src/pages/login/index.module.scss',
   'src/pages/admin/admin.module.scss',
   'src/components/knowledge/ResumeReadingDialog.module.scss',
   'src/components/knowledge/AnswerContent.module.scss',

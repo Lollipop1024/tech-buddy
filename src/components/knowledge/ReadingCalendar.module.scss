@@ -1,5 +1,5 @@
 // 阅读日历：7 列网格；compact 两行摘要，month 整月视图。
-// 颜色只取主题变量，热力用透明度分级，避免为三主题维护多套色值。
+// 所有颜色只取主题变量：文字强化层级，热力和今天态由专门令牌表达，明暗主题自动适配。
 .calendar {
   width: 100%;
 }
@@ -7,17 +7,19 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px 4px;
+  // 8 基准节奏：列间保留呼吸，行间略宽以分隔热力条
+  column-gap: var(--space-1, 4px);
+  row-gap: var(--space-2, 8px);
 }
 
 // 首页摘要：格子更矮，只放日期与细条，不侵占主内容空间。
 .compact .cell {
-  min-height: 36px;
+  min-height: 40px;
 }
 
 // 我的页整月：格子略高，便于逐日查看。
 .month .cell {
-  min-height: 46px;
+  min-height: 50px;
 }
 
 .cell {
@@ -25,52 +27,140 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  border-radius: 8px;
+  gap: var(--space-1, 4px);
+  border-radius: 10px;
+  // 仅在主题切换或数据刷新时平滑过渡，不制造可点击暗示
+  transition: background-color var(--duration-xs) var(--ease-out),
+    box-shadow var(--duration-xs) var(--ease-out);
 }
 
-// 今天用主色浅底描边，跨主题复用 --primary-soft。
+// 今天：浅底 + 2rpx 主色描边 + 粗体，三重线索避免只靠颜色识别
 .today {
-  background: var(--primary-soft, #eef2ff);
-  box-shadow: inset 0 0 0 1px var(--primary, #4f46e5);
+  background: var(--primary-soft);
+  box-shadow: inset 0 0 0 2rpx var(--primary);
+}
+
+// 周末：仅整月视图标记，用字重补足颜色之外的第二线索
+.label.weekend {
+  font-weight: 600;
 }
 
 .label {
-  font-size: 11px;
+  font-size: var(--fs-body-sm, 13px);
   line-height: 1.2;
-  color: var(--text-sub, #6b7280);
   font-variant-numeric: tabular-nums;
+  transition: color var(--duration-xs) var(--ease-out);
 }
 
+.todayLabel {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.activeLabel {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.idleLabel {
+  color: var(--text-sub);
+  font-weight: 400;
+}
+
+.futureLabel {
+  color: var(--text-weak);
+  font-weight: 400;
+}
+
+// 热力条：默认尺寸，具体颜色由 heat0~3 决定
 .dot {
   width: 70%;
   min-width: 12px;
   height: 6px;
-  border-radius: 3px;
-  background: var(--primary, #4f46e5);
+  border-radius: 999px;
+  transition: background-color var(--duration-xs) var(--ease-out);
 }
 
-// 月初占位：保留格子宽度但不渲染内容，保证周对齐。
+// 未阅读：缩成小圆点，既保留位置又不与有阅读的条形混淆；弱文字色已保证 4.5:1
+.heat0 {
+  width: 6px;
+  min-width: 6px;
+  background: var(--text-weak);
+}
+
+// 三档热力：令牌在十二套主题中均 ≥3:1，且逐档增强
+.heat1 {
+  background: var(--heat-1);
+}
+
+.heat2 {
+  background: var(--heat-2);
+}
+
+.heat3 {
+  background: var(--heat-3);
+}
+
+// 月初占位：与整月格子同高，保证周对齐且不暗示数据
 .blank {
-  min-height: 36px;
+  min-height: 50px;
 }
 
 .weekRow {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
-  margin-bottom: 6px;
+  column-gap: var(--space-1, 4px);
+  margin-bottom: var(--space-2, 8px);
 }
 
 .weekLabel {
   text-align: center;
-  font-size: 11px;
-  color: var(--text-weak, #9ca3af);
+  font-size: var(--fs-meta, 12px);
+  line-height: 1.4;
+  color: var(--text-weak);
+}
+
+.weekLabelWeekend {
+  color: var(--text-sub);
+  font-weight: 700;
+}
+
+// 整月视图图例：让三档热力的含义可学习，避免用户自行猜测
+.legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2, 8px);
+  margin-top: var(--space-3, 12px);
+}
+
+.legendText {
+  font-size: var(--fs-meta, 12px);
+  color: var(--text-weak);
+}
+
+.legendDot {
+  width: 16px;
+  height: 6px;
+  border-radius: 999px;
 }
 
 @media (min-width: 640px) {
   .grid,
   .weekRow {
-    gap: 8px 6px;
+    column-gap: 6px;
+    row-gap: var(--space-2, 8px);
+  }
+
+  .month .cell {
+    min-height: 54px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cell,
+  .label,
+  .dot {
+    transition: none;
   }
 }

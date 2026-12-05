@@ -1,4 +1,4 @@
-// 主题注册表（ui-design-spec.md §3）：3 风格 × 2 模式，均为 CSS 变量取值。
+// 主题注册表（ui-design-spec.md §3）：6 风格 × 2 模式，均为 CSS 变量取值。
 // 视觉基准：《AI Agent 项目面试回答手册》(ai-agent-interview-prep.html) ——
 //   · 品牌色：靛蓝 #4F46E5（primary）→ 紫 #7C3AED（accent，同 hero 渐变终点色）
 //   · 中性色：Tailwind gray 系（bg #FAFAFA / border #E5E7EB / text #1F2937 / sub #6B7280）
@@ -6,7 +6,7 @@
 //   · 卡片：白底 + 1px 灰边 + 大圆角（toc 16px / tech-point 20px）+ 极浅阴影
 // 新增主题只需在此补充一套取值并在 app.scss 增加对应选择器块，组件层无需改动。
 
-export type ThemeName = 'cartoon' | 'minimal' | 'cool' | 'ocean' | 'sunset' | 'fresh'
+export type ThemeName = 'cartoon' | 'minimal' | 'cool' | 'ocean' | 'sand' | 'fresh'
 /** 解析后的实际模式（用于 CSS 变量取值），只有两种 */
 export type ThemeMode = 'light' | 'dark'
 /** 用户可设置的三态选项：在 light/dark 之上增加 system（跟随手机系统） */
@@ -17,10 +17,19 @@ export interface ThemeVars {
   /** 主色实心背景上的文字颜色：深色主色用白字，浅色主色（如护眼夜间）用深色字 */
   '--on-primary': string
   '--primary-soft': string
+  // 阅读日历热力分级：在卡片表面上均 ≥3:1，且按 1→3 逐级加深/提亮
+  '--heat-1': string
+  '--heat-2': string
+  '--heat-3': string
   '--accent': string
   '--bg': string
   '--surface': string
   '--surface-2': string
+  /**
+   * 毛玻璃覆盖层的半透明着色（与 --surface 同色相、透明度 0.84）。
+   * 高不透明度是刻意选择：即使运行环境忽略 backdrop-filter，文字对比度仍接近实底。
+   */
+  '--glass-tint': string
   '--border': string
   '--text': string
   '--text-sub': string
@@ -57,12 +66,14 @@ const baseFont =
 // 卡通主题（默认）：完整对齐参考手册的靛蓝 + 琥珀 + 大圆角卡片体系。
 const cartoonLight: ThemeVars = {
   '--primary': '#4F46E5',
+  '--heat-1': '#7B74EC', '--heat-2': '#645CE8', '--heat-3': '#4F46E5',
   '--on-primary': '#FFFFFF',
   '--primary-soft': '#EEF2FF',
   '--accent': '#7C3AED',
   '--bg': '#FAFAFA',
   '--surface': '#FFFFFF',
   '--surface-2': '#F9FAFB',
+  '--glass-tint': 'rgba(255,255,255,0.84)',
   '--border': '#E5E7EB',
   '--text': '#1F2937',
   '--text-sub': '#6B7280',
@@ -93,6 +104,7 @@ const cartoonLight: ThemeVars = {
 
 const cartoonDark: ThemeVars = {
   '--primary': '#818CF8',
+  '--heat-1': '#6670C6', '--heat-2': '#747EE0', '--heat-3': '#818CF8',
   // 夜间主色是浅靛紫，白字仅 2.98:1；改用深墨蓝字保证实心按钮/表头可读
   '--on-primary': '#151A33',
   '--primary-soft': '#26295B',
@@ -100,6 +112,7 @@ const cartoonDark: ThemeVars = {
   '--bg': '#0F1222',
   '--surface': '#171A2E',
   '--surface-2': '#1F2340',
+  '--glass-tint': 'rgba(23,26,46,0.84)',
   '--border': '#2C3050',
   '--text': '#E8EAF6',
   '--text-sub': '#9AA3C0',
@@ -131,12 +144,14 @@ const cartoonDark: ThemeVars = {
 // 不用纯黑或高对比冷灰：长时间阅读时减少蓝光刺激，与默认靛蓝、品红两套一眼可辨。
 const minimalLight: ThemeVars = {
   '--primary': '#2F6F5E',
+  '--heat-1': '#639386', '--heat-2': '#488071', '--heat-3': '#2F6F5E',
   '--on-primary': '#FFFFFF',
   '--primary-soft': '#E6F2ED',
   '--accent': '#4A8F78',
   '--bg': '#F2F7F4',
   '--surface': '#FFFFFF',
   '--surface-2': '#F7FAF8',
+  '--glass-tint': 'rgba(255,255,255,0.84)',
   '--border': '#DCE9E2',
   '--text': '#1F332B',
   '--text-sub': '#5A7268',
@@ -167,6 +182,7 @@ const minimalLight: ThemeVars = {
 
 const minimalDark: ThemeVars = {
   '--primary': '#7FC4A8',
+  '--heat-1': '#669D86', '--heat-2': '#73B198', '--heat-3': '#7FC4A8',
   // 护眼夜间主色是浅绿，白字对比不足；改用深墨绿字保证实心按钮/表头可读
   '--on-primary': '#121C17',
   '--primary-soft': '#1E332B',
@@ -174,6 +190,7 @@ const minimalDark: ThemeVars = {
   '--bg': '#121C17',
   '--surface': '#1A2821',
   '--surface-2': '#22342B',
+  '--glass-tint': 'rgba(26,40,33,0.84)',
   '--border': '#2E4639',
   '--text': '#E8F2EC',
   '--text-sub': '#A8BDAF',
@@ -205,12 +222,14 @@ const minimalDark: ThemeVars = {
 // 酷炫主题：品红→紫渐变系 —— 品红主色 + 淡紫页面底 + 大圆角，与默认靛蓝形成强对比。
 const coolLight: ThemeVars = {
   '--primary': '#C026D3',
+  '--heat-1': '#D05CDE', '--heat-2': '#C840D8', '--heat-3': '#C026D3',
   '--on-primary': '#FFFFFF',
   '--primary-soft': '#FAE8FF',
   '--accent': '#7C3AED',
   '--bg': '#FBF7FF',
   '--surface': '#FFFFFF',
   '--surface-2': '#F8F3FE',
+  '--glass-tint': 'rgba(255,255,255,0.84)',
   '--border': '#E9DFF7',
   '--text': '#2A1A3A',
   '--text-sub': '#6B5B85',
@@ -241,6 +260,7 @@ const coolLight: ThemeVars = {
 
 const coolDark: ThemeVars = {
   '--primary': '#E879F9',
+  '--heat-1': '#B560C5', '--heat-2': '#D06DE0', '--heat-3': '#E879F9',
   // 酷炫夜间主色是浅品红，同样改用深色字
   '--on-primary': '#1A1020',
   '--primary-soft': '#3B1D47',
@@ -248,6 +268,7 @@ const coolDark: ThemeVars = {
   '--bg': '#130E1C',
   '--surface': '#1D1428',
   '--surface-2': '#271B35',
+  '--glass-tint': 'rgba(29,20,40,0.84)',
   '--border': '#382A48',
   '--text': '#F5EAFE',
   '--text-sub': '#B49CC8',
@@ -278,12 +299,14 @@ const coolDark: ThemeVars = {
 // 海洋蓝：专业冷静的青蓝色系，适合长时间专注阅读；中等圆角 + 轻阴影。
 const oceanLight: ThemeVars = {
   '--primary': '#0369A1',
+  '--heat-1': '#428EB8', '--heat-2': '#217BAC', '--heat-3': '#0369A1',
   '--on-primary': '#FFFFFF',
   '--primary-soft': '#E0F2FE',
   '--accent': '#0891B2',
   '--bg': '#F0F9FF',
   '--surface': '#FFFFFF',
   '--surface-2': '#F0F9FF',
+  '--glass-tint': 'rgba(255,255,255,0.84)',
   '--border': '#BAE6FD',
   '--text': '#0C4A6E',
   '--text-sub': '#075985',
@@ -312,6 +335,7 @@ const oceanLight: ThemeVars = {
 
 const oceanDark: ThemeVars = {
   '--primary': '#38BDF8',
+  '--heat-1': '#2DA0D6', '--heat-2': '#33AFE7', '--heat-3': '#38BDF8',
   // 夜间主色为浅蓝，配深墨蓝字保证实心按钮/表头对比度
   '--on-primary': '#082F49',
   '--primary-soft': '#0C4A6E',
@@ -319,6 +343,7 @@ const oceanDark: ThemeVars = {
   '--bg': '#082F49',
   '--surface': '#0C4A6E',
   '--surface-2': '#075985',
+  '--glass-tint': 'rgba(12,74,110,0.84)',
   '--border': '#155E75',
   '--text': '#E0F2FE',
   '--text-sub': '#BAE6FD',
@@ -345,86 +370,98 @@ const oceanDark: ThemeVars = {
   '--dir-scenario-soft': '#33270E'
 }
 
-// 暖阳橙：温暖活力的橙琥珀色系，适合轻松浏览；大圆角 + 柔和阴影。
-const sunsetLight: ThemeVars = {
-  '--primary': '#C2410C',
+// 雾砂：低饱和暖灰（greige）+ 米纸底 —— 替换原「暖阳」高饱和橙系。
+// 选择依据：阅读类产品宜用中性暖灰主色（设计库 Book & Reading Tracker 的 stone #78716C），
+// 页面底不用纯白而用米纸色，正文用暖炭灰而非纯黑，把正文对比控制在 5~11:1：
+// 既满足 WCAG AA 长文阅读，又避免纯黑白与高饱和色带来的眩光与视觉疲劳。
+// 与已有风格分离：卡通靛蓝 / 护眼豆绿 / 酷炫品红 / 海洋青蓝 / 清新薄荷均为彩色相，
+// 本套是无彩色偏暖的灰调，色相上不重合。
+const sandLight: ThemeVars = {
+  '--primary': '#78695C',
+  '--heat-1': '#A08C77', '--heat-2': '#8A7866', '--heat-3': '#78695C',
   '--on-primary': '#FFFFFF',
-  '--primary-soft': '#FFEDD5',
-  '--accent': '#F59E0B',
-  '--bg': '#FFF7ED',
-  '--surface': '#FFFFFF',
-  '--surface-2': '#FFF7ED',
-  '--border': '#FED7AA',
-  '--text': '#7C2D12',
-  '--text-sub': '#9A3412',
-  '--text-weak': '#C2410C',
-  '--success': '#16A34A',
-  '--warning': '#D97706',
-  '--danger': '#DC2626',
-  '--checkin': '#F59E0B',
-  '--success-soft': '#DCFCE7',
-  '--warning-soft': '#FEF3C7',
-  '--danger-soft': '#FEE2E2',
-  '--hero-gradient': 'linear-gradient(135deg, #C2410C 0%, #F59E0B 100%)',
-  '--radius': '28rpx',
-  '--radius-lg': '36rpx',
-  '--shadow': '0 4rpx 24rpx rgba(194,65,12,0.10)',
+  '--primary-soft': '#EDE2D6',
+  '--accent': '#806A57',
+  '--bg': '#F7F3ED',
+  '--surface': '#FCFAF6',
+  '--surface-2': '#EFEAE2',
+  '--glass-tint': 'rgba(252,250,246,0.84)',
+  '--border': '#E2D9CC',
+  '--text': '#3A342E',
+  '--text-sub': '#655C52',
+  // 弱文字在 bg/surface/surface-2 三种浅底上分别为 5.14/5.45/4.75:1，不低于 AA
+  '--text-weak': '#706559',
+  '--success': '#4F7A63',
+  '--warning': '#9A6B2F',
+  '--danger': '#A8544B',
+  '--checkin': '#78695C',
+  '--success-soft': '#DDE9E1',
+  '--warning-soft': '#F5E9D6',
+  '--danger-soft': '#F7E4E0',
+  '--hero-gradient': 'linear-gradient(135deg, #78695C 0%, #866F5B 100%)',
+  '--radius': '22rpx',
+  '--radius-lg': '30rpx',
+  '--shadow': '0 4rpx 20rpx rgba(90,72,56,0.08)',
   '--font-family': baseFont,
-  '--dir-frontend': '#C2410C',
-  '--dir-frontend-soft': '#FFEDD5',
-  '--dir-backend': '#16A34A',
-  '--dir-backend-soft': '#DCFCE7',
-  '--dir-ai': '#7C3AED',
-  '--dir-ai-soft': '#EDE9FE',
-  '--dir-scenario': '#D97706',
-  '--dir-scenario-soft': '#FEF3C7'
+  '--dir-frontend': '#78695C',
+  '--dir-frontend-soft': '#EDE2D6',
+  '--dir-backend': '#4F7A63',
+  '--dir-backend-soft': '#DDE9E1',
+  '--dir-ai': '#7A6A8F',
+  '--dir-ai-soft': '#EDE8F2',
+  '--dir-scenario': '#8A5E2A',
+  '--dir-scenario-soft': '#F5E9D6'
 }
 
-const sunsetDark: ThemeVars = {
-  '--primary': '#FB923C',
-  // 夜间主色为浅橙，配深棕字保证对比度
-  '--on-primary': '#431407',
-  '--primary-soft': '#7C2D12',
-  '--accent': '#FBBF24',
-  '--bg': '#431407',
-  '--surface': '#7C2D12',
-  '--surface-2': '#9A3412',
-  '--border': '#C2410C',
-  '--text': '#FFF7ED',
-  '--text-sub': '#FFEDD5',
-  // 暖阳夜间次级面偏亮，弱文字提亮到 4.98:1，避免时间戳与元信息糊成一片
-  '--text-weak': '#FFCBA0',
-  '--success': '#34D399',
-  '--warning': '#FBBF24',
-  '--danger': '#F87171',
-  '--checkin': '#FBBF24',
-  '--success-soft': '#0F2E26',
-  '--warning-soft': '#33270E',
-  '--danger-soft': '#450A0A',
-  '--hero-gradient': 'linear-gradient(135deg, #7C2D12 0%, #EA580C 100%)',
-  '--radius': '28rpx',
-  '--radius-lg': '36rpx',
-  '--shadow': '0 8rpx 28rpx rgba(0,0,0,0.30)',
+const sandDark: ThemeVars = {
+  '--primary': '#D7C3AC',
+  '--heat-1': '#8A7866', '--heat-2': '#A9947C', '--heat-3': '#D7C3AC',
+  // 夜间主色为浅砂色，配深暖褐字保证实心按钮与表头可读（9.41:1）
+  '--on-primary': '#2A1F16',
+  '--primary-soft': '#4A3B2E',
+  '--accent': '#E3CDB6',
+  '--bg': '#1F1B17',
+  '--surface': '#2A251F',
+  '--surface-2': '#352F27',
+  '--glass-tint': 'rgba(42,37,31,0.84)',
+  '--border': '#4B4238',
+  '--text': '#F2ECE3',
+  '--text-sub': '#CBC0B3',
+  // 次级面比卡片面更亮，弱文字取暖灰褐，三底对比 6.86/6.09/5.31:1
+  '--text-weak': '#B0A291',
+  '--success': '#7FCBA4',
+  '--warning': '#D9B36F',
+  '--danger': '#D98E86',
+  '--checkin': '#D9B36F',
+  '--success-soft': '#1E332A',
+  '--warning-soft': '#463822',
+  '--danger-soft': '#452622',
+  '--hero-gradient': 'linear-gradient(135deg, #4A3B2E 0%, #78695C 100%)',
+  '--radius': '22rpx',
+  '--radius-lg': '30rpx',
+  '--shadow': '0 8rpx 24rpx rgba(0,0,0,0.28)',
   '--font-family': baseFont,
-  '--dir-frontend': '#FB923C',
-  '--dir-frontend-soft': '#7C2D12',
-  '--dir-backend': '#34D399',
-  '--dir-backend-soft': '#0F2E26',
-  '--dir-ai': '#A78BFA',
-  '--dir-ai-soft': '#2A2350',
-  '--dir-scenario': '#FBBF24',
-  '--dir-scenario-soft': '#33270E'
+  '--dir-frontend': '#D7C3AC',
+  '--dir-frontend-soft': '#4A3B2E',
+  '--dir-backend': '#7FCBA4',
+  '--dir-backend-soft': '#1E332A',
+  '--dir-ai': '#C5B4D8',
+  '--dir-ai-soft': '#3D3446',
+  '--dir-scenario': '#D9B36F',
+  '--dir-scenario-soft': '#463822'
 }
 
 // 小清新：薄荷青绿系，浅底通透、主色沉稳，适合轻松专注；中圆角 + 轻阴影。
 const freshLight: ThemeVars = {
   '--primary': '#0F766E',
+  '--heat-1': '#4B9892', '--heat-2': '#2C867F', '--heat-3': '#0F766E',
   '--on-primary': '#FFFFFF',
   '--primary-soft': '#CCFBF1',
   '--accent': '#14B8A6',
   '--bg': '#F0FDFA',
   '--surface': '#FFFFFF',
   '--surface-2': '#F0FDFA',
+  '--glass-tint': 'rgba(255,255,255,0.84)',
   '--border': '#99F6E4',
   '--text': '#134E4A',
   '--text-sub': '#115E59',
@@ -453,6 +490,7 @@ const freshLight: ThemeVars = {
 
 const freshDark: ThemeVars = {
   '--primary': '#2DD4BF',
+  '--heat-1': '#26B2A2', '--heat-2': '#2AC4B1', '--heat-3': '#2DD4BF',
   // 夜间主色为浅薄荷，配深墨绿字保证对比度
   '--on-primary': '#042F2E',
   '--primary-soft': '#134E4A',
@@ -460,6 +498,7 @@ const freshDark: ThemeVars = {
   '--bg': '#042F2E',
   '--surface': '#134E4A',
   '--surface-2': '#115E59',
+  '--glass-tint': 'rgba(19,78,74,0.84)',
   '--border': '#0F766E',
   '--text': '#F0FDFA',
   '--text-sub': '#CCFBF1',
@@ -491,7 +530,7 @@ export const themes: Record<ThemeName, Record<ThemeMode, ThemeVars>> = {
   minimal: { light: minimalLight, dark: minimalDark },
   cool: { light: coolLight, dark: coolDark },
   ocean: { light: oceanLight, dark: oceanDark },
-  sunset: { light: sunsetLight, dark: sunsetDark },
+  sand: { light: sandLight, dark: sandDark },
   fresh: { light: freshLight, dark: freshDark }
 }
 
@@ -500,7 +539,7 @@ export const THEME_OPTIONS: { name: ThemeName; label: string }[] = [
   { name: 'minimal', label: '护眼' },
   { name: 'cool', label: '酷炫' },
   { name: 'ocean', label: '海洋' },
-  { name: 'sunset', label: '暖阳' },
+  { name: 'sand', label: '雾砂' },
   { name: 'fresh', label: '清新' }
 ]
 

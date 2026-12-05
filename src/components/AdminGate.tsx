@@ -1,6 +1,7 @@
 import { View, Text } from '@tarojs/components'
 import { PropsWithChildren, useEffect } from 'react'
 import { useAdmin } from '@/hooks/useAdmin'
+import { useGlassClass } from '@/hooks/useGlassClass'
 import { useThemeClass } from '@/hooks/useThemeClass'
 import { goHome } from '@/router'
 
@@ -11,6 +12,7 @@ import { goHome } from '@/router'
 export default function AdminGate({ children }: PropsWithChildren) {
   const { isAdmin, loading } = useAdmin()
   const themeClassName = useThemeClass()
+  const glassClassName = useGlassClass()
 
   // 副作用不放在 render 中，避免渲染期导航
   useEffect(() => {
@@ -24,11 +26,11 @@ export default function AdminGate({ children }: PropsWithChildren) {
   // 在暗色管理页上与深色背景对比度不足（见 app.scss 的 .admin-root 说明）。
   if (loading) {
     return (
-      <View className={`admin-root ${themeClassName}`}>
+      <View className={`admin-root ${themeClassName} ${glassClassName}`}>
         <Text>校验权限…</Text>
       </View>
     )
   }
-  if (!isAdmin) return <View className={`admin-root ${themeClassName}`} />
-  return <View className={`admin-root ${themeClassName}`}>{children}</View>
+  if (!isAdmin) return <View className={`admin-root ${themeClassName} ${glassClassName}`} />
+  return <View className={`admin-root ${themeClassName} ${glassClassName}`}>{children}</View>
 }

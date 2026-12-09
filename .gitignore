@@ -19,5 +19,10 @@ scripts/_gen/
 tools/console/dist/
 # CodeBuddy IDE 本地项目数据（非源码）
 .codebuddy/
+# 架构图生成临时工作区与备份
+.archify/
+backup/
+# 与项目无关的根目录临时 HTML
+/*.html
 
 

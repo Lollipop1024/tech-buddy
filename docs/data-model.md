@@ -252,13 +252,13 @@ UserKnowledgeState（本地用户态）
 
 | action | 入参 | 出参 | 说明 |
 | --- | --- | --- | --- |
-| `login` | `{ code, nickname? }` | `AuthUser` | 微信授权登录。`code` 来自 `Taro.login()`，仅用于确认授权时序；身份仍取云上下文 openid。`nickname` 可选，来自昵称授权弹窗或手动输入，仅作展示资料并云端归一化（去首尾空白、按 Unicode 码点截断至 20 字），不参与鉴权。openid 缺失或 code 为空返回明确错误 |
+| `login` | `{ code, nickname?, nicknameConsent? }` | `AuthUser` | 微信授权登录。`code` 来自 `Taro.login()`，仅用于确认授权时序；身份仍取云上下文 openid。`nickname` 来自 `input type="nickname"`（用户点「使用微信昵称」并在微信官方确认弹窗同意后填入，可手动修改），仅作展示资料并云端归一化（去首尾空白、按 Unicode 码点截断至 20 字），不参与鉴权。`nicknameConsent` 表示该次登录用户是否同意提供昵称，仅 `true` 放行跨设备同步；手机号登录路径恒为 `true`（手机号本身即强身份标识）。openid 缺失或 code 为空返回明确错误 |
 | `sendPhoneCode` | `{ phone }` | `{ expiresIn, resendIn, devCode? }` | 手机号验证码下发。手机号须为大陆 11 位；60s 重发间隔、5 分钟有效、单日 5 次；验证码以 SHA-256 哈希落库，不明文存储 |
-| `loginByPhone` | `{ phone, code }` | `AuthUser` | 验证码登录。校验通过后把手机号绑定到当前 openid，号码已绑其它账户时拒绝，避免跨账户串数据 |
+| `loginByPhone` | `{ phone, code }` | `AuthUser` | 验证码登录。校验通过后把手机号绑定到当前 openid，号码已绑其它账户时拒绝，避免跨账户串数据；该路径视为已具备同步资格 |
 
-`AuthUser` 出参：`{ openid, phone, phoneBound, loginMethods, nickname, avatar, lastLoginAt }`。`phone` 为脱敏串（`138****8000`），不向客户端暴露完整号码。`nickname` 为微信昵称，未填写时为空串；登录成功后端上把昵称镜像到 `useUserStore.profile`，「我的」页据此展示微信昵称。
+`AuthUser` 出参：`{ openid, phone, phoneBound, loginMethods, nickname, avatar, nicknameConsent, lastLoginAt }`。`phone` 为脱敏串（`138****8000`），不向客户端暴露完整号码。`nickname` 为微信昵称，未同意时为空串；登录成功后端上把昵称镜像到 `useUserStore.profile`，「我的」页据此展示微信昵称。
 
-**昵称授权交互（两步确认）**：点击「微信授权登录」立即调用 `Taro.getUserProfile({ desc: '用于展示你的微信昵称，便于识别账户' })`，微信弹出官方授权框并在弹窗中展示 `desc` 说明获取内容与用途。授权成功后把真实昵称自动回填到可编辑的 `input type="nickname"`，用户可修改后点击「确认并登录」；用户拒绝、接口不可用或微信返回匿名占位（如「微信用户」）时，同样进入确认步骤，但改为手动输入入口并给出对应中文提示，还可点「重新授权获取昵称」再次弹窗。只有确认昵称后才走 `login` → `syncNow()` → 返回来源页。
+**昵称确认交互（用户主动同意/跳过）**：`getUserProfile` 已被微信回收（仅返回匿名占位「微信用户」，不再弹授权框），因此不再调用。点击「微信授权登录」直接进入确认步骤，页面放 `input type="nickname"`：用户点输入框 → 微信拉起官方「使用微信昵称」入口 → 用户在微信确认弹窗点同意后真昵称回填，可手动修改；点「同意并登录」时以 `nicknameConsent: true` 调 `login`。用户不想提供昵称则点「跳过，仅本机使用」，以 `nicknameConsent: false` 调 `login`，用默认昵称「面试备考者」展示，登录成功但不执行首次 `syncNow()`，后续同步也被客户端与云端双重拦截。昵称/头像由微信控制弹窗，开发者不能自定义其文案。
 
 **账户写入幂等**：`users` / `phone_codes` / `phone_bindings` 统一用 `doc(_id).set()` 的 upsert 语义写入，不再回退到 `collection.add({ data: { _id } })`。后者在文档已存在时会抛 `-502001 DuplicateWrite`（端上表现为登录页红色错误框），是首次登录偶发失败的根源。`doc().set()` 的 data 不携带 `_id`，由 `doc(id)` 指定主键。
 
@@ -266,7 +266,7 @@ UserKnowledgeState（本地用户态）
 
 | 集合 | 文档 `_id` | 内容 |
 | --- | --- | --- |
-| `users` | openid | 账户记录：`openid`、`phone`、`loginMethods`（`wechat` / `phone`）、`createdAt`、`lastLoginAt` 等。存在即代表已登录 |
+| `users` | openid | 账户记录：`openid`、`phone`、`loginMethods`（`wechat` / `phone`）、`nickname`、`nicknameConsent`、`createdAt`、`lastLoginAt` 等。存在即代表已登录；`nicknameConsent` 为 `false` 时该账户仅本机使用，云端同步读写均拒绝 |
 | `phone_codes` | 手机号 | 验证码哈希、过期时间、发送次数、校验尝试次数；校验成功或过期后失效 |
 | `phone_bindings` | 手机号 | `{ openid, boundAt }`，保证一个手机号只绑定一个账户 |
 | `user_knowledge_state` | openid | 见 §5.2；`saveUserState` 现在额外要求 `users` 中存在该 openid，未登录直接拒绝 |
@@ -275,7 +275,7 @@ UserKnowledgeState（本地用户态）
 
 **客户端存储与状态**：`app:auth-state`（`{ schemaVersion, user: AuthUser }`）为登录态唯一持久化键，坏数据归一化后回退未登录。登录成功后同步镜像到 `useUserStore.openid`，使阅读记录的 `ownerKey` 从 `local` 切换为 openid；登出只清登录态，不清 `app:knowledge-state` 与 `app:sync-meta`。
 
-**未登录行为**：本地读写、收藏与阅读进度照常工作并持续标脏；自动同步与「立即同步」不发起云端请求，界面提示「登录后开启跨设备同步」并提供登录入口。登录成功后立即执行一次 `syncNow()`：上传本机完整快照 → 云端按 §5.2 规则合并 → 用合并态覆盖本机，完成本机数据与账户的绑定；同步失败不阻断登录，数据留在本地暂存区由后续触发继续上传。授权失败、验证码错误/过期、请求频繁、网络异常均在登录页就地展示中文提示。
+**未登录与未授权昵称行为**：本地读写、收藏与阅读进度照常工作并持续标脏；自动同步与「立即同步」不发起云端请求，界面提示「登录后开启跨设备同步」并提供登录入口。已登录但 `nicknameConsent === false`（微信登录时跳过昵称）时同样不发起云端请求，提示「请授权昵称后再同步」并给出补授权入口；云端 `getUserState` / `saveUserState` 也以该字段为守卫，防止绕过客户端。手机号登录用户与该字段无关，放行同步。微信登录同意昵称后立即执行一次 `syncNow()`：上传本机完整快照 → 云端按 §5.2 规则合并 → 用合并态覆盖本机，完成本机数据与账户的绑定；同步失败不阻断登录，数据留在本地暂存区由后续触发继续上传。授权失败、验证码错误/过期、请求频繁、网络异常均在登录页就地展示中文提示。
 
 ---
 

@@ -5,35 +5,7 @@
  */
 import Taro from '@tarojs/taro'
 import { callCloud } from './cloud'
-import { normalizeAuthorizedNickname } from '@/utils/auth'
 import type { LoginResult, SendCodeResult } from '@/types/auth'
-
-/** 昵称授权失败原因：用户拒绝 / 平台返回匿名资料 / 接口不可用 */
-export type NicknameAuthFailure = 'denied' | 'anonymous' | 'unavailable'
-
-/** 微信昵称授权结果：成功时带昵称，失败时带原因供页面给出对应提示 */
-export type NicknameAuthResult =
-  | { success: true; nickname: string; reason: '' }
-  | { success: false; nickname: ''; reason: NicknameAuthFailure }
-
-/**
- * 弹出微信官方授权窗申请昵称资料。desc 会显示在弹窗中，明确告知获取内容与用途。
- * 必须在用户点击登录的手势中调用；用户拒绝、接口不可用或返回匿名占位时均按失败返回，
- * 由页面转入手动输入流程，不阻断后续登录。
- */
-export async function requestWechatNickname(): Promise<NicknameAuthResult> {
-  try {
-    const result = await Taro.getUserProfile({ desc: '用于展示你的微信昵称，便于识别账户' })
-    const nickname = normalizeAuthorizedNickname(result.userInfo?.nickName)
-    return nickname
-      ? { success: true, nickname, reason: '' }
-      : { success: false, nickname: '', reason: 'anonymous' }
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    const denied = /deny|refuse|reject|取消|拒绝/i.test(message)
-    return { success: false, nickname: '', reason: denied ? 'denied' : 'unavailable' }
-  }
-}
 
 /**
  * 获取微信登录凭证 code。
@@ -49,13 +21,18 @@ export async function getWechatLoginCode(): Promise<string> {
 }
 
 /**
- * 微信授权登录：用 code 在云端登记账户，并顺带保存端上采集的微信昵称。
- * 昵称仅作展示资料，可选；云端另有校验与截断，不会因超长或脏数据阻断登录。
+ * 微信授权登录：用 code 在云端登记账户，并顺带保存端上采集的微信昵称与同步资格。
+ * 昵称仅作展示资料；云端另有校验与截断，不会因超长或脏数据阻断登录。
  * @param code - Taro.login 返回的登录凭证
  * @param nickname - 来自 input type="nickname" 的昵称；空串表示保留云端已有昵称
+ * @param nicknameConsent - 是否同意提供昵称并开启同步；false 表示用户主动跳过，仅本机使用
  */
-export function loginWithWechat(code: string, nickname = ''): Promise<LoginResult> {
-  return callCloud<LoginResult>('login', { code, nickname })
+export function loginWithWechat(
+  code: string,
+  nickname = '',
+  nicknameConsent = true
+): Promise<LoginResult> {
+  return callCloud<LoginResult>('login', { code, nickname, nicknameConsent })
 }
 
 /**

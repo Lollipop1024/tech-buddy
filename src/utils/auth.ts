@@ -69,6 +69,7 @@ export function isAuthUser(value: unknown): value is AuthUser {
     value.loginMethods.every((method) => LOGIN_METHODS.includes(method as string)) &&
     typeof value.nickname === 'string' &&
     typeof value.avatar === 'string' &&
+    typeof value.nicknameConsent === 'boolean' &&
     typeof value.lastLoginAt === 'number'
   )
 }

@@ -4,11 +4,15 @@ import { useEffect, useState } from 'react'
 import ThemeIcon from '@/components/design/ThemeIcon'
 import AppShell from '@/components/layout/AppShell'
 import { goMine } from '@/router'
-import { requestWechatNickname } from '@/services/auth'
 import { useAuthStore } from '@/store/auth'
 import { useSyncStore } from '@/store/sync'
-import { isValidPhone, isValidPhoneCode, PHONE_CODE_LENGTH, SMS_RESEND_MS } from '@/utils/auth'
-import type { NicknameAuthFailure } from '@/services/auth'
+import {
+  isValidPhone,
+  isValidPhoneCode,
+  normalizeAuthorizedNickname,
+  PHONE_CODE_LENGTH,
+  SMS_RESEND_MS
+} from '@/utils/auth'
 import styles from './index.module.scss'
 
 /** 登录方式：微信静默授权 / 手机号验证码 */
@@ -23,12 +27,9 @@ const MODE_LABELS: Record<LoginMode, string> = {
 /** 微信昵称展示上限：与云端 auth.js 的 NICKNAME_MAX_CHARS 保持一致 */
 const NICKNAME_MAX_CHARS = 20
 
-/** 昵称授权未成功时的提示：明确告知原因，并给出手动输入入口 */
-const NICKNAME_HINTS: Record<NicknameAuthFailure, string> = {
-  denied: '你未同意授权昵称，请在下方手动填写后再登录',
-  anonymous: '微信未提供可用昵称，请在下方手动填写；也可点击输入框选择微信昵称',
-  unavailable: '昵称授权暂不可用，请在下方手动填写后再登录'
-}
+/** 昵称确认页引导：说明微信官方弹窗的触发方式和「跳过」的后果 */
+const NICKNAME_GUIDE =
+  '点击输入框后选择「使用微信昵称」，微信会弹出官方确认框；同意后昵称自动填入，可修改。跳过则使用默认昵称，数据仅保存在本机，不参与跨设备同步。'
 
 /**
  * 账号登录页：两种登录方式共用一条「登录成功 → 绑定云端数据 → 返回来源页」链路。
@@ -49,10 +50,8 @@ export default function Login() {
   const [code, setCode] = useState('')
   /** 微信昵称：授权成功后自动回填，用户仍可在输入框中修改 */
   const [nickname, setNickname] = useState(() => user?.nickname ?? '')
-  /** 微信登录步骤：idle=等待授权，confirm=昵称确认（可手动修改） */
+  /** 微信登录步骤：idle=等待开始，confirm=昵称确认（同意或跳过） */
   const [profileStage, setProfileStage] = useState<'idle' | 'confirm'>('idle')
-  /** 昵称授权结果提示，确认步骤中展示 */
-  const [profileHint, setProfileHint] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [sending, setSending] = useState(false)
@@ -69,8 +68,15 @@ export default function Login() {
   }, [resendAt])
   const countdown = resendAt > 0 ? Math.max(0, Math.ceil((resendAt - now) / 1000)) : 0
 
+  /** 登录成功后的页面收尾：返回来源页，没有上级页面时回到「我的」 */
+  const leaveLoginPage = (): void => {
+    const pages = Taro.getCurrentPages()
+    if (pages.length > 1) void Taro.navigateBack()
+    else goMine()
+  }
+
   /**
-   * 登录成功后的统一收尾：先把本机暂存态与账户绑定，再返回来源页。
+   * 同意昵称后的登录收尾：先把本机暂存态与账户绑定，再返回来源页。
    * 同步失败不回滚登录——数据仍在本地暂存区，下次触发继续上传。
    */
   const finishLogin = async (): Promise<void> => {
@@ -85,42 +91,57 @@ export default function Login() {
       icon: 'none',
       duration: 1500
     })
-    const pages = Taro.getCurrentPages()
-    if (pages.length > 1) void Taro.navigateBack()
-    else goMine()
+    leaveLoginPage()
   }
 
   /**
-   * 第一步：点击登录按钮立即拉起微信官方授权弹窗（desc 中说明获取昵称与用途）。
-   * 授权成功自动回填昵称；拒绝/失败也进入确认步骤，只是改为手动输入并给出提示。
+   * 第一步：进入昵称确认步骤。不再调用已被回收的 getUserProfile——
+   * 真实昵称只能由用户点 type="nickname" 输入框、在微信官方弹窗中确认后填入。
    */
-  const handleWechatLogin = async (): Promise<void> => {
+  const handleWechatLogin = (): void => {
     if (busy) return
-    setBusy(true)
     setError('')
-    const auth = await requestWechatNickname()
-    setBusy(false)
-    if (auth.success) {
-      setNickname(auth.nickname)
-      setProfileHint('已获取你的微信昵称，确认无误或修改后再登录')
-    } else {
-      setProfileHint(NICKNAME_HINTS[auth.reason])
-    }
     setProfileStage('confirm')
   }
 
-  /** 第二步：昵称确认后提交登录；输入框内容可手动修改，留空则云端保留默认资料 */
+  /**
+   * 第二步「同意」：校验昵称有效（过滤微信匿名占位）后以 nicknameConsent=true 登录，
+   * 成功后立即同步本机暂存态。
+   */
   const handleConfirmNickname = async (): Promise<void> => {
     if (busy) return
+    const approved = normalizeAuthorizedNickname(nickname)
+    if (!approved) {
+      setError('请点击输入框选择微信昵称，或手动填写昵称后再登录')
+      return
+    }
     setBusy(true)
     setError('')
-    const result = await signInWithWechat(nickname)
+    const result = await signInWithWechat(approved, true)
     setBusy(false)
     if (!result.success) {
       setError(result.message)
       return
     }
     await finishLogin()
+  }
+
+  /**
+   * 第二步「跳过」：以 nicknameConsent=false 登记账户，使用默认昵称展示，
+   * 只在本机使用、不做首次同步，后续同步请求也会被客户端与云端双重拦截。
+   */
+  const handleSkipNickname = async (): Promise<void> => {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    const result = await signInWithWechat('', false)
+    setBusy(false)
+    if (!result.success) {
+      setError(result.message)
+      return
+    }
+    Taro.showToast({ title: '已登录，数据仅保存在本机', icon: 'none', duration: 1500 })
+    leaveLoginPage()
   }
 
   /** 获取验证码：先做格式与倒计时校验，成功后启动 60 秒冷却 */
@@ -173,6 +194,18 @@ export default function Login() {
     await finishLogin()
   }
 
+  /**
+   * 已登录但未授权昵称的用户补授权：先解除旧账户绑定（本机数据不动），
+   * 再进入微信登录的昵称确认步骤；重新登录后云端同一 openid 的账户会更新授权状态并同步。
+   */
+  const handleGrantConsent = (): void => {
+    logout()
+    setMode('wechat')
+    setNickname('')
+    setError('')
+    setProfileStage('confirm')
+  }
+
   /** 退出登录：保留本机数据，仅解除账户绑定 */
   const handleLogout = (): void => {
     Taro.showModal({
@@ -202,13 +235,23 @@ export default function Login() {
         <View className={styles.card}>
           <Text className={styles.loggedTitle}>当前已登录</Text>
           <Text className={styles.loggedAccount}>
-            {user.nickname || '微信用户'} · {user.phone ?? '微信账号'} ·{' '}
+            {user.nickname || '面试备考者'} · {user.phone ?? '微信账号'} ·{' '}
             {user.loginMethods.map((item) => (item === 'phone' ? '手机号' : '微信')).join(' / ')}
           </Text>
-          <Text className={styles.note}>账户已与本机数据绑定，可继续阅读或退出后仅在本机使用。</Text>
-          <View className={styles.primaryBtn} onClick={() => goMine()}>
-            <Text>继续使用</Text>
-          </View>
+          <Text className={styles.note}>
+            {user.nicknameConsent
+              ? '账户已与本机数据绑定，可继续阅读或退出后仅在本机使用。'
+              : '当前仅在本机使用，未开启跨设备同步；可点击下方按钮重新授权昵称。'}
+          </Text>
+          {user.nicknameConsent ? (
+            <View className={styles.primaryBtn} onClick={() => goMine()}>
+              <Text>继续使用</Text>
+            </View>
+          ) : (
+            <View className={styles.primaryBtn} onClick={handleGrantConsent}>
+              <Text>授权昵称并开启同步</Text>
+            </View>
+          )}
           <View className={styles.textBtn} onClick={handleLogout}>
             <Text>退出登录</Text>
           </View>
@@ -233,13 +276,9 @@ export default function Login() {
           {mode === 'wechat' ? (
             <View className={styles.panel}>
               <Text className={styles.panelTitle}>
-                {profileStage === 'confirm' ? '确认昵称' : '微信授权登录'}
+                {profileStage === 'confirm' ? '确认昵称并登录' : '微信登录'}
               </Text>
-              <Text className={styles.note}>
-                {profileStage === 'confirm'
-                  ? profileHint
-                  : '点击登录后将弹出微信授权框，仅申请获取你的昵称用于账户展示；登录过程不会读取好友关系。'}
-              </Text>
+              <Text className={styles.note}>{NICKNAME_GUIDE}</Text>
               {profileStage === 'confirm' ? (
                 <>
                   <Text className={styles.fieldLabel}>微信昵称</Text>
@@ -247,24 +286,23 @@ export default function Login() {
                     className={styles.input}
                     type='nickname'
                     value={nickname}
-                    placeholder='点击输入框选择或直接输入微信昵称'
+                    placeholder='点击这里选择微信昵称，或手动输入'
                     maxlength={NICKNAME_MAX_CHARS}
                     onInput={(event) => {
                       setNickname(event.detail.value)
                       setError('')
                     }}
                   />
-                  <Text className={styles.note}>可手动修改；留空将使用默认昵称，不影响登录。</Text>
                   <Button
                     className={`${styles.primaryBtn}${busy ? ` ${styles.btnDisabled}` : ''}`}
                     disabled={busy}
                     loading={busy}
                     onClick={() => void handleConfirmNickname()}
                   >
-                    {busy ? '登录中…' : '确认并登录'}
+                    {busy ? '登录中…' : '同意并登录'}
                   </Button>
-                  <View className={styles.textBtn} onClick={() => void handleWechatLogin()}>
-                    <Text>重新授权获取昵称</Text>
+                  <View className={styles.textBtn} onClick={() => void handleSkipNickname()}>
+                    <Text>跳过，仅本机使用（不同步）</Text>
                   </View>
                 </>
               ) : (
@@ -272,9 +310,9 @@ export default function Login() {
                   className={`${styles.primaryBtn}${busy ? ` ${styles.btnDisabled}` : ''}`}
                   disabled={busy}
                   loading={busy}
-                  onClick={() => void handleWechatLogin()}
+                  onClick={handleWechatLogin}
                 >
-                  {busy ? '授权中…' : '微信授权登录'}
+                  微信登录
                 </Button>
               )}
             </View>

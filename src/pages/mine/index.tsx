@@ -35,6 +35,8 @@ export default function Mine() {
   const user = useAuthStore((state) => state.user)
   const logout = useAuthStore((state) => state.logout)
   const isLoggedIn = Boolean(user)
+  /** 云同步资格：已登录且微信登录时同意了昵称；手机号登录用户恒为 true */
+  const canSync = isLoggedIn && Boolean(user?.nicknameConsent)
   const { theme, mode, resolvedMode, glassEnabled, setTheme, setMode, setGlassEnabled } = useThemeStore()
   const { stats, isLoading } = useCatalog()
   const { favorites, state } = useUserLibrary()
@@ -59,10 +61,10 @@ export default function Mine() {
     refreshSync()
   }, [refreshSync])
 
-  /** 立即同步：未登录时改走登录入口，已登录则调 store 并用 Toast 反馈结果 */
+  /** 立即同步：未登录或已登录但未授权昵称时改走登录入口，有资格则调 store 并用 Toast 反馈结果 */
   const handleSyncNow = async (): Promise<void> => {
     if (isSyncing) return
-    if (!isLoggedIn) {
+    if (!canSync) {
       goLogin()
       return
     }
@@ -328,15 +330,21 @@ export default function Mine() {
             <Switch
               className={styles.syncSwitch}
               checked={syncMeta.enabled}
-              disabled={!isLoggedIn}
+              disabled={!canSync}
               color='var(--primary, #4f46e5)'
               onChange={(event) => setEnabled(event.detail.value)}
             />
           </View>
-          {!isLoggedIn ? (
+          {!canSync ? (
             <View className={styles.loginBanner}>
-              <Text className={styles.loginHint}>未登录，暂不可云同步；本机数据会暂存，登录后自动关联账户</Text>
-              <Text className={styles.loginLink} onClick={() => goLogin()}>登录并同步</Text>
+              <Text className={styles.loginHint}>
+                {isLoggedIn
+                  ? '已登录但未授权昵称，暂不可云同步；授权后即可开启跨设备同步'
+                  : '未登录，暂不可云同步；本机数据会暂存，登录后自动关联账户'}
+              </Text>
+              <Text className={styles.loginLink} onClick={() => goLogin()}>
+                {isLoggedIn ? '授权昵称并同步' : '登录并同步'}
+              </Text>
             </View>
           ) : null}
 
@@ -378,7 +386,7 @@ export default function Mine() {
             className={`${styles.syncBtn}${isSyncing ? ` ${styles.syncBtnDisabled}` : ''}`}
             onClick={() => { if (!isSyncing) void handleSyncNow() }}
           >
-            <Text>{isSyncing ? '同步中…' : isLoggedIn ? '立即同步' : '登录后同步'}</Text>
+            <Text>{isSyncing ? '同步中…' : canSync ? '立即同步' : '登录后同步'}</Text>
           </View>
         </View>
       </View>

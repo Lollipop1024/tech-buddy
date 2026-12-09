@@ -36,8 +36,11 @@ interface AuthState {
   applyLogin: (user: AuthUser) => void
   /** 退出登录：只清身份，本机用户态与资料原样保留 */
   logout: () => void
-  /** 微信授权登录全流程；nickname 来自端上 type="nickname" 输入框，可选 */
-  signInWithWechat: (nickname?: string) => Promise<AuthActionResult>
+  /**
+   * 微信授权登录全流程。nickname 来自端上 type="nickname" 输入框；
+   * nicknameConsent=false 表示用户主动跳过昵称授权，仅本机使用、不同步。
+   */
+  signInWithWechat: (nickname?: string, nicknameConsent?: boolean) => Promise<AuthActionResult>
   /** 发送短信验证码；成功时返回开发态验证码 */
   requestPhoneCode: (phone: string) => Promise<AuthActionResult>
   /** 手机号验证码登录全流程 */
@@ -101,10 +104,10 @@ export const useAuthStore = create<AuthState>((set) => {
       set({ status: 'loggedOut', user: null })
     },
 
-    signInWithWechat: async (nickname = '') => {
+    signInWithWechat: async (nickname = '', nicknameConsent = true) => {
       try {
         const code = await getWechatLoginCode()
-        const user = await loginWithWechat(code, nickname.trim())
+        const user = await loginWithWechat(code, nickname.trim(), nicknameConsent)
         applyUser(user)
         return success()
       } catch (error) {

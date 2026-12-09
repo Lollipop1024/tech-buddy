@@ -78,6 +78,7 @@ test('微信登录按服务端 openid 建账户，重复登录幂等', async () 
   assert.equal(first.data.phone, null)
   assert.equal(first.data.phoneBound, false)
   assert.deepEqual(first.data.loginMethods, ['wechat'])
+  assert.equal(first.data.nicknameConsent, true, '默认应放行同步')
 
   const createdAt = ctx.collections.get('users').get('user-1').createdAt
   await actions.login({ code: 'wx-code-2' }, ctx)
@@ -106,6 +107,23 @@ test('微信昵称落库并回传；超长按码点截断，空值保留已有�
   const code = await sendCode(ctx)
   const bound = await actions.loginByPhone({ phone: '13800138000', code }, ctx)
   assert.equal(bound.data.nickname, '😀'.repeat(20))
+})
+
+test('跳过昵称授权后账户标记不同步；再次同意可恢复；手机号登录恒放行', async () => {
+  const ctx = fakeContext('user-1')
+  const skipped = await actions.login({ code: 'wx-1', nicknameConsent: false }, ctx)
+  assert.equal(skipped.data.nicknameConsent, false)
+  assert.equal(ctx.collections.get('users').get('user-1').nicknameConsent, false)
+
+  // 从「我的」页补授权：同一 openid 再次登录并同意，授权状态恢复
+  const granted = await actions.login({ code: 'wx-2', nickname: '小面试备考者', nicknameConsent: true }, ctx)
+  assert.equal(granted.data.nicknameConsent, true)
+  assert.equal(granted.data.nickname, '小面试备考者')
+
+  const phoneCtx = fakeContext('user-2')
+  const code = await sendCode(phoneCtx)
+  const bound = await actions.loginByPhone({ phone: '13800138000', code }, phoneCtx)
+  assert.equal(bound.data.nicknameConsent, true, '手机号登录不要求昵称授权')
 })
 
 test('账户写入只用 doc().set 的 upsert，不回退 add（避免 -502001 重复写）', async () => {

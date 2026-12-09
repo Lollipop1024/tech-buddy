@@ -20,6 +20,12 @@ export interface AuthUser {
   nickname: string
   /** 账户头像，同上 */
   avatar: string
+  /**
+   * 是否同意提供昵称并开启跨设备同步。
+   * 微信登录点「同意并登录」为 true、点「跳过」为 false；手机号登录恒为 true。
+   * 为 false 时客户端与云端均拒绝同步读写，仅本机使用。
+   */
+  nicknameConsent: boolean
   /** 最近一次登录时间，Unix 毫秒 */
   lastLoginAt: number
 }

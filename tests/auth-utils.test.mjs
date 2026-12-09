@@ -22,6 +22,7 @@ const sampleUser = {
   loginMethods: ['wechat', 'phone'],
   nickname: '',
   avatar: '',
+  nicknameConsent: true,
   lastLoginAt: 1_700_000_000_000
 }
 
@@ -61,6 +62,8 @@ test('isAuthUser 拒绝脏数据，避免误判已登录', () => {
   assert.equal(isAuthUser({ ...sampleUser, openid: '' }), false)
   assert.equal(isAuthUser({ ...sampleUser, loginMethods: ['wechat', 'unknown'] }), false)
   assert.equal(isAuthUser({ ...sampleUser, lastLoginAt: 'now' }), false)
+  assert.equal(isAuthUser({ ...sampleUser, nicknameConsent: 'yes' }), false)
+  assert.equal(isAuthUser({ ...sampleUser, nicknameConsent: false }), true)
 })
 
 test('持久化快照可回读，坏 storage 回退未登录', () => {

@@ -163,23 +163,30 @@ function mergeStates(local, remote) {
 }
 
 /**
- * 判断服务端身份是否已完成登录：openid 存在且 users 集合有对应账户记录。
+ * 判断服务端身份是否具备云同步资格：openid 存在、users 有账户记录且未显式跳过昵称授权。
  * 读取动作不抛错，仅返回布尔，供 getUserState 静默回退空态。
+ * 字段缺省视为已同意，兼容尚无该字段的历史账户与本机替身。
  */
 async function isLoggedIn(context) {
   const openid = context.cloud.getWXContext().OPENID || ''
   if (!openid) return false
   const user = await context.db.collection(USERS_COLLECTION).doc(openid).get().catch(() => ({ data: null }))
-  return Boolean(user.data)
+  return Boolean(user.data) && user.data.nicknameConsent !== false
 }
 
 /**
- * 写入前的同步身份守卫：未登录直接拒绝，不允许把本机数据挂到匿名 openid 下。
+ * 写入前的同步身份守卫：未登录或跳过昵称授权均拒绝，不允许把本机数据挂到匿名/未授权账户下。
+ * 拒绝时区分两种原因，返回可操作的中文提示。
  * @returns {Promise<string>} 服务端 openid
  */
 async function requireLogin(context) {
   const openid = context.cloud.getWXContext().OPENID || ''
-  if (!openid || !(await isLoggedIn(context))) throw new Error('未登录，暂不可云同步')
+  if (!openid) throw new Error('未登录，暂不可云同步')
+  if (!(await isLoggedIn(context))) {
+    // 仅拒绝路径二次读取：有账户但未同意昵称时给出明确引导，而非笼统的「未登录」
+    const user = await context.db.collection(USERS_COLLECTION).doc(openid).get().catch(() => ({ data: null }))
+    throw new Error(user.data ? '请授权昵称后再同步' : '未登录，暂不可云同步')
+  }
   return openid
 }
 

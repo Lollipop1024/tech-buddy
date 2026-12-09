@@ -6,7 +6,8 @@
  * 身份始终取 cloud.getWXContext().OPENID；客户端传入的 openid / ownerKey 一律忽略。
  *
  * 入参与出参：
- * - login({ code, nickname? })  → AuthUser（微信授权登录，nickname 来自端上 type="nickname" 输入框）
+ * - login({ code, nickname?, nicknameConsent? }) → AuthUser（微信授权登录；nickname 来自端上
+ *   type="nickname" 输入框，nicknameConsent=false 表示该用户跳过昵称授权，仅本机使用、不同步）
  * - sendPhoneCode({ phone })   → { expiresIn, resendIn, devCode? }
  * - loginByPhone({ phone, code }) → AuthUser（手机号验证码登录）
  *
@@ -76,6 +77,7 @@ function publicUser(user) {
     loginMethods: user.loginMethods,
     nickname: user.nickname || '',
     avatar: user.avatar || '',
+    nicknameConsent: user.nicknameConsent !== false,
     lastLoginAt: user.lastLoginAt
   }
 }
@@ -85,7 +87,8 @@ function publicUser(user) {
  * @param {object} context - 云函数上下文（cloud / db / actions）
  * @param {string} openid - 服务端身份
  * @param {'wechat'|'phone'} method - 本次登录方式，追加到 loginMethods 去重
- * @param {object} extra - 可选绑定字段：phone（手机号登录）、nickname（微信昵称）
+ * @param {object} extra - 可选绑定字段：phone（手机号登录）、nickname（微信昵称）、
+ *   nicknameConsent（是否同意昵称授权并放行同步；不传时按已同意处理，兼容旧客户端）
  */
 async function upsertUser(context, openid, method, extra = {}) {
   await ensureCollections(context)
@@ -105,6 +108,14 @@ async function upsertUser(context, openid, method, extra = {}) {
     // 本次带了昵称就覆盖；没带则保留库里已有的，避免手机号登录把昵称抹掉
     nickname: sanitizeNickname(extra.nickname) || (typeof base.nickname === 'string' ? base.nickname : ''),
     avatar: typeof base.avatar === 'string' ? base.avatar : '',
+    // 同步资格：本次显式传入则以本次为准（跳过授权为 false），否则保留库里已有值，首次默认 true。
+    // 手机号登录路径固定传 true：手机号本身已是强身份标识，不要求昵称授权。
+    nicknameConsent:
+      typeof extra.nicknameConsent === 'boolean'
+        ? extra.nicknameConsent
+        : typeof base.nicknameConsent === 'boolean'
+          ? base.nicknameConsent
+          : true,
     createdAt: typeof base.createdAt === 'number' ? base.createdAt : now,
     updatedAt: now,
     lastLoginAt: now
@@ -181,7 +192,8 @@ async function deliverSms(phone, code) {
 
 /**
  * 微信授权登录：code 来自 Taro.login()，仅确认授权时序；身份只认云上下文。
- * 昵称是端上通过 input type="nickname" 采集的展示资料，可选且不参与鉴权。
+ * 昵称来自端上 input type="nickname" 经微信官方确认后填入，只作展示资料、不参与鉴权；
+ * nicknameConsent=false 表示用户主动跳过昵称授权，账户仅本机使用、云端同步拒绝。
  */
 async function login(event, context) {
   const openid = context.cloud.getWXContext().OPENID || ''
@@ -189,7 +201,10 @@ async function login(event, context) {
   if (typeof event.code !== 'string' || !event.code) throw new Error('微信授权失败，请重试')
   return {
     success: true,
-    data: await upsertUser(context, openid, 'wechat', { nickname: sanitizeNickname(event.nickname) })
+    data: await upsertUser(context, openid, 'wechat', {
+      nickname: sanitizeNickname(event.nickname),
+      nicknameConsent: event.nicknameConsent === false ? false : true
+    })
   }
 }
 
@@ -273,7 +288,7 @@ async function loginByPhone(event, context) {
     await bindings.doc(phone).set({ data: { openid, boundAt: now } })
   }
   await codes.doc(phone).remove().catch(() => {})
-  return { success: true, data: await upsertUser(context, openid, 'phone', { phone }) }
+  return { success: true, data: await upsertUser(context, openid, 'phone', { phone, nicknameConsent: true }) }
 }
 
 module.exports = {

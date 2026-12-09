@@ -66,9 +66,12 @@ export const useSyncStore = create<SyncState>((set, get) => ({
   syncNow: async () => {
     const blocked = (message: string): SyncResult => ({ success: false, message, state: null })
     if (inFlight) return blocked('同步进行中')
-    // 云函数以 users 集合中的账户记录放行写入；客户端提前拦截并给出登录引导，
-    // 本地数据与 dirty 保持不变，登录后首次 syncNow 会完整上传。
-    if (!useAuthStore.getState().user) return blocked('请先登录后再同步')
+    // 云函数以 users 集合中的账户记录放行写入；客户端提前拦截并给出可操作引导，
+    // 本地数据与 dirty 保持不变，授权昵称后首次 syncNow 会完整上传。
+    const authUser = useAuthStore.getState().user
+    if (!authUser) return blocked('请先登录后再同步')
+    // 微信登录时主动跳过昵称授权的用户仅本机使用；云端 user-state 同样拒绝其读写。
+    if (!authUser.nicknameConsent) return blocked('请授权昵称后再同步')
     inFlight = true
     set({ isSyncing: true })
     try {
@@ -91,7 +94,8 @@ export const useSyncStore = create<SyncState>((set, get) => ({
     if (inFlight) return
     const meta = loadSyncMeta()
     set({ meta })
-    if (!useAuthStore.getState().user) return
+    const authUser = useAuthStore.getState().user
+    if (!authUser || !authUser.nicknameConsent) return
     const due = isAutoSyncDue(meta)
     // 失败重试：由 performSync 写入的 nextSyncAt 承担（失败时已设为退避时间），此处同样按到期判断
     if (!due) return

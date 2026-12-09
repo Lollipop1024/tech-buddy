@@ -11,13 +11,15 @@ const actions = require(path.join(import.meta.dirname, '../cloudfunctions/admin/
  * 构造云数据库替身：每个集合独立存储，避免 users 与 user_knowledge_state 同 _id 冲突。
  * loggedIn=false 时不写 users 记录，用于验证「未登录不可云同步」的守卫。
  */
-function fakeContext(openid = 'user-1', loggedIn = true) {
+function fakeContext(openid = 'user-1', loggedIn = true, nicknameConsent = true) {
   const collections = new Map()
   const getStore = (name) => {
     if (!collections.has(name)) collections.set(name, new Map())
     return collections.get(name)
   }
-  if (openid && loggedIn) getStore('users').set(openid, { _id: openid, openid })
+  if (openid && loggedIn) {
+    getStore('users').set(openid, { _id: openid, openid, nicknameConsent })
+  }
   return {
     collections,
     docs: getStore('user_knowledge_state'),
@@ -76,6 +78,21 @@ test('未登录（users 无账户记录）时拒绝写入，读取回退空态',
     /未登录/
   )
   assert.equal(anonymous.docs.size, 0, '未登录不得写入任何用户态文档')
+})
+
+test('已登录但跳过昵称授权时读取回退空态、写入被拒绝（手机号登录不受影响）', async () => {
+  const skipped = fakeContext('user-1', true, false)
+  assert.equal((await actions.getUserState({}, skipped)).data.state, null)
+  await assert.rejects(
+    () => actions.saveUserState({ state: { favorites: ['a'] } }, skipped),
+    /请授权昵称后再同步/
+  )
+  assert.equal(skipped.docs.size, 0, '未授权账户不得写入任何用户态文档')
+
+  // 手机号登录用户 nicknameConsent 恒为 true，同一守卫放行
+  const phoneLogin = fakeContext('user-2', true, true)
+  await actions.saveUserState({ state: { favorites: ['b'] } }, phoneLogin)
+  assert.ok(phoneLogin.docs.has('user-2'))
 })
 
 test('saveUserState 忽略客户端传入的 ownerKey/openid，只用服务端身份', async () => {

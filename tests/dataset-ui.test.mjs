@@ -117,23 +117,28 @@ test('Hooks 暴露方向视图、章节条目与阅读进度', () => {
   assert.match(hooks, /useSearchEntries\(keyword: string, categoryId = '', directionId = ''\)/, '检索 Hook 未支持方向筛选')
 })
 
-test('正文按方向懒加载：详情页进入时按需拉取正文分片', () => {
+test('正文按条懒加载：详情页进入时只拉取当前条正文', () => {
   const hooks = read('src/hooks/useKnowledge.ts')
   const service = read('src/services/knowledge.ts')
   const entry = read('src/pages/entry/index.tsx')
 
-  // 服务层提供按方向拉正文与清缓存的能力。
-  assert.ok(service.includes('export async function loadDirectionAnswers'), '服务层缺少按方向拉正文')
-  assert.ok(service.includes("callCloud<DirectionAnswersResult>('getEntries'"), '服务层未调用 getEntries')
+  // 服务层提供按条拉正文与清缓存的能力；端上禁止再走整片 getEntries。
+  assert.ok(service.includes('export async function loadEntryAnswer'), '服务层缺少按条拉正文')
+  assert.ok(service.includes("callCloud<EntryAnswerResult>('getEntry'"), '服务层未调用 getEntry')
+  assert.ok(service.includes('export function prefetchEntryAnswer'), '服务层缺少按条预取')
   assert.ok(service.includes('export function clearAnswersCache'), '服务层缺少正文缓存清理')
+  assert.ok(service.includes('const answersCache = new Map<DirectionId'), '按方向缓存应仅保留给诊断用途')
 
-  // Hook 在条目无正文时按方向拉取，并暴露正文加载态。
-  assert.ok(hooks.includes('loadDirectionAnswers(directionId)'), 'Hook 未按方向拉取正文')
+  // Hook 在条目无正文时按条拉取，并暴露正文加载态与错误态。
+  assert.ok(hooks.includes('loadEntryAnswer(directionId, entryId)'), 'Hook 未按条拉取正文')
   assert.ok(hooks.includes('isAnswerLoading'), 'Hook 未暴露正文加载态')
+  assert.ok(hooks.includes("setAnswerError('network')"), 'Hook 未记录网络失败态')
+  assert.ok(hooks.includes("setAnswerError('missing')"), 'Hook 未区分正文未发布')
 
-  // 详情页区分「加载中 / 正文 / 加载失败」三种状态。
+  // 详情页区分「加载中 / 正文 / 未发布 / 加载失败」四种状态。
   assert.ok(entry.includes('isAnswerLoading'), '详情页未消费正文加载态')
   assert.ok(entry.includes('entry.answer ?'), '详情页未按正文是否就绪分支渲染')
+  assert.ok(entry.includes("answerError === 'missing'"), '详情页未区分正文未发布')
 })
 
 test('管理台按方向自动路由：单方向包增量发布，多方向包整包发布', () => {

@@ -14,16 +14,16 @@ const seed = JSON.parse(fs.readFileSync(path.join(root, 'src/mock/knowledge-cata
 
 test('admin 云函数注册目录与反馈 action', () => {
   const source = read('cloudfunctions/admin/index.js')
-  for (const action of ['getCatalog', 'getEntries', 'replaceCatalog', 'replaceDirection', 'clearCatalog', 'checkAdmin', 'submitFeedback', 'getMyFeedback', 'getFeedback', 'updateFeedbackStatus', 'getUserState', 'saveUserState', 'login', 'sendPhoneCode', 'loginByPhone']) {
+  for (const action of ['getCatalog', 'getEntries', 'getEntry', 'replaceCatalog', 'replaceDirection', 'clearCatalog', 'checkAdmin', 'submitFeedback', 'getMyFeedback', 'getFeedback', 'updateFeedbackStatus', 'getUserState', 'saveUserState', 'login', 'sendPhoneCode', 'loginByPhone']) {
     assert.ok(source.includes(action), `缺少 action ${action}`)
   }
   for (const dead of [
-    'getEntry', 'publishEntries', 'listQuestions', 'updateQuestion',
+    'publishEntries', 'listQuestions', 'updateQuestion',
     'replaceBundle', 'listDocuments', 'askAI'
   ]) {
     assert.ok(!source.includes(dead), `旧 action 未移除：${dead}`)
   }
-  assert.match(source, /PUBLIC_ACTIONS[\s\S]*checkAdmin[\s\S]*getCatalog[\s\S]*getEntries[\s\S]*submitFeedback[\s\S]*getMyFeedback[\s\S]*getUserState[\s\S]*saveUserState[\s\S]*login[\s\S]*sendPhoneCode[\s\S]*loginByPhone[\s\S]*\)/, '公开白名单必须包含反馈提交、用户登录与用户态同步')
+  assert.match(source, /PUBLIC_ACTIONS[\s\S]*checkAdmin[\s\S]*getCatalog[\s\S]*getEntries[\s\S]*getEntry[\s\S]*submitFeedback[\s\S]*getMyFeedback[\s\S]*getUserState[\s\S]*saveUserState[\s\S]*login[\s\S]*sendPhoneCode[\s\S]*loginByPhone[\s\S]*\)/, '公开白名单必须包含按条正文读取、反馈提交、用户登录与用户态同步')
   assert.match(source, /BOOTSTRAP_SKIP_ACTIONS[\s\S]*login[\s\S]*sendPhoneCode[\s\S]*loginByPhone[\s\S]*\)/, '登录 action 不应写入管理员探测审计')
   // 反馈的读取与处理不在白名单内，必须管理员鉴权
   assert.match(source, /const ROUTES = \{[\s\S]*getFeedback[\s\S]*updateFeedbackStatus/s, '管理端反馈路由缺失')
@@ -33,8 +33,8 @@ test('admin 云函数注册目录与反馈 action', () => {
   // 目录与正文是详情页高频只读 action，不应每次写一条 bootstrap 审计
   assert.match(
     source,
-    /BOOTSTRAP_SKIP_ACTIONS = new Set\(\[\s*'getCatalog', 'getEntries',/,
-    'getCatalog/getEntries 应跳过 bootstrap 审计'
+    /BOOTSTRAP_SKIP_ACTIONS = new Set\(\[\s*'getCatalog', 'getEntries', 'getEntry',/,
+    'getCatalog/getEntries/getEntry 应跳过 bootstrap 审计'
   )
   assert.ok(!/BOOTSTRAP_SKIP_ACTIONS[\s\S]{0,120}'checkAdmin'/.test(source), 'checkAdmin 不应跳过探测审计')
   assert.ok(!existsActionFile(), '条目 action 文件应已删除')
@@ -251,6 +251,48 @@ test('getEntries 拒绝非法方向，replaceDirection 拒绝非法方向', asyn
     () => catalogActions.replaceDirection({ directionId: 'unknown', catalog: seed }, { db }),
     /方向 ID 非法/
   )
+})
+
+test('getEntry 只返回单条正文，拒绝非法入参，发布后立即可见', async () => {
+  const db = createStubDb()
+  const target = seed.entries.find((entry) => entry.directionId === 'backend')
+  assert.ok(target, '种子缺少 backend 条目，无法测试按条读取')
+
+  // 非法方向 / 空 entryId 必须在读库前拒绝，避免构造脏查询。
+  await assert.rejects(
+    () => catalogActions.getEntry({ directionId: 'unknown', entryId: target.id }, { db }),
+    /方向 ID 非法/
+  )
+  await assert.rejects(
+    () => catalogActions.getEntry({ directionId: 'backend' }, { db }),
+    /条目 ID 非法/
+  )
+
+  // 未发布时返回 null 而非整片空对象，端上据此提示「正文暂未发布」。
+  const before = await catalogActions.getEntry({ directionId: 'backend', entryId: target.id }, { db })
+  assert.equal(before.success, true)
+  assert.equal(before.data.entry, null)
+
+  await catalogActions.replaceCatalog({ catalog: seed }, { db })
+  // 第一次读取会缓存方向分片，这里验证缓存命中也能拿到正确单条。
+  const first = await catalogActions.getEntry({ directionId: 'backend', entryId: target.id }, { db })
+  assert.equal(first.data.entryId, target.id)
+  assert.equal(first.data.entry.answer, target.answer)
+  assert.ok(!('entries' in first.data), '返回体不应携带整方向分片的 entries 字段')
+  const cached = await catalogActions.getEntry({ directionId: 'backend', entryId: target.id }, { db })
+  assert.deepEqual(cached.data, first.data)
+
+  // 未找到的条目返回 null；同方向其它条目存在也不受影响。
+  const missing = await catalogActions.getEntry({ directionId: 'backend', entryId: 'not-exist' }, { db })
+  assert.equal(missing.data.entry, null)
+
+  // 发布后本实例缓存必须失效：重发布该条正文，读取应立即看到新值。
+  const updated = seed.entries.map((entry) =>
+    entry.id === target.id ? { ...entry, answer: '【新版正文】' } : entry
+  )
+  await catalogActions.replaceCatalog({ catalog: { ...seed, entries: updated } }, { db })
+  const after = await catalogActions.getEntry({ directionId: 'backend', entryId: target.id }, { db })
+  assert.equal(after.data.entry.answer, '【新版正文】', '发布后分片缓存未失效')
 })
 
 test('replaceDirection 只替换指定方向，其余方向保持不变', async () => {

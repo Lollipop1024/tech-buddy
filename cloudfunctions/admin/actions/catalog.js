@@ -28,6 +28,28 @@ const MAX_HIGHLIGHT_TEXT_CHARS = 64 * 1024
 const MAX_CONTENT_BLOCKS = 100
 const MAX_BLOCK_BODY_CHARS = 32 * 1024
 const MAX_CONTENT_BLOCKS_TOTAL_CHARS = 512 * 1024
+/**
+ * 分片在云函数实例内的短缓存有效期。
+ * 为什么不永久缓存：管理端发布后，其它仍在服役的实例必须能自动看到新分片；
+ * 本实例执行写入时会立即失效，跨实例最长滞后 TTL（30 秒），对用户可接受。
+ */
+const SHARD_CACHE_TTL_MS = 30 * 1000
+/**
+ * 实例内分片缓存：db 实例 → (directionId → { data, expiresAt })。
+ * 按 db 隔离而非全局单 Map：真实运行时 buildContext 复用同一 db；测试或未来多上下文
+ * 场景下不同 db 指向不同数据集，若共用缓存会串味（未发布的分片读到别的库的旧数据）。
+ */
+const shardCacheByDb = new WeakMap()
+
+/** 取得指定 db 的分片缓存桶（惰性创建） */
+function getShardCache(db) {
+  let cache = shardCacheByDb.get(db)
+  if (!cache) {
+    cache = new Map()
+    shardCacheByDb.set(db, cache)
+  }
+  return cache
+}
 
 const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isNonEmpty = (v) => typeof v === 'string' && v.trim().length > 0
@@ -352,23 +374,69 @@ async function getCatalog(event, context) {
 }
 
 /**
+ * 读取方向分片，在云函数实例内按短 TTL 缓存。
+ *
+ * 连读同一方向的题目时会多次查询同一文档（实测 1.74MB），实例内缓存可避免每条
+ * 都从数据库重复拉取整片；短 TTL 而非永久缓存，保证管理端发布后其它实例在
+ * TTL 内自动生效。写入路径会主动清本实例缓存（见 invalidateShardCache）。
+ * 集合尚未创建（首次部署）或该方向未发布时返回空映射，不向前端抛错。
+ * @param {object} db - 云数据库实例
+ * @param {string} directionId - 合法方向 ID，调用方已校验
+ * @returns {Promise<object>} entryId → 正文载荷的映射
+ */
+async function readShard(db, directionId) {
+  const cache = getShardCache(db)
+  const cached = cache.get(directionId)
+  if (cached && cached.expiresAt > Date.now()) return cached.data
+  const res = await db.collection(ENTRIES_COLLECTION).doc(directionId).get().catch(() => null)
+  const data = res && res.data ? (isObject(res.data.entries) ? res.data.entries : {}) : {}
+  cache.set(directionId, { data, expiresAt: Date.now() + SHARD_CACHE_TTL_MS })
+  return data
+}
+
+/** 写入后清本实例的方向分片缓存，避免连读时命中发布前的旧正文 */
+function invalidateShardCache(db, directionId) {
+  getShardCache(db).delete(directionId)
+}
+
+/**
  * 公开只读：按方向拉取正文分片；该方向未发布时返回空映射。
+ *
+ * 仅供管理/诊断使用；端上读取正文一律走 getEntry。原因：分片体积已超 1MB
+ * （backend 1.74MB / scenario 1.08MB），整片作为 callFunction 返回体在真机会
+ * 触发 -501000，端上必须改为按条返回（见 getEntry 与 docs/data-model.md §6）。
  * @param {object} event - 事件体，需带 directionId
  * @returns {Promise<{success:boolean,data:object}>} directionId → (entryId → 正文载荷)
  */
 async function getEntries(event, context) {
   const directionId = String(event.directionId || '')
   if (!DIRECTION_IDS.includes(directionId)) throw new Error('方向 ID 非法')
-  // 集合尚未创建（首次部署）或该方向未发布时都返回空映射，不向前端抛错。
-  const res = await context.db.collection(ENTRIES_COLLECTION).doc(directionId).get().catch(() => null)
-  const data = res ? res.data : null
-  if (!data) return { success: true, data: { directionId, entries: {} } }
+  return { success: true, data: { directionId, entries: await readShard(context.db, directionId) } }
+}
+
+/**
+ * 公开只读：按条目精确返回正文载荷——端上详情页读取正文的唯一入口。
+ *
+ * 只返回单条而非整片，使响应体积与方向内容总量解耦（当前最大单条约 81KB，
+ * 远低于 callFunction 的 1MB 返回上限）。真机基础库严格执行该上限，开发者工具
+ * 更宽松，这正是此前「模拟器正常、真机正文加载失败」的根因。
+ * @param {object} event - 事件体，需带 directionId 与 entryId
+ * @param {string} event.directionId - 条目所属方向，四个合法 ID 之一
+ * @param {string} event.entryId - 条目 ID
+ * @param {object} context - 云函数上下文，使用其 db 读取分片
+ * @returns {Promise<{success:boolean,data:object}>} { directionId, entryId, entry }；
+ *   未发布或条目不存在时 entry 为 null，端上据此提示「正文暂未发布」
+ */
+async function getEntry(event, context) {
+  const directionId = String(event.directionId || '')
+  if (!DIRECTION_IDS.includes(directionId)) throw new Error('方向 ID 非法')
+  const entryId = String(event.entryId || '')
+  if (!entryId) throw new Error('条目 ID 非法')
+  const entries = await readShard(context.db, directionId)
+  const payload = entries[entryId]
   return {
     success: true,
-    data: {
-      directionId,
-      entries: data.entries || {}
-    }
+    data: { directionId, entryId, entry: isObject(payload) ? payload : null }
   }
 }
 
@@ -402,6 +470,7 @@ async function replaceCatalog(event, context) {
     } catch {
       await entriesCollection.add({ data: { _id: directionId, ...shard } })
     }
+    invalidateShardCache(context.db, directionId)
   }
 
   return {
@@ -479,6 +548,7 @@ async function replaceDirection(event, context) {
   } catch {
     await entriesCollection.add({ data: { _id: directionId, ...shard } })
   }
+  invalidateShardCache(context.db, directionId)
 
   return {
     success: true,
@@ -543,6 +613,7 @@ async function clearCatalog(event, context) {
   for (const directionId of DIRECTION_IDS) {
     const res = await context.db.collection(ENTRIES_COLLECTION).doc(directionId).remove().catch(() => null)
     if (res && res.stats && res.stats.removed > 0) removed.directions.push(directionId)
+    invalidateShardCache(context.db, directionId)
   }
   return {
     success: true,
@@ -556,6 +627,7 @@ async function clearCatalog(event, context) {
 module.exports = {
   getCatalog,
   getEntries,
+  getEntry,
   replaceCatalog,
   replaceDirection,
   clearCatalog,

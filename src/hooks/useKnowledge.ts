@@ -21,7 +21,7 @@ import {
   getNeighborEntries,
   getSectionEntries,
   loadCatalog,
-  loadDirectionAnswers,
+  loadEntryAnswer,
   loadUserKnowledgeState,
   LOCAL_OWNER_KEY,
   recordRead,
@@ -198,8 +198,11 @@ export function useSectionEntries(sectionId: string, sort: SortMode = 'order') {
 /**
  * 单个条目详情与同分类的上一篇/下一篇。
  *
- * 云端骨架不含正文：正文按方向分片存储，进入详情页时按需拉取并填充。
+ * 云端骨架不含正文：正文按方向分片存储，进入详情页时按条目精确拉取并填充。
  * 正文未就绪前 answer 为空串，页面据此展示加载态。
+ *
+ * 为什么按条而非按方向：分片文档已超 callFunction 1MB 返回上限（backend 1.74MB），
+ * 整片返回在真机必然失败；按条返回（最大 81KB）让响应体积与内容总量解耦。
  *
  * 性能：详情页旧链路必须等目录返回才知道 directionId，导致「目录 → 正文」串行两次云调用。
  * 列表跳转时已把方向作为 hint 传入，正文请求可与目录请求并行；目录返回后以真实方向为准，
@@ -221,6 +224,11 @@ export function useEntry(entryId: string, hintedDirectionId?: DirectionId) {
     highlightedBlocks?: KnowledgeEntry['highlightedBlocks']
   }>({})
   const [isAnswerLoading, setIsAnswerLoading] = useState(false)
+  /**
+   * 正文错误态：'network' 云调用失败（可重试）、'missing' 分片未发布或条目不存在、null 正常。
+   * 与目录 error 分开：目录回退本地种子后，单条正文仍可能云端未发布，页面需分别提示。
+   */
+  const [answerError, setAnswerError] = useState<'network' | 'missing' | null>(null)
 
   // 骨架条目已带正文（本地种子 / 旧版整包）时直接使用，无需再拉取。
   const inlineAnswer = entry?.answer ?? ''
@@ -233,6 +241,7 @@ export function useEntry(entryId: string, hintedDirectionId?: DirectionId) {
       // 骨架自带正文（本地种子 / 旧版整包）：产物也已在骨架条目上，无需分片覆盖
       setAnswer(inlineAnswer)
       setAnswerArtifacts({})
+      setAnswerError(null)
       setIsAnswerLoading(false)
       return
     }
@@ -240,31 +249,40 @@ export function useEntry(entryId: string, hintedDirectionId?: DirectionId) {
     if (!directionId) {
       setAnswer('')
       setAnswerArtifacts({})
+      setAnswerError(null)
       setIsAnswerLoading(false)
       return
     }
     let active = true
     setIsAnswerLoading(true)
-    loadDirectionAnswers(directionId)
-      .then((answers) => {
+    setAnswerError(null)
+    loadEntryAnswer(directionId, entryId)
+      .then((payload) => {
         if (!active) return
-        // 用路由 entryId 取载荷：目录未就绪时 entry 仍为 null，但预取结果已按方向缓存。
-        const payload = answers[entryId]
-        setAnswer(payload?.answer ?? '')
+        // 未找到：分片未发布或该条目不存在，与网络失败区分，提示用户内容暂不可用。
+        if (!payload) {
+          setAnswer('')
+          setAnswerArtifacts({})
+          setAnswerError('missing')
+          return
+        }
+        setAnswer(payload.answer ?? '')
         // 分片是正文的权威来源：其产物优先于骨架，消除「骨架与分片版本不同步
         // 导致后面代码块高亮失效」的隐患，与管理端 fillAnswers 口径一致。
         setAnswerArtifacts({
-          blocks: payload?.blocks,
-          diagrams: payload?.diagrams,
-          highlightedBlocks: payload?.highlightedBlocks
+          blocks: payload.blocks,
+          diagrams: payload.diagrams,
+          highlightedBlocks: payload.highlightedBlocks
         })
+        setAnswerError(null)
       })
-      .catch(() => {
-        // 正文拉取失败不阻断页面：条目元信息仍可展示，正文区留空由页面提示。
-        if (active) {
-          setAnswer('')
-          setAnswerArtifacts({})
-        }
+      .catch((reason: unknown) => {
+        if (!active) return
+        // 云函数正文读取失败必须留痕：此前静默吞错导致真机 -501000 排查困难。
+        console.error('[entry] 正文加载失败', { directionId, entryId, reason })
+        setAnswer('')
+        setAnswerArtifacts({})
+        setAnswerError('network')
       })
       .finally(() => {
         if (active) setIsAnswerLoading(false)
@@ -296,7 +314,7 @@ export function useEntry(entryId: string, hintedDirectionId?: DirectionId) {
         : { previous: null, next: null, position: 0, total: 0 },
     [catalog, entry]
   )
-  return { entry: mergedEntry, neighbors, isLoading, isAnswerLoading, error }
+  return { entry: mergedEntry, neighbors, isLoading, isAnswerLoading, error, answerError }
 }
 
 /**

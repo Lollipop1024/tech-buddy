@@ -26,6 +26,8 @@ import type {
   DirectionAnswersResult,
   DirectionId,
   DirectionView,
+  EntryAnswerPayload,
+  EntryAnswerResult,
   KnowledgeCatalog,
   KnowledgeCategory,
   KnowledgeEntry,
@@ -377,12 +379,65 @@ export function loadLocalCatalog(): KnowledgeCatalog {
   return normalizeCatalog(seedCatalog)
 }
 
-/** 方向正文的模块级缓存：同一方向只拉一次 */
+/** 方向正文的模块级缓存：仅供管理/诊断的 getEntries 使用（端上正文禁止走整片返回） */
 const answersCache = new Map<DirectionId, Promise<DirectionAnswers>>()
+/**
+ * 单条正文的模块级缓存：key 为 entryId（全局唯一），value 为正文载荷或 null。
+ * 为什么按条缓存：分片整片返回会超 callFunction 1MB 上限，真机必然失败；按条返回后
+ * 请求粒度与缓存粒度一致，列表预取与详情页加载命中同一项，不会重复请求。
+ */
+const entryAnswerCache = new Map<string, Promise<EntryAnswerPayload | null>>()
 
 /**
- * 按方向拉取正文分片。
- * 云端骨架不含正文，详情页需要时按方向按需拉取；结果按方向缓存，避免重复请求。
+ * 按条目拉取正文——端上详情页读取正文的唯一入口。
+ * 云端骨架不含正文，进入详情页时按 directionId + entryId 精确拉取单条；
+ * 未发布或条目不存在时返回 null，由 hook 区分提示「正文暂未发布」。
+ * @param directionId - 已通过 asDirectionId 校验的合法方向 ID
+ * @param entryId - 条目 ID
+ * @returns 单条正文载荷；未找到时为 null
+ * @throws 云函数调用失败时抛出 CloudError
+ */
+export async function loadEntryAnswer(
+  directionId: DirectionId,
+  entryId: string
+): Promise<EntryAnswerPayload | null> {
+  const cached = entryAnswerCache.get(entryId)
+  if (cached) return cached
+  const request = callCloud<EntryAnswerResult>('getEntry', { directionId, entryId })
+    .then((result) => {
+      const payload = result?.entry ?? null
+      // 未找到不缓存：目录未就绪时可能用了错误的 hint 方向，目录返回后需按正确方向重试。
+      if (!payload) entryAnswerCache.delete(entryId)
+      return payload
+    })
+    .catch((error: unknown) => {
+      // 拉取失败清缓存，允许详情页重试；错误继续抛给调用方展示网络失败态。
+      entryAnswerCache.delete(entryId)
+      throw error
+    })
+  entryAnswerCache.set(entryId, request)
+  return request
+}
+
+/**
+ * 跳转详情页前的即发即忘预取：列表项点击时提前拉取当前条正文，
+ * 让「取目录」与「取正文」两条云端调用并行，消除详情页的串行瀑布。
+ *
+ * 为什么放在服务层：预取失败必须被吞掉（列表点击不能被网络错误阻断），
+ * 真实加载仍由 useEntry 通过 loadEntryAnswer 完成并展示错误态；
+ * 两者共享同一份 entryAnswerCache，因此预取不会造成重复请求。
+ * @param directionId - 已通过 asDirectionId 校验的合法方向 ID
+ * @param entryId - 目标条目 ID
+ */
+export function prefetchEntryAnswer(directionId: DirectionId, entryId: string): void {
+  void loadEntryAnswer(directionId, entryId).catch(() => {
+    // 预取失败静默：详情页会重新发起 loadEntryAnswer 并按自身逻辑提示。
+  })
+}
+
+/**
+ * 按方向拉取正文分片——仅供管理/诊断，端上正文禁止使用。
+ * 分片体积已超 callFunction 1MB 返回上限（真机触发 -501000），保留仅为兼容旧调用方。
  * @param directionId - 方向 ID
  * @returns 该方向的正文映射（entryId → 正文载荷）
  * @throws 云函数调用失败时抛出 CloudError
@@ -402,24 +457,19 @@ export async function loadDirectionAnswers(directionId: DirectionId): Promise<Di
 }
 
 /**
- * 跳转详情页前的即发即忘预取：列表项点击时提前启动对应方向正文请求，
- * 让「取目录」与「取正文」两条云端调用并行，消除详情页的串行瀑布。
- *
- * 为什么放在服务层：预取失败必须被吞掉（列表点击不能被网络错误阻断），
- * 真实加载仍由 useEntry 通过 loadDirectionAnswers 完成并展示错误态；
- * 两者共享同一份 answersCache，因此预取不会造成重复请求。
+ * 预取整方向正文（兼容旧调用方；新代码请使用 prefetchEntryAnswer）。
  * @param directionId - 已通过 asDirectionId 校验的合法方向 ID
  */
 export function prefetchDirectionAnswers(directionId: DirectionId): void {
   void loadDirectionAnswers(directionId).catch(() => {
-    // 预取失败静默：详情页会重新发起 loadDirectionAnswers 并按自身逻辑提示。
-    // 失败的 Promise 已从 answersCache 删除，不会留下永久拒绝的缓存项。
+    // 预取失败静默：详情页会重新发起并按自身逻辑提示。
   })
 }
 
 /** 清空正文缓存：目录刷新或发布后调用，避免展示过期正文 */
 export function clearAnswersCache(): void {
   answersCache.clear()
+  entryAnswerCache.clear()
 }
 
 /**

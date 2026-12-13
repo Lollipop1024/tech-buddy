@@ -65,8 +65,8 @@ test('端上 highlightMap 保留首个重复 index，与校验闸门一致', () 
 test('useEntry 合并正文分片的高亮与图表产物', () => {
   const hook = read('src/hooks/useKnowledge.ts')
   assert.ok(hook.includes('setAnswerArtifacts'), '未保存分片产物')
-  assert.ok(hook.includes('payload?.highlightedBlocks'), '未读取分片高亮产物')
-  assert.ok(hook.includes('payload?.diagrams'), '未读取分片图表产物')
+  assert.ok(hook.includes('highlightedBlocks: payload.highlightedBlocks'), '未读取分片高亮产物')
+  assert.ok(hook.includes('diagrams: payload.diagrams'), '未读取分片图表产物')
   assert.ok(
     hook.includes('highlightedBlocks: answerArtifacts.highlightedBlocks ?? entry.highlightedBlocks'),
     '分片产物未优先于骨架合并'

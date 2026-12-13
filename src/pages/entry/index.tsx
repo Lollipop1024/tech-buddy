@@ -24,7 +24,7 @@ export default function EntryPage() {
   // 仅「继续上次阅读」会带 resume；非法值按 0 处理，避免异常滚动位置。
   const rawResume = Number(router.params.resume)
   const restoreScrollTop = Number.isFinite(rawResume) && rawResume > 0 ? rawResume : 0
-  const { entry, neighbors, isLoading, isAnswerLoading } = useEntry(entryId, hintedDirectionId)
+  const { entry, neighbors, isLoading, isAnswerLoading, answerError } = useEntry(entryId, hintedDirectionId)
   const { catalog } = useCatalog()
   const { toggle, isFavorited, markRead, history } = useUserLibrary()
 
@@ -159,7 +159,9 @@ export default function EntryPage() {
                   />
                 ) : (
                   <View className={styles.loading}>
-                    <Text className={styles.emptyText}>正文加载失败，请检查网络后重试</Text>
+                    <Text className={styles.emptyText}>
+                      {answerError === 'missing' ? '正文暂未发布' : '正文加载失败，请检查网络后重试'}
+                    </Text>
                   </View>
                 )}
               </View>

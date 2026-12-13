@@ -61,7 +61,7 @@ const buildContext = () => ({ cloud, db, actions: { ensureCollections: catalogAc
 // 免鉴权白名单：目录只读 + 反馈公开提交/自查 + 用户登录 + 用户态同步（按服务端 openid 隔离）；
 // 反馈的读取与处理、目录写入仍限管理员
 const PUBLIC_ACTIONS = new Set([
-  'checkAdmin', 'getCatalog', 'getEntries',
+  'checkAdmin', 'getCatalog', 'getEntries', 'getEntry',
   'submitFeedback', 'getMyFeedback',
   'getUserState', 'saveUserState',
   'login', 'sendPhoneCode', 'loginByPhone'
@@ -69,9 +69,9 @@ const PUBLIC_ACTIONS = new Set([
 
 // 高频只读、登录与用户态写入不应触发管理员 openid 探测审计，避免审计表被流量污染；
 // 管理员身份探测仍由 checkAdmin 承担，首次配置流程不受影响。
-// getCatalog / getEntries 是每次打开详情页必经的公开 action，写入审计只有成本没有收益。
+// getCatalog / getEntry 是每次打开详情页必经的公开 action，写入审计只有成本没有收益。
 const BOOTSTRAP_SKIP_ACTIONS = new Set([
-  'getCatalog', 'getEntries',
+  'getCatalog', 'getEntries', 'getEntry',
   'submitFeedback', 'getMyFeedback', 'getUserState', 'saveUserState',
   'login', 'sendPhoneCode', 'loginByPhone'
 ])
@@ -80,6 +80,7 @@ const ROUTES = {
   checkAdmin: () => ({ success: true, data: checkAdmin() }),
   getCatalog: (event, context) => catalogActions.getCatalog(event, context),
   getEntries: (event, context) => catalogActions.getEntries(event, context),
+  getEntry: (event, context) => catalogActions.getEntry(event, context),
   replaceCatalog: (event, context) => catalogActions.replaceCatalog(event, context),
   replaceDirection: (event, context) => catalogActions.replaceDirection(event, context),
   clearCatalog: (event, context) => catalogActions.clearCatalog(event, context),

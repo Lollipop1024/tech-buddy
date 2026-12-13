@@ -210,10 +210,20 @@ export interface KnowledgeCatalog {
   sections?: KnowledgeSection[]
 }
 
-/** getEntries action 返回体：某方向的正文分片 */
+/** getEntries action 返回体：某方向的正文分片（仅供管理/诊断，端上禁止使用） */
 export interface DirectionAnswersResult {
   directionId: DirectionId
   entries: DirectionAnswers
+}
+
+/**
+ * getEntry action 返回体：单条正文载荷（端上详情页读取正文的唯一入口）。
+ * entry 为 null 表示分片未发布或条目不存在，页面据此提示「正文暂未发布」。
+ */
+export interface EntryAnswerResult {
+  directionId: DirectionId
+  entryId: string
+  entry: EntryAnswerPayload | null
 }
 
 /** 目录加载诊断：页面据此提示「云端 / 本地示例」 */

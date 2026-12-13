@@ -73,17 +73,18 @@ test('详情页跳转预取正文分片，目录与正文并行加载', () => {
   // 路由层：携带方向 hint 并在跳转前触发预取
   assert.ok(router.includes('directionId?: DirectionId'), 'goEntry 缺少方向参数')
   assert.ok(router.includes('&direction='), '路由未携带方向 hint')
-  assert.ok(router.includes('prefetchDirectionAnswers(directionId)'), '跳转前未预取正文')
+  assert.ok(router.includes('prefetchEntryAnswer(directionId, entryId)'), '跳转前未按条预取正文')
 
-  // 服务层：预取复用同一份 answersCache，失败静默不影响导航
-  assert.ok(service.includes('export function prefetchDirectionAnswers'), '缺少预取服务函数')
-  assert.ok(service.includes('void loadDirectionAnswers(directionId).catch('), '预取未吞掉失败')
+  // 服务层：预取复用同一份 entryAnswerCache，失败静默不影响导航
+  assert.ok(service.includes('export function prefetchEntryAnswer'), '缺少按条预取服务函数')
+  assert.ok(service.includes('void loadEntryAnswer(directionId, entryId).catch('), '预取未吞掉失败')
   assert.ok(service.includes('export function asDirectionId'), '缺少方向参数守卫')
+  assert.ok(!router.includes('prefetchDirectionAnswers'), '路由仍按整方向预取（真机会超 1MB）')
 
-  // Hook 层：目录未就绪时可用 hint 并行加载，且载荷用 entryId 索引
+  // Hook 层：目录未就绪时可用 hint 并行加载，且按条拉取当前条目
   assert.ok(hook.includes('hintedDirectionId?: DirectionId'), 'useEntry 未接收方向 hint')
   assert.ok(hook.includes('entry?.directionId ?? hintedDirectionId'), '未优先使用目录真实方向')
-  assert.ok(hook.includes('const payload = answers[entryId]'), '正文载荷未按路由 ID 索引')
+  assert.ok(hook.includes('loadEntryAnswer(directionId, entryId)'), 'Hook 未按 entryId 拉取正文')
 
   // 页面层：外部参数经守卫收窄后传入 hook
   assert.ok(page.includes('asDirectionId(router.params.direction)'), '详情页未收窄方向参数')

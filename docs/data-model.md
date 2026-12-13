@@ -281,9 +281,11 @@ UserKnowledgeState（本地用户态）
 
 ## 6. 云端存储
 
-云端分两层：**骨架**与**正文**。骨架保存目录结构与条目元信息，正文按方向分片单独保存。
+云端分两层：**骨架**与**正文**。骨架保存目录结构与条目元信息，正文按方向分片单独保存；**读取按条目精确返回**，不再整片返回。
 
 **骨架只保存元信息**：条目在骨架里只有 `id / categoryId / title / summary / tags / order / minutes / updatedAt / source / sourceHash / directionId / sectionId / sectionTitle / timeBudget / referenceCategoryId`。**正文 `answer`、通用内容块 `blocks` 与构建期产物 `diagrams` / `highlightedBlocks` 一律不写入骨架**，只存于 `knowledge_entries` 分片。原因是骨架是 `getCatalog` 的单一返回体：实测构建期 `highlight.json` 达 2MB，灌进骨架会让 `getCatalog` 响应体超过云函数 **1MB 返回上限**（端上表现为 `errCode -501000 EXCEED_MAX_RESPONSE_SIZE`，只能回退本地目录）。瘦身后骨架约 49KB，余量充足。产物在落库前由 `splitAnswersByDirection` 校验形状与体积（非法 svg 地址、重复 index、超限产物直接丢弃，端上按源码降级展示）。
+
+**正文分片按方向存储、按条目读取（不可回退约束）**：`knowledge_entries` 的一个文档保存一个方向的全部条目正文，但该文档**不作为云函数返回体**。`getEntries`（整片返回）曾导致真机详情页正文区恒定失败：内容增长后 backend 分片达 1.74MB、scenario 1.08MB，均超过 `callFunction` 返回体 1MB 上限，真机基础库直接 reject，而开发者工具对大返回体更宽松，故模拟器正常、真机失败。修复后端上统一走 `getEntry`（入参 `directionId + entryId`），云函数只从分片中取单条返回（当前最大单条约 81KB），返回体积与方向内容总量解耦。**禁止改回按整方向返回正文**：内容只会继续增长，整片返回必然再次触发 `-501000`。分片文档本身可达数 MB，数据库文档上限（16MB）不是瓶颈，瓶颈只在 `callFunction` 返回体。
 
 集合 `knowledge_catalog` 只有一个文档，保存骨架：
 
@@ -325,7 +327,8 @@ UserKnowledgeState（本地用户态）
 | action | 权限 | 说明 |
 | --- | --- | --- |
 | `getCatalog` | 公开 | 读取骨架（不含 `_id`），条目 `answer` 为空串 |
-| `getEntries` | 公开 | 按 `directionId` 读取正文分片；未发布时返回空映射 |
+| `getEntry` | 公开 | **端上正文读取的唯一入口**：入参 `directionId + entryId`，只返回该条正文载荷；未发布/未找到时 `entry: null` |
+| `getEntries` | 公开 | 按 `directionId` 读取整片正文；**仅供管理/诊断**，端上禁止使用（超 1MB 会在真机失败） |
 | `replaceCatalog` | 管理员 | 校验后整包覆盖骨架，并把包内正文按方向写入分片 |
 | `replaceDirection` | 管理员 | 只替换指定方向的分类、章节、条目与正文分片，其余方向原样保留 |
 | `clearCatalog` | 管理员 | 一键清空：删除骨架与全部方向分片；必须带 `confirm: true`，无论成败写 `admin_audit` 审计 |
@@ -356,7 +359,7 @@ UserKnowledgeState（本地用户态）
 
 契约测试不依赖种子携带构建期产物：图表与高亮能力改用固定 fixture 验证渲染器本身，种子只校验结构完整性（章节齐全、每章节有条目、四方向都有内容、体积在预算内）。
 
-正文与骨架分离存储的原因：正文总量远大于骨架（实测骨架约 235KB、正文约 736KB），合并进单个文档会超出云函数 1MB 返回上限。按方向分片后每个分片独立可发布，「只更新某个方向」也不再需要整包合并。端上 `getCatalog` 只取骨架，详情页进入时按 `directionId` 调 `getEntries` 懒加载正文，结果按方向缓存（`loadDirectionAnswers`），目录刷新时清缓存（`clearAnswersCache`）。本地种子是结构完整的最小样本（整包形态、含正文），`normalizeCatalog` 对两种形态都接受。控制台构建的单包数据集也只包含 `manifest + catalog`，旧版数据集中的 `packages` 字段在导入时被忽略。
+正文与骨架分离存储的原因：正文总量远大于骨架，合并进单个文档会超出云函数 1MB 返回上限。按方向分片后每个分片独立可发布，「只更新某个方向」也不再需要整包合并。端上 `getCatalog` 只取骨架，详情页进入时按 `directionId + entryId` 调 `getEntry` 懒加载**单条**正文，结果按条目缓存（`loadEntryAnswer`），列表跳转前用同一份缓存预取当前条（`prefetchEntryAnswer`），目录刷新时清缓存（`clearAnswersCache`）。按条返回保证响应体恒定小（当前最大单条约 81KB），不随方向内容量增长——这是真机可读取正文的前提。本地种子是结构完整的最小样本（整包形态、含正文），`normalizeCatalog` 对两种形态都接受。控制台构建的单包数据集也只包含 `manifest + catalog`，旧版数据集中的 `packages` 字段在导入时被忽略。
 
 稳定发布链路在解析与打包之间增加 `npm run dataset:diagrams`：扫描 `answer` 中的 mermaid 围栏，生成 `scripts/_gen/diagrams.json`（按条目 ID 索引），由 `build-dataset.mjs` 合并为 `entries[].diagrams`；代码高亮由 `npm run dataset:highlight`（`render-highlight.mjs`）生成 `scripts/_gen/highlight.json`，合并为 `entries[].highlightedBlocks`。控制台解析成功后会自动串联完整链路：`render-mermaid → render-highlight → build-dataset`（`tools/console/server.mjs`），任何一步缺失都会导致数据包丢图表或丢高亮、端上代码块退回源码展示。两个渲染脚本对产物文件做**合并写入**而非整体覆盖：解析只处理勾选文件（可能是单一方向），整体覆盖会清掉其它方向此前生成的产物。本地种子可用 `npm run dataset:seed` 单独刷新。渲染器只支持 §4 声明的 flowchart 子集，无法解析的片段不生成产物，端上直接显示源码；产物带 `rendererVersion`，版本不匹配时同样降级，因此旧目录与新端上版本可以安全共存。
 

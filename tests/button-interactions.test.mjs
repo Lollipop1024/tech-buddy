@@ -31,6 +31,7 @@ test('按钮层级与按压反馈由 interactions.scss 单一来源定义', () =
     '@mixin btn-soft',
     '@mixin btn-danger',
     '@mixin btn-link',
+    '@mixin qa-action',
     '@mixin card-label',
     '@mixin surface-card'
   ]) {
@@ -69,6 +70,30 @@ test('首页卡片与主次按钮使用统一样式', () => {
     const block = style.match(new RegExp(`${selector}\\s*\\{([\\s\\S]*?)\\}`))
     assert.ok(block && block[1].includes('@include ui.card-label'), `${selector} 未使用统一卡片标签`)
   }
+})
+
+test('详情页反馈与收藏按钮共用同一胶囊样式', () => {
+  const style = read('src/pages/entry/index.module.scss')
+  const shared = style.match(/\.feedback,\s*\.favorite\s*\{([\s\S]*?)\}/)
+  assert.ok(shared, '反馈与收藏未共用同一样式块')
+  assert.ok(shared[1].includes('@include ui.qa-action'), '未按共享 qa-action mixin 统一几何与按压')
+  // 共用块内不得再写几何覆盖，否则高度/圆角会再次分叉
+  assert.ok(!/min-height|padding:|border-radius:|font-size:/.test(shared[1]), '共用块内仍有独立几何声明')
+  const favoriteOn = style.match(/\.favoriteOn\s*\{([\s\S]*?)\}/)
+  assert.ok(favoriteOn && favoriteOn[1].includes('background: var(--primary-soft'), '已收藏未用浅主色底')
+  assert.ok(favoriteOn[1].includes('color: var(--primary'), '已收藏文字未取主色')
+})
+
+test('详情页反馈与收藏均带主题图标且结构一致', () => {
+  const page = read('src/pages/entry/index.tsx')
+  const feedback = page.match(/<View className=\{styles\.feedback\}[\s\S]*?<\/View>/)
+  const favorite = page.match(/<View\s+className=\{`\$\{styles\.favorite\}[\s\S]*?<\/View>/)
+  assert.ok(feedback, '反馈按钮缺失')
+  assert.ok(favorite, '收藏按钮未改为 View（纯 Text 无法容纳图标）')
+  assert.match(feedback[0], /<ThemeIcon name='circlehelp'/, '反馈缺少问号图标')
+  assert.match(favorite[0], /<ThemeIcon name='bookmark'/, '收藏缺少书签图标')
+  // 预生成 SVG 图标不继承 CSS：选中态必须用 active 主色变体，与浅主色底形成对比
+  assert.match(favorite[0], /state=\{favorited \? 'active' : 'inactive'\}/, '收藏未按选中态切换图标着色')
 })
 
 test('恢复弹窗三个按钮等宽', () => {

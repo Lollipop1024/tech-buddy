@@ -118,12 +118,13 @@ export default function EntryPage() {
                     <ThemeIcon name='circlehelp' state='active' size='sm' />
                     <Text>反馈</Text>
                   </View>
-                  <Text
+                  <View
                     className={`${styles.favorite}${favorited ? ` ${styles.favoriteOn}` : ''}`}
                     onClick={() => toggle(entry.id)}
                   >
-                    {favorited ? '已收藏' : '收藏'}
-                  </Text>
+                    <ThemeIcon name='bookmark' state={favorited ? 'active' : 'inactive'} size='sm' />
+                    <Text>{favorited ? '已收藏' : '收藏'}</Text>
+                  </View>
                 </View>
                 {siblings.length > 0 ? (
                   <View className={styles.progressLine}>

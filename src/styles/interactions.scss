@@ -85,6 +85,25 @@
   @include pressable;
 }
 
+/**
+ * 琥珀问答卡上的操作胶囊：反馈 / 收藏等标题行按钮共用。
+ * 统一几何（紧凑内边距 + 16px 圆角）与按压反馈，避免各按钮自写一套导致高度不一致。
+ * 颜色由调用方按 --qa-* 覆盖，选中态（如已收藏）只改背景与文字色。
+ */
+@mixin qa-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--qa-text);
+  @include pressable;
+}
+
 /** 卡片顶部小标签：如「今日推荐 / 当前阅读记录」，全站统一 */
 @mixin card-label {
   font-size: 12px;

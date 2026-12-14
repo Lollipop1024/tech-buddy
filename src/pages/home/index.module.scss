@@ -104,12 +104,14 @@
   color: rgba(255, 255, 255, 0.88);
 }
 
+// 首页 Hero 阅读概览：三列等宽 + 分隔线，整组居中保证视觉对称。
 .todayStats {
   position: relative;
   z-index: 1;
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
+  justify-content: center;
   margin-top: 20px;
 }
 
@@ -118,6 +120,8 @@
   flex: 1;
   flex-direction: column;
   align-items: center;
+  // 窄屏标签换行时仍居中，避免第二行贴左造成视觉偏移
+  text-align: center;
 }
 
 // 统计分隔线：三列等宽，用发丝线替代大间距，排版更精致。

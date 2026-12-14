@@ -38,6 +38,36 @@ test('反馈管理列表与筛选区留白，处理记录输入框锁定 border-
   assert.match(help, /\.input\s*\{[^}]*box-sizing: border-box/s, '联系方式输入框未锁 border-box')
 })
 
+test('我的页统计卡片数字与标签双向居中且保留窄屏换行', () => {
+  const mine = read('src/pages/mine/index.module.scss')
+  const stats = mine.match(/\.stats\s*\{([^}]*)\}/)
+  const stat = mine.match(/\.stat\s*\{([^}]*)\}/)
+  assert.ok(stats && /flex-wrap:\s*wrap/.test(stats[1]), '统计行未保留窄屏换行')
+  assert.ok(stat, '统计卡片样式缺失')
+  // 目标元素限 .stat 内数值/标签：双向居中，不触碰外层间距与换行
+  for (const decl of ['display: flex', 'flex-direction: column', 'align-items: center', 'justify-content: center', 'text-align: center']) {
+    assert.ok(stat[1].includes(decl), `统计卡片缺少 ${decl}`)
+  }
+  const value = mine.match(/\.statValue\s*\{([^}]*)\}/)
+  const label = mine.match(/\.statLabel\s*\{([^}]*)\}/)
+  assert.ok(value && /font-size:\s*20px/.test(value[1]), '数字字阶被改动')
+  assert.ok(label && /margin-top:\s*4px/.test(label[1]), '标签间距被改动')
+})
+
+test('首页阅读概览三列数字与标签居中且等宽', () => {
+  const home = read('src/pages/home/index.module.scss')
+  const row = home.match(/\.todayStats\s*\{([^}]*)\}/)
+  const item = home.match(/\.todayStat\s*\{([^}]*)\}/)
+  assert.ok(row && /justify-content:\s*center/.test(row[1]), '阅读概览整组未居中')
+  assert.ok(row && /flex-wrap:\s*nowrap/.test(row[1]), '三列等宽结构被改动')
+  assert.ok(item, '阅读概览单列样式缺失')
+  for (const decl of ['flex: 1', 'flex-direction: column', 'align-items: center', 'text-align: center']) {
+    assert.ok(item[1].includes(decl), `阅读概览单列缺少 ${decl}`)
+  }
+  const label = home.match(/\.todayLabel\s*\{([^}]*)\}/)
+  assert.ok(label && /margin-top:\s*4px/.test(label[1]), '标签间距被改动')
+})
+
 test('管理台首页只保留批量导入与反馈两个入口', () => {
   const home = read('src/pages/admin/home/index.tsx')
   assert.ok(home.includes('批量导入数据包'), '主发布路径入口缺失')

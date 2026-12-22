@@ -96,6 +96,30 @@
   font-size: 13px;
 }
 
+// 表头内的行内代码：不用带背景的胶囊。
+// 为什么去掉胶囊：真机上带 background + padding + border-radius 的嵌套 <text> 在长英文单词
+// （Object.defineProperty）上会出现背景涂抹/遮盖文字，或与相邻列重叠而「看不清」；
+// 纯文字 + 下划线是小程序最稳定的渲染路径，且文字色沿用 --on-primary（与表头强对比），
+// 12 套主题下对比度都由主题保证，不再依赖额外的胶囊配色变量。
+.inlineCodeOnHeader {
+  color: var(--on-primary, #ffffff);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+// 表头粗体沿用表头文字色，只加字重，避免深色字压在深色表头上。
+.boldOnHeader {
+  font-weight: 700;
+  color: var(--on-primary, #ffffff);
+}
+
+// 表头链接沿用表头文字色 + 下划线，避免主色链接在主色表头上隐身。
+.linkOnHeader {
+  color: var(--on-primary, #ffffff);
+  text-decoration: underline;
+}
+
 // 链接在小程序内点击复制地址，用下划线与主题色提示可交互。
 .link {
   @include ui.btn-link;
@@ -169,6 +193,12 @@
   text-align: center;
 }
 
+// flex 表格：每列 flex:1 0 180px（可增长、不收缩、基础 180px）。
+// 为什么不用 flex:1 1 0 + white-space:nowrap：那样列被压缩到 ~120px，长表头
+// （如 Vue 2（Object.defineProperty））会溢出并压到相邻列上，把文字「糊掉」——
+// 放大后是右邻列的白色胶囊叠在长代码中间，而不是颜色或字体问题。
+// flex-shrink:0 保证列宽不小于 180px，绝不与邻列重叠；各行列数相同、总宽一致，
+// 因此同列严格对齐；窄表格由 flex-grow 撑满容器，宽表格超出交给 ScrollView 横滚。
 .table {
   display: inline-block;
   min-width: 100%;
@@ -188,10 +218,9 @@
 
 .tableHeadCell,
 .tableCell {
-  flex: 1 1 0;
-  // 最小列宽 120px：保证 StringBuilder / StringBuffer 等技术术语能完整放在一行。
-  // 之前 96px 会让 word-break 把英文单词从中间拆开（StringBuild + er），非常难看。
-  // 超出部分交给 ScrollView 横滚，宽表格另有滑动提示。
+  // 基础列宽 180px：足以容纳 Object.defineProperty 等长代码胶囊，不收缩、不溢出；
+  // 超出容器宽度交给 ScrollView 横滚，宽表格另有滑动提示。
+  flex: 1 0 180px;
   min-width: 120px;
   padding: 8px 10px;
   font-size: 13px;
@@ -201,11 +230,11 @@
   overflow-wrap: break-word;
 }
 
-// 表头是短技术术语，整词展示不中断；过长时由横向滚动承载。
 .tableHeadCell {
   font-weight: 600;
   color: var(--on-primary, #ffffff);
-  white-space: nowrap;
+  // 允许在长代码胶囊前换行，避免表头整行溢出；胶囊自身 nowrap 不拆词。
+  white-space: pre-wrap;
 }
 .tableCell { color: var(--text-sub, #6b7280); }
 

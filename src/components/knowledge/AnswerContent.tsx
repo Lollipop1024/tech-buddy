@@ -185,10 +185,16 @@ async function handleLinkPress(url: string): Promise<void> {
 
 /**
  * 行内标记：**粗体**、`行内代码`、[链接](url)，其余按原文输出。
+ *
+ * 表头是 `--primary` 实心底 + `--on-primary` 文字，普通行内代码（浅灰底 + 洋红字）
+ * 压在实心底上对比度趋近于零（如 `Vue 2（Object.defineProperty）`）。
+ * 因此表头调用时传 `onHeader=true`，行内代码/粗体/链接切换到与表头底色强反差的样式。
+ *
  * @param text - 单行文本（表格单元格也复用本函数）
  * @param keyPrefix - 稳定 key 前缀
+ * @param onHeader - 是否处于实心主色表头内，决定行内标记的配色
  */
-function renderInline(text: string, keyPrefix: string): ReactNode[] {
+function renderInline(text: string, keyPrefix: string, onHeader = false): ReactNode[] {
   const nodes: ReactNode[] = []
   const pattern = /(\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]+)\]\(([^)]+)\))/g
   let lastIndex = 0
@@ -197,14 +203,22 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
   while ((match = pattern.exec(text)) !== null) {
     if (match.index > lastIndex) nodes.push(<Text key={`${keyPrefix}-t${cursor}`}>{text.slice(lastIndex, match.index)}</Text>)
     if (match[2] !== undefined) {
-      nodes.push(<Text key={`${keyPrefix}-b${cursor}`} className={styles.bold}>{match[2]}</Text>)
+      nodes.push(<Text key={`${keyPrefix}-b${cursor}`} className={onHeader ? styles.boldOnHeader : styles.bold}>{match[2]}</Text>)
     } else if (match[3] !== undefined) {
-      nodes.push(<Text key={`${keyPrefix}-c${cursor}`} className={styles.inlineCode}>{match[3]}</Text>)
+      nodes.push(
+        <Text key={`${keyPrefix}-c${cursor}`} className={onHeader ? styles.inlineCodeOnHeader : styles.inlineCode}>
+          {match[3]}
+        </Text>
+      )
     } else if (match[4] !== undefined) {
       const url = match[5]
       if (/^https?:\/\//i.test(url)) {
         nodes.push(
-          <Text key={`${keyPrefix}-l${cursor}`} className={styles.link} onClick={() => void handleLinkPress(url)}>
+          <Text
+            key={`${keyPrefix}-l${cursor}`}
+            className={onHeader ? styles.linkOnHeader : styles.link}
+            onClick={() => void handleLinkPress(url)}
+          >
             {match[4]}
           </Text>
         )
@@ -333,7 +347,7 @@ function AnswerPieces({ pieces, diagramMap, highlightMap, keyPrefix }: AnswerPie
                     <View className={styles.tableRowHead}>
                       {headers.map((header, headerIndex) => (
                         <Text key={`${key}-h${headerIndex}`} className={styles.tableHeadCell}>
-                          {renderInline(header, `${key}-h${headerIndex}`)}
+                          {renderInline(header, `${key}-h${headerIndex}`, true)}
                         </Text>
                       ))}
                     </View>

@@ -42,6 +42,9 @@
 }
 
 .search {
+  // 必须显式 border-box：原生 input 拿不到全局 box-sizing 规则，
+  // 缺了它 padding 会叠加在宽度之外，输入框右侧溢出容器。
+  box-sizing: border-box;
   height: 40px;
   padding: 0 12px;
   border: 1px solid var(--border, #e5e7eb);

@@ -16,6 +16,7 @@ KnowledgeCatalog（整包目录）
 
 UserKnowledgeState（本地用户态）
 ├── favorites: string[]        收藏的 entryId
+├── titleSnapshots: Record<string, FavoriteSnapshot>  收藏的标题快照（ID 漂移自愈用）
 ├── history: HistoryItem[]     最近阅读
 ├── readingRecords: ReadingProgress[]  当前阅读位置（按用户 + 题库分键）
 ├── dailyReads: Record<string, number>  按本地日期聚合的阅读次数
@@ -154,8 +155,9 @@ UserKnowledgeState（本地用户态）
 
 | 字段 | 类型 | 约束 |
 | --- | --- | --- |
-| `schemaVersion` | string | 用户态当前 `1.1.0`；目录 `meta.schemaVersion` 仍为 `1.0.0`，两者独立 |
+| `schemaVersion` | string | 用户态当前 `1.2.0`；目录 `meta.schemaVersion` 仍为 `1.0.0`，两者独立 |
 | `favorites` | string[] | `entryId` 数组，去重，最多 500 条 |
+| `titleSnapshots` | Record<string, FavoriteSnapshot> | `entryId` → 收藏瞬间的标题与方向；只保留仍在 `favorites` 里的条目 |
 | `history` | HistoryItem[] | 最近阅读，最多 100 条 |
 | `readingRecords` | ReadingProgress[] | 当前阅读位置，最多 8 条 |
 | `dailyReads` | Record<string, number> | key 为本地日期 `YYYY-MM-DD`，value 为当天打开知识点次数；最多保留最近 180 天 |
@@ -163,7 +165,29 @@ UserKnowledgeState（本地用户态）
 
 `HistoryItem`：`{ entryId, readAt }`，同一条目重复阅读只保留最新一条。
 
-**版本迁移**：用户态 `1.0.0` → `1.1.0` 时，按 `history[].readAt` 的**本地日期**一次性回填 `dailyReads`（每个 history 条目记 1 次）；新版本读取时只使用存储值，不再从 history 重复派生。日期键必须用本地时区 `getFullYear/getMonth/getDate`，禁止 `toISOString`（UTC 会把早上 8 点前的阅读算到前一天）。
+`FavoriteSnapshot`：`{ title, directionId? }`，记录收藏瞬间的条目标题与所属方向。
+
+**版本迁移**：用户态 `1.0.0` → `1.1.0` 时，按 `history[].readAt` 的**本地日期**一次性回填 `dailyReads`（每个 history 条目记 1 次）；新版本读取时只使用存储值，不再从 history 重复派生。日期键必须用本地时区 `getFullYear/getMonth/getDate`，禁止 `toISOString`（UTC 会把早上 8 点前的阅读算到前一天）。用户态 `1.0.0 / 1.1.0 / 1.2.0` 均可读取（`USER_STATE_ACCEPTED_VERSIONS`），升级不会丢弃存量数据。
+
+### 5.1.1 收藏与条目 ID 漂移（不可回退约束）
+
+**问题**：条目 ID 由内容派生（`方向 + 源文件名 + 章节 + 标题` 的哈希，见 `scripts/parse-interview-md.mjs`）。源文件改名（如 `1.前端.md` → `1.前端-增强版.md`）或内容重新发布都会让**全部**条目 ID 变化，而收藏只存 `entryId`，于是收藏页出现「计数显示 N、列表一条都渲染不出来」的悬空状态。
+
+**为什么不能改 ID 公式**：ID 公式一旦变更，线上已发布目录的 300 条 ID、存量用户的收藏与阅读历史会同时失效，属于不可回退的破坏性改动。因此**保留现有 ID 公式**，改在收藏一侧自愈。
+
+**自愈机制**（`src/utils/favorite-resolve.ts`，纯函数）：
+
+1. **按 ID 直接命中**当前目录 —— 最快且最精确；
+2. **按快照的「方向 + 标题」回退**：收藏时写入的 `titleSnapshots` 允许在 ID 漂移后按标题找回同一条目；
+3. **按遗留别名表回退**：`src/utils/favorite-resolve.ts` 内置 `LEGACY_FAVORITE_ALIASES`（历史种子条目的旧 ID → 标题与方向），覆盖本机升级前收藏、当时还没有快照的老用户；
+4. 三条都不命中则判为**失效收藏**：不计入收藏计数，界面单独提示并提供一键清理。
+
+**配套约束**：
+
+- 收藏计数与列表**必须同源**：计数用解析后的收藏条目数（`favoriteEntries.length`），列表渲染同一份数据，杜绝「计数有数、列表为空」。我的页、首页与详情页的收藏状态一律走同一口径。
+- **取消收藏必须整组删除**：ID 漂移后收藏里可能同时存在旧 ID 与新 ID，只删新 ID 会让旧 ID 残留、下次打开又变回「已收藏」（见 `findFavoriteIdsForEntry`）。
+- **快照只增不覆盖**：已有快照记录的是收藏瞬间的标题，覆盖会丢失「同题不同版」的区分；目录就绪后回填缺失快照（`backfillFavoriteSnapshots`）并把旧 ID 迁移为当前目录的正式 ID（`migrateFavoriteIds`）。
+- 云端同步（§5.2）同样携带并合并 `titleSnapshots`，否则跨设备后又会丢失自愈依据。
 
 ### 5.1 当前阅读记录（ReadingProgress）
 
@@ -229,6 +253,7 @@ UserKnowledgeState（本地用户态）
 | 字段 | 规则 |
 | --- | --- |
 | `favorites` | 并集去重，上限 500 |
+| `titleSnapshots` | 本地优先，云端补齐本地缺失项；只保留合并后仍在 `favorites` 里的条目 |
 | `history` | 按 `entryId` 去重，`readAt` 取并集，按时间倒序保留最近 100 |
 | `dailyReads` | 每个日期键取 `max(local, remote)`，保留最近 180 天 |
 | `readingRecords` | 按 `ownerKey + catalogKey` 分组，每组保留 `updatedAt` 较新者，上限 8 |
@@ -243,6 +268,16 @@ UserKnowledgeState（本地用户态）
 **档位切换**：切换间隔立即把 `nextSyncAt` 重置为 `now + 新间隔`，不改 `lastSyncedAt`；关闭开关清空 `nextSyncAt` 但保留 `dirty` 与最后同步时间；重新开启时 `nextSyncAt = now + 当前间隔`，不立即同步。`dirty` 在每次本地写入时置 true，同步成功后置 false。
 
 **异常处理**：网络/云函数失败时保留本机权威态与 `dirty`，状态置 `failed` 并记录中文错误摘要，不阻断阅读；未登录时只本机可用，UI 明示并引导登录。同步完成后用云端返回的合并态覆盖本机 `app:knowledge-state`（保留 `dirty=false`），使多设备最终一致。
+
+**失败文案可读化（不可回退约束）**：微信云开发的失败 errMsg 形如 `cloud.callFunction:fail Error: errCode: -504002 functions execute fail | errMsg: Error: Cannot find module 'wx-server-sdk'`。**根因在 `errMsg:` 之后**，直接展示会暴露英文堆栈，直接截断则会把根因整段切掉，只剩「functions execute fail」这种无信息量的壳——用户看不懂、开发者也定位不到。因此统一走 `src/utils/cloud-error.ts`：
+
+- `extractFailureReason`：取最后一段 `errMsg:` 之后的内容作为根因（内层才是真因），并剔除文档链接、`callId`、`trace` 三类噪音；
+- `classifyCloudFailure`：分类为 `function-load`（依赖缺失/加载崩溃）、`function-crash`（进程异常退出）、`function-execute`（业务抛错）、`timeout` / `network` / `forbidden` / `unknown`；
+- `describeCloudFailure`：按分类给出中文提示，**必须含错误码 + 根因片段 + 可操作的下一步**（加载期失败与进程崩溃明确提示「在微信开发者工具重新上传部署 admin 云函数」）。
+
+展示分工：Toast 只放短提示「同步失败」（微信 Toast 标题有长度上限，过长会被截断）；完整详情落进 `app:sync-meta.lastError`，由「我的 → 数据同步」区块内联展示。禁止对错误文案做「从开头截断」式的处理。
+
+**`-504002` 的三类成因与区分**：该错误码既可能是**加载期失败**（云端依赖缺失/版本不兼容，函数没跑起来，控制台无业务日志），也可能是**进程崩溃**（`145 code exit unexpected`，函数没能返回任何结果，同样无业务日志），还可能是**执行期失败**（函数跑起来了但业务抛错，控制台有日志）。端上无法区分，必须查云开发控制台的函数日志。部署侧的前置防线见 `docs/tech-buddy-plan.md` §5.1。
 
 ### 5.3 用户登录与账户绑定（v1）
 
@@ -493,7 +528,9 @@ UserKnowledgeState（本地用户态）
 | `orderedEntries(categoryId)` | 按 `order` 升序 | 章节详情页 |
 | `directionViews` | 按 `directions + sections` 汇总每方向的章节与条目 | 首页方向卡片 / 专题页方向筛选 |
 | `sectionViews(directionId)` | 章节 + 所属方向 + 章节条目 | 专题页章节分组 |
-| `searchEntries(keyword, categoryId, directionId)` | 标题 / 摘要 / 标签 / 章节名匹配，可按方向与分类收窄 | 专题页 / 收藏页 / 桌面搜索 |
+| `searchEntries(keyword, categoryId, directionId)` | 标题 / 摘要 / 标签 / 章节名匹配（不区分大小写、子串匹配），可按方向与分类收窄；命中后按相关性排序 | 专题页 / 收藏页 / 桌面搜索 |
+
+**搜索相关性与展示约定**：`searchEntries` 的命中集合由 `haystack.includes(key)` 决定——把标题、摘要、章节名、标签拼成一大串做**不区分大小写的子串匹配**（两边都 `toLowerCase()`），因此搜 `jdk` 会命中答案正文里提到「JDK 8+」的 HashMap 等条目，这是全文搜索的预期行为。但命中后必须按**相关性降序**展示（见 `src/utils/search-relevance.ts`），权重为**标题(100) > 标签(30) > 章节(20) > 摘要(10)**，且标题权重大于其它字段之和，保证「标题即关键词」的条目一定排在最前、仅在摘要里顺带提到的沉底。排序只改顺序、不改匹配集合，同分保持目录原顺序；空关键词原样返回（章节浏览/收藏页默认态不受影响）。专题页搜索框在**无关键词进入时自动聚焦**（`focus={autoFocus}`），用户从首页搜索入口跳转后可直接打字。
 | `displaySummary / displayTags` | 隐藏「答案：…」自动摘要与 `ref:` 对齐标签 | 列表项 |
 | `readingProgress` | 去重已读条目数，按方向统计 `read/total` | 首页进度轨道 / 详情页进度 / 我的页 |
 

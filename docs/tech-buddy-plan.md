@@ -137,6 +137,35 @@ cloudfunctions/admin（鉴权 + action 路由）
 
 云数据库集合：`knowledge_catalog`（骨架单文档 `_id='main'`）、`knowledge_entries`（正文按方向分片，`_id` 即方向 ID）、`admin_audit`（审计）。旧集合 `documents` / `questions` 不再使用，部署后由管理员手动清理。
 
+### 5.1 云函数部署（不可回退约束）
+
+`admin` 云函数只能通过**微信开发者工具**右键 `cloudfunctions/admin` →「上传并部署」到 `tech-buddy` 微信云环境（`CLOUD_ENV_ID=tech-buddy-d8geywwv03a755155`）。`tcb` CLI 与 CloudBase MCP 只能看到腾讯云侧的 `far-dragon` 环境，两套账号体系互不相通，**无法**用于小程序运行时云环境。
+
+**依赖必须锁定精确版本**：`cloudfunctions/admin/package.json` 的依赖不得使用 `^` / `~` / `latest` / `*`。浮动版本会让云端每次部署解析到不同的传递依赖（如 `wx-server-sdk` 依赖的 `tcb-admin-node: latest`），可能拉到与函数运行时（Node 12/16）不兼容的包，在**加载期**直接崩溃 —— 客户端表现为 `errCode: -504002 functions execute fail`，且云开发控制台**没有任何业务日志**（函数根本没跑起来）。
+
+**`package-lock.json` 必须提交且用 lockfileVersion ≤ 2**（位于 `cloudfunctions/admin/`）：让云端安装结果可复现。生成命令 `npm install --lockfile-version=2`。lockfileVersion 3 只有 npm 9+ 支持，微信云端安装依赖的 npm 可能较老、不识别 v3。
+
+**传递依赖 `sax` 必须三重钉死（不可回退约束）**：真实事故（腾讯云开发官方公告 `sax@2.0.0 不兼容导致部分 Node.js 16 云函数部署异常`，2026-12-18）：`xml2js` 声明 `sax@>=0.6.0`，云端重装依赖时解析到最新的 `sax@2.0.0`——其 `engines` 要求 `node>=22`，加载期使用 `WritableStream`，Node 16 云函数冷启动加载失败，客户端报 `145 code exit unexpected` / `Status: 443`。
+
+**为什么只加 `overrides` 不够**：仅用 `overrides` + lockfileVersion 3 重新部署后故障依旧——微信「上传并部署：云端安装依赖」的 npm 可能较老（不支持 `overrides`）或忽略 lock，只按 `dependencies` 安装，仍解析到 `sax@2.0.0`。因此必须三重保险：
+
+```json
+"dependencies": {
+  "sax": "1.4.1"
+},
+"overrides": { "sax": "1.4.1" }
+```
+
+1. **显式声明 `sax:1.4.1` 为直接依赖**：云端 npm 即使不支持 `overrides`，按 `dependencies` 安装时也会装 1.4.1；`xml2js` 的 `sax@>=0.6.0` 会复用顶层 1.4.1，不会另装 2.0.0。
+2. **保留 `overrides`**：支持 `overrides` 的 npm 强制所有传递依赖用 1.4.1。
+3. **lockfileVersion 2 的 `package-lock.json`**：兼容云端较老的 npm。
+
+**部署方式**：若「云端安装依赖」仍因旧依赖缓存失败，改用「上传并部署：所有文件」（全量上传本地 `node_modules`），云端不执行 `npm install`，直接用本地已验证的 `sax@1.4.1`。前提是本地 `node_modules` 已按上述 `package.json` 重装过。
+
+**部署前置检查**：`npm run check:cloudfn`（`scripts/check-cloudfn-deps.mjs`）在本地模拟云端加载，逐项校验——依赖声明为精确版本、`sax` 显式声明为 1.x 直接依赖、lock 存在且 `lockfileVersion ≤ 2` 且 `sax` 为 1.x、本地依赖可解析、`index.js` 可加载且导出 `main`、**以及加载链上所有第三方包与云端 Node 运行时兼容**（检查 `engines.node` 上限 + 扫描入口源码里的新语法）。任一项不通过即返回非零退出码。**改动 `cloudfunctions/` 下任何文件后、部署之前必须先跑通该检查。**
+
+**加载期失败 vs 执行期失败 vs 进程崩溃**：`-504002` 三义。加载期失败（依赖缺失、版本不兼容、语法错误）无业务日志，需按上述流程排查；进程崩溃（`145 code exit unexpected`）函数没能返回任何结果，也是加载期问题的典型表现；执行期失败（业务逻辑抛错）平台会正常返回 `success:false` 并留有日志。端上错误文案已按此分类可读化，见 `docs/data-model.md` §5.2。
+
 ---
 
 ## 6. 工程结构

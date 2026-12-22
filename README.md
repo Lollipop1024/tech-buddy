@@ -5,9 +5,9 @@
 
 ## 系统架构图
 
-![Tech Buddy 系统架构](docs/tech-buddy-architecture.svg)
+![Tech Buddy 系统架构](docs/tech-buddy-architecture-card.png)
 
-> 静态图随 README 直接渲染；[打开交互式 HTML 版本](docs/tech-buddy-architecture.html) 可查看节点源码证据、图例与动画路径。
+> 静态图随 README 直接渲染；[打开交互式 HTML 版本](docs/tech-buddy-architecture.html) 可查看节点源码证据、图例与动画路径。卡片风格架构图的源文件为 `docs/tech-buddy-architecture-card.html`（自包含 HTML，改动后可用 Edge 无头截图重新导出 PNG）。
 
 ## 项目简介
 
@@ -27,33 +27,32 @@ Tech Buddy 面向技术面试备考者，把分散的面试知识点整理成可
 
 ### 读者端
 
-- **首页**：四方向导航、14 天阅读日历、7 天内阅读位置恢复、每日问候。
-- **专题**：方向筛选 + 关键词检索 + 章节分组，支持按章节 / 按更新时间浏览。
-- **章节 / 详情**：章节元信息与备考时长；受限 Markdown 原文、预渲染 Mermaid 图、代码高亮、收藏、上下篇导航。
-- **收藏与历史**：方向与关键词过滤；清空历史同时清理阅读位置与阅读日历。
-- **我的**：阅读统计、6 种视觉风格 × 明暗模式 × 跟随系统、数据同步开关与档位、管理台入口。
-- **帮助与反馈**：FAQ、反馈提交（含截图）、本机反馈历史，云端状态按 id 合并。
-- **登录**：微信授权登录或手机号验证码登录；未登录仍可完整使用本地知识库。
+**首页** —— 四方向导航、14 天阅读日历、7 天内阅读位置恢复、每日问候与今日推荐：
 
-> **截图占位 · 首页（手机 · 日间）**：`docs/screenshots/01-home-mobile.png`
-> 用途：展示四方向入口、阅读日历与「继续阅读」卡片，用于说明首页信息架构。建议微信开发者工具 iPhone 14 模拟器、cartoon 主题、日间模式截取。
+![首页：每日问候、阅读统计与今日推荐](docs/screenshots/01-home-mobile.png)
 
-> **截图占位 · 详情页（正文与高亮）**：`docs/screenshots/02-entry-markdown.png`
-> 用途：展示标题面包屑、受限 Markdown 原文、代码块高亮与 Mermaid 预渲染图，用于说明正文渲染能力。
+**专题** —— 方向筛选 + 关键词检索（含相关性排序与自动聚焦）+ 章节分组，支持按章节 / 按更新时间浏览：
 
-> **截图占位 · 我的（主题与同步）**：`docs/screenshots/03-mine-settings.png`
-> 用途：展示阅读统计、主题风格切换与「数据同步」区块，用于说明外观配置与同步开关入口。
+![专题：方向筛选、关键词检索与章节分组](docs/screenshots/02-categories.png)
+
+**章节 / 详情** —— 章节元信息与备考时长；受限 Markdown 原文、预渲染 Mermaid 图、代码高亮、收藏、上下篇导航。
+
+**收藏与历史** —— 收藏计数与列表同源（ID 漂移自愈）、方向与关键词过滤；清空历史同时清理阅读位置与阅读日历：
+
+![收藏与阅读历史：同源计数与方向筛选](docs/screenshots/03-favorites.png)
+
+**我的** —— 阅读统计、6 种视觉风格 × 明暗模式 × 跟随系统、数据同步开关与档位、管理台入口：
+
+![我的：账户状态、阅读统计与阅读日历](docs/screenshots/04-mine.png)
+
+**帮助与反馈** —— FAQ、反馈提交（含截图）、本机反馈历史，云端状态按 id 合并。
+
+**登录** —— 微信授权登录或手机号验证码登录；未登录仍可完整使用本地知识库；退出登录后昵称回退默认值，不残留账户信息。
 
 ### 管理端（小程序 `pages/admin` 分包）
 
 - **批量导入发布**：一次选择多个数据集 JSON，逐文件解析；单方向包走 `replaceDirection` 增量更新，整包走 `replaceCatalog` 发布。
 - **反馈管理**：列表与筛选、状态标记（`pending / processing / resolved`）、处理记录；联系方式仅管理员可见。
-
-> **截图占位 · 管理台导入**：`docs/screenshots/04-admin-import.png`
-> 用途：展示「批量导入数据包」入口与导入结果反馈，用于说明内容发布流程。
-
-> **截图占位 · 反馈管理**：`docs/screenshots/05-admin-feedback.png`
-> 用途：展示反馈列表、待处理角标与状态操作，用于说明管理员处理链路。
 
 ### 内容工具链
 
@@ -146,6 +145,99 @@ npm run build:h5      # H5 产物 → dist/h5
 4. 首次进入管理台导入数据集并发布；未发布时前端自动回退本地种子。
 
 > **不要**使用 tcb CLI / CloudBase MCP 部署小程序运行时云函数——它们连接的是另一套云环境，小程序调不到。
+
+## Web 解析启动方式
+
+本机 Web 控制台（`tools/console/`）是「Markdown 正本 → 小程序可发布数据集」的图形化操作入口：勾选文档 → 解析 → 预览 → 自动构建 → 下载数据集 JSON。服务只监听 `127.0.0.1`，不调用任何模型服务，也不保存密钥。架构与行为约定见 [技术与实施方案 §9](docs/tech-buddy-plan.md)。
+
+### 前置条件
+
+| 项目 | 要求 | 说明 |
+| --- | --- | --- |
+| Node.js | ≥ 18 LTS | 与主工程一致，控制台脚本基于 Node ESM |
+| 依赖安装 | 已执行 `npm install` | Vite、`@vitejs/plugin-react` 是控制台的运行依赖 |
+| 待解析文档 | 已按编写规范产出 | 新增 / 修改源文档前先读 [`docs/content-authoring-spec.md`](docs/content-authoring-spec.md)，提交前执行 `npm run content:validate` 保持 0 警告 |
+| 源文件登记 | 登记于 `scripts/sources.json` | 已登记文件可从源目录勾选；未登记文件可在控制台直接上传（自动写入临时源配置并继承同名登记的关键词与 profile） |
+| 端口占用 | 8787 / 8788 空闲 | 前端与 API 各占一个端口，启动前可用环境变量改绑（见下文） |
+
+### 配置项说明
+
+运行参数集中在 `tools/console/console-config.json`，也可在控制台「运行参数」面板编辑，保存后即时生效、无需重启：
+
+| 配置 | 默认值 | 说明 |
+| --- | --- | --- |
+| `title` / `subtitle` | 「Tech Buddy 内容控制台」等 | 页面标题与副标题 |
+| `sourcesFile` | `scripts/sources.json` | 用户源登记文件路径（相对工程根目录解析） |
+| `sourceDir` | 空（回退 sources 配置） | 扫描勾选用的源目录；留空时回退 `sourcesFile` |
+| `previewLimit` | `20` | 解析结果预览每页条数 |
+| `refreshIntervalMs` | `1500` | 任务状态轮询间隔（毫秒） |
+| `jobHistoryLimit` | `50` | 保留的历史任务条数上限 |
+| `jobLogLines` | `300` | 单任务保留的日志行数上限，避免无界增长 |
+
+### 启动命令及参数
+
+| 命令 | 用途 | 说明 |
+| --- | --- | --- |
+| `npm run console` | 开发模式（推荐） | 等价 `console:dev`：Vite 在 8787 提供前端 HMR 并把 `/api` 代理到 8788；API 进程以 `node --watch` 启动，改代码自动重启 |
+| `npm run console:build` | 构建前端产物 | 输出到 `tools/console/dist/` |
+| `npm run console:start` | 发布模式服务 | 单进程同时提供 API 与静态页面（8787）；**必须先执行 `console:build`**，否则页面空白 |
+| `npm run console:prod` | 构建 + 发布 | 等价依次执行 `console:build` 与 `console:start` |
+
+端口通过环境变量在启动前覆盖：
+
+| 变量 | 默认 | 作用 |
+| --- | --- | --- |
+| `CONSOLE_WEB_PORT` | `8787` | 开发模式前端（Vite）端口 |
+| `CONSOLE_API_PORT` | `8788` | 开发模式 API 端口 |
+| `CONSOLE_PORT` | `8787` | `console:start` 单进程模式监听端口 |
+
+Windows CMD 改端口启动示例：
+
+```bash
+set CONSOLE_WEB_PORT=9087&& set CONSOLE_API_PORT=9088&& npm run console
+```
+
+### 启动与解析步骤（含预期输出）
+
+1. **启动服务**：工程根目录执行 `npm run console`。终端预期输出：
+
+   ```text
+   Tech Buddy console dev: http://127.0.0.1:8787 (API 8788)
+   ```
+
+   随后 Vite 打印 `Local: http://127.0.0.1:8787/` 即启动成功。
+
+2. **打开控制台**：浏览器访问 `http://127.0.0.1:8787`，页面标题取自 `console-config.json` 的 `title`。
+
+3. **选择方向并勾选文档**：先选四方向之一（`frontend / backend / ai / scenario`），再从源目录勾选文件或直接上传 Markdown。解析范围严格由勾选决定，未勾选的文件不会被处理。
+
+4. **执行解析**：点击解析后，任务日志按文件输出进度：
+
+   ```text
+   [parse] 开始 <文件名>
+   [parse] 完成 <文件名>   （异常时为 跳过 / 失败 + 原因）
+   ```
+
+   全部勾选文件缺失时接口返回 400；部分缺失时只处理命中文件并明确提示缺失清单。出现「与所选方向不匹配」提示说明文档领域与方向关键词真实冲突，需核对所选方向或 `sources.json` 的关键词登记。
+
+5. **自动构建数据集**：解析成功后自动构建，产物写入 `scripts/_gen/`：`dataset-bundle.json`（下载数据集）、`catalog-index.json`（目录索引）、`manifest.json`（构建清单）。任务状态按 `refreshIntervalMs` 自动轮询刷新。
+
+6. **下载数据集并发布**：下载得到 `tech-buddy-{方向}-dataset-{YYYYMMDD}.json`（四方向齐全时方向记为 `all`）。随后在小程序管理台「批量导入数据包」发布：单方向包走 `replaceDirection` 增量更新该方向，四方向齐全的整包走 `replaceCatalog` 全量发布。
+
+> 内容重置只清除解析结果、构建产物与任务历史，运行参数保留，且需界面二次确认。恢复默认源：删除 `scripts/_gen/console-sources.json`。
+
+### 常见问题排查
+
+| 现象 | 可能原因 | 处理 |
+| --- | --- | --- |
+| 启动即退出，提示端口被占 | Vite `strictPort` 开启，8787 / 8788 被其他进程占用 | 按上文环境变量换端口，或释放端口后重启 |
+| 页面能打开但接口报错 | API 进程（8788）未启动或崩溃 | 查看终端中 API 进程日志；修复后 `node --watch` 会自动重启 |
+| `console:start` 打开空白页 | 未构建前端产物 | 先执行 `npm run console:build`，或直接改用 `npm run console:prod` |
+| 勾选文件提示全部缺失（400） | `sourceDir` 与实际目录不符 | 「运行参数」面板修正 `sourceDir`（留空回退 sources 配置） |
+| 大量「与所选方向不匹配」 | 文档领域与所选方向关键词冲突 | 上传时选对方向；或在 `sources.json` 修正同名文件的 `matchKeywords`（临时源配置会继承） |
+| 解析完成但下载包为 `empty` | 未解析出任何条目 | 检查标题层级是否符合编写规范；执行 `npm run content:validate` 核对 |
+| 导入管理台后线上内容未更新 | `admin` 云函数未重新部署或环境变量缺失 | 微信开发者工具重新上传部署 `cloudfunctions/admin`；确认 `ADMIN_DEV_BYPASS` / `ADMIN_OPENID` 已配置（见「云端部署」） |
+| 想撤销控制台生成的临时源 | `scripts/_gen/` 存在临时源配置 | 删除 `scripts/_gen/console-sources.json` 后刷新 |
 
 ## 使用说明
 

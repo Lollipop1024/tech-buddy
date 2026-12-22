@@ -1,6 +1,6 @@
 import { Input, Text, View } from '@tarojs/components'
-import { useRouter } from '@tarojs/taro'
-import { useState } from 'react'
+import { nextTick, useRouter } from '@tarojs/taro'
+import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import AppShell from '@/components/layout/AppShell'
 import ThemeIcon from '@/components/design/ThemeIcon'
@@ -38,6 +38,26 @@ export default function Categories() {
   const initialMode = decodeQueryParam(router.params.mode)
   const [directionId, setDirectionId] = useState<DirectionId | ''>(initialDirection as DirectionId | '')
   const [keyword, setKeyword] = useState(initialKeyword)
+  // 首页搜索入口跳过来时关键词为空：自动聚焦输入框，用户可直接打字，无需再点一次。
+  // 带关键词跳转（如桌面快捷搜索）时用户是来看结果的，不抢焦点弹键盘。
+  //
+  // 为什么初始值是 false、挂载后再置 true：
+  // 小程序 input 的 focus 若首次渲染就是 true，往往不触发聚焦（组件挂载时序问题）。
+  // 必须先渲染 focus=false，再改成 true，产生一次属性变化才会真正聚焦并弹出键盘。
+  const [autoFocus, setAutoFocus] = useState(false)
+  const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => {
+    if (initialKeyword) return
+    // nextTick 等 Taro 把 focus=false 渲染提交，再置 true 产生属性变化；
+    // 加一层 setTimeout 兜底，应对部分小程序版本 nextTick 先于 input 挂载的情况。
+    nextTick(() => {
+      const timer = setTimeout(() => setAutoFocus(true), 60)
+      focusTimerRef.current = timer
+    })
+    return () => {
+      if (focusTimerRef.current) clearTimeout(focusTimerRef.current)
+    }
+  }, [initialKeyword])
   // 首页「最近更新」入口带 mode=updated 直达时间视图，不带参数时仍按章节浏览。
   const [mode, setMode] = useState<OrganizeMode>(initialMode === 'updated' ? 'updated' : 'section')
   const { catalog, info } = useCatalog()
@@ -63,6 +83,7 @@ export default function Categories() {
           className={styles.search}
           placeholder='搜索知识点、章节或标签'
           value={keyword}
+          focus={autoFocus}
           confirmType='search'
           onInput={(event) => setKeyword(event.detail.value)}
         />

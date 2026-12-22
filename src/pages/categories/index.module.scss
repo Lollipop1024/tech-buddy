@@ -177,7 +177,8 @@
 }
 
 .sectionHead {
-  padding: 14px 16px 0;
+  // 底部留白：标题与下方列表之间保持间距，避免文字贴在一起（截图中的红框问题）。
+  padding: 14px 16px 12px;
 }
 
 .sectionTitle {

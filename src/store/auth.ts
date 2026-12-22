@@ -73,7 +73,9 @@ export const useAuthStore = create<AuthState>((set) => {
     const profileStore = useUserStore.getState()
     profileStore.setOpenid(user.openid)
     if (user.nickname || user.avatar) {
-      profileStore.updateProfile({
+      // 走账户镜像通道：记录「昵称/头像来自登录」的来源标记，
+      // 退出登录时据此精确撤回，避免微信昵称在退出后残留显示。
+      profileStore.applyAccountProfile({
         ...(user.nickname ? { nickname: user.nickname } : {}),
         ...(user.avatar ? { avatar: user.avatar } : {})
       })
@@ -99,8 +101,12 @@ export const useAuthStore = create<AuthState>((set) => {
       } catch (error) {
         console.warn('[auth] 清除登录态失败', error)
       }
-      // 退出后 ownerKey 回到 local；app:knowledge-state 与 app:sync-meta 不动
-      useUserStore.getState().setOpenid(null)
+      const profileStore = useUserStore.getState()
+      // 退出后 ownerKey 回到 local；app:knowledge-state 与 app:sync-meta 不动。
+      // 昵称/头像撤回账户镜像：登录带入的回退默认值，用户手动编辑的原样保留，
+      // 避免「我的」页在退出后仍显示微信昵称与头像（残留用户信息）。
+      profileStore.revokeAccountProfile()
+      profileStore.setOpenid(null)
       set({ status: 'loggedOut', user: null })
     },
 

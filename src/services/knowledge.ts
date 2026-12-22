@@ -9,7 +9,13 @@
  */
 import Taro from '@tarojs/taro'
 import seedCatalog from '@/mock/knowledge-catalog.json'
-import { HIGHLIGHT_RENDERER_VERSION, USER_STATE_SCHEMA_VERSION } from '@/types/knowledge'
+import {
+  HIGHLIGHT_RENDERER_VERSION,
+  USER_STATE_ACCEPTED_VERSIONS,
+  USER_STATE_SCHEMA_VERSION
+} from '@/types/knowledge'
+import { buildFavoriteSnapshot, findFavoriteIdsForEntry, isFavoriteEntry, resolveFavorites } from '@/utils/favorite-resolve'
+import { rankByRelevance } from '@/utils/search-relevance'
 import {
   localDateKey,
   migrateDailyReadsFromHistory,
@@ -28,6 +34,7 @@ import type {
   DirectionView,
   EntryAnswerPayload,
   EntryAnswerResult,
+  FavoriteSnapshot,
   KnowledgeCatalog,
   KnowledgeCategory,
   KnowledgeEntry,
@@ -699,6 +706,10 @@ export function findEntry(catalog: KnowledgeCatalog, entryId: string): Knowledge
 
 /**
  * 关键词检索：标题、摘要、标签、章节名不区分大小写匹配。
+ *
+ * 命中集合不变；命中后按相关性排序（标题 > 标签 > 章节 > 摘要，见 utils/search-relevance.ts），
+ * 让「标题即关键词」的条目排在最前，只在答案摘要里顺带提到关键词的条目沉底，
+ * 避免搜 `jdk` 时 JDK 新特性条目和 HashMap 混在一起。
  * @param catalog - 生效目录
  * @param keyword - 检索词，空串表示不过滤
  * @param categoryId - 可选分类/章节 ID 过滤，为空表示全库
@@ -711,7 +722,7 @@ export function searchEntries(
   directionId = ''
 ): KnowledgeEntry[] {
   const key = keyword.trim().toLowerCase()
-  return catalog.entries.filter((entry) => {
+  const matched = catalog.entries.filter((entry) => {
     if (categoryId && entry.categoryId !== categoryId) return false
     if (directionId && entry.directionId !== directionId) return false
     if (!key) return true
@@ -720,6 +731,8 @@ export function searchEntries(
       .toLowerCase()
     return haystack.includes(key)
   })
+  // 只在有关键词时排序；空关键词（章节浏览/收藏页默认态）保持目录原顺序。
+  return rankByRelevance(matched, key)
 }
 
 /**
@@ -803,12 +816,14 @@ function dedupeReadingRecords(records: ReadingProgress[]): ReadingProgress[] {
 
 /**
  * 创建空用户态（首次使用或旧版本存储不可用时）。
- * 1.1.0 起必须带 dailyReads；readingRecords 仍兼容升级前缺失该字段的存量数据。
+ * 1.1.0 起必须带 dailyReads；1.2.0 起必须带 titleSnapshots；
+ * readingRecords 仍兼容升级前缺失该字段的存量数据。
  */
 function emptyUserState(): UserKnowledgeState {
   return {
     schemaVersion: USER_STATE_SCHEMA_VERSION,
     favorites: [],
+    titleSnapshots: {},
     history: [],
     readingRecords: [],
     dailyReads: {},
@@ -818,19 +833,48 @@ function emptyUserState(): UserKnowledgeState {
 }
 
 /**
+ * 归一化标题快照：只接受「标题非空 + 方向合法」的快照，坏数据丢弃。
+ *
+ * 快照是收藏的自愈依据，宁可少存也不能存错：错标题会把收藏指向别的条目。
+ * @param raw - 未知来源的快照集合
+ * @returns 合法快照字典
+ */
+function normalizeTitleSnapshots(raw: unknown): Record<string, FavoriteSnapshot> {
+  if (!isRecord(raw)) return {}
+  const result: Record<string, FavoriteSnapshot> = {}
+  for (const [entryId, value] of Object.entries(raw)) {
+    if (!entryId || !isRecord(value)) continue
+    const title = typeof value.title === 'string' ? value.title.trim() : ''
+    if (!title) continue
+    const directionId = DIRECTION_IDS.includes(value.directionId as DirectionId)
+      ? (value.directionId as DirectionId)
+      : undefined
+    result[entryId] = directionId ? { title, directionId } : { title }
+  }
+  return result
+}
+
+/**
  * 读取并归一化本地用户态；异常一律回退空态，避免坏数据阻断页面。
  */
 export function loadUserKnowledgeState(): UserKnowledgeState {
   try {
     const raw = Taro.getStorageSync(STORAGE_KNOWLEDGE_STATE) as unknown
-    // 1.0.0 是升级前的用户态；1.1.0 才有 dailyReads。目录版本校验不受此影响。
+    // 目录版本与用户态版本各自独立：1.0.0/1.1.0/1.2.0 均可加载，避免升级后旧数据被整块丢弃。
     if (
       !isRecord(raw) ||
-      (raw.schemaVersion !== CATALOG_SCHEMA_VERSION && raw.schemaVersion !== USER_STATE_SCHEMA_VERSION)
+      !USER_STATE_ACCEPTED_VERSIONS.includes(raw.schemaVersion as (typeof USER_STATE_ACCEPTED_VERSIONS)[number])
     ) return emptyUserState()
     const favorites = Array.isArray(raw.favorites)
       ? raw.favorites.filter((id): id is string => typeof id === 'string').slice(0, MAX_FAVORITES)
       : []
+    // 快照只保留仍在收藏集合里的条目，避免历史残留无限增长。
+    const allSnapshots = normalizeTitleSnapshots(raw.titleSnapshots)
+    const titleSnapshots: Record<string, FavoriteSnapshot> = {}
+    for (const entryId of new Set(favorites)) {
+      const snapshot = allSnapshots[entryId]
+      if (snapshot) titleSnapshots[entryId] = snapshot
+    }
     const history = Array.isArray(raw.history)
       ? raw.history
           .filter((item): item is { entryId: string; readAt: number } =>
@@ -852,6 +896,7 @@ export function loadUserKnowledgeState(): UserKnowledgeState {
     return {
       schemaVersion: USER_STATE_SCHEMA_VERSION,
       favorites: [...new Set(favorites)],
+      titleSnapshots,
       history,
       readingRecords,
       dailyReads,
@@ -867,9 +912,17 @@ export function loadUserKnowledgeState(): UserKnowledgeState {
  * 持久化用户态，写入异常只记录 warn（用户态丢失可恢复，不阻断阅读）。
  */
 export function saveUserKnowledgeState(state: UserKnowledgeState): UserKnowledgeState {
+  const favorites = [...new Set(state.favorites)].slice(0, MAX_FAVORITES)
+  // 快照只保留仍在收藏集合里的条目：取消收藏后不再留快照，避免存储无限增长。
+  const titleSnapshots: Record<string, FavoriteSnapshot> = {}
+  for (const entryId of favorites) {
+    const snapshot = state.titleSnapshots?.[entryId]
+    if (snapshot) titleSnapshots[entryId] = snapshot
+  }
   const next: UserKnowledgeState = {
     ...state,
-    favorites: [...new Set(state.favorites)].slice(0, MAX_FAVORITES),
+    favorites,
+    titleSnapshots,
     history: state.history.slice(0, MAX_HISTORY),
     readingRecords: dedupeReadingRecords(state.readingRecords),
     dailyReads: normalizeDailyReads(state.dailyReads),
@@ -886,14 +939,160 @@ export function saveUserKnowledgeState(state: UserKnowledgeState): UserKnowledge
 
 /**
  * 切换收藏状态：已收藏则移除，未收藏则追加。
+ *
+ * 追加时同步写入标题快照：条目 ID 由内容派生，内容重新发布后 ID 会变化，
+ * 只有快照能让旧收藏在 ID 漂移后被找回（见 utils/favorite-resolve.ts）。
+ *
+ * 取消收藏时按「同一条目的全部 ID」整组删除：ID 漂移后收藏里可能同时存在旧 ID
+ * 与新 ID，只删新 ID 会让旧 ID 残留，下次打开又变回「已收藏」。
+ * @param state - 当前用户态
+ * @param entryId - 条目 ID
+ * @param snapshot - 条目标题快照；缺省时只记录 ID（无法自愈，但不破坏原有行为）
+ * @returns 切换后的用户态
  */
-export function toggleFavorite(state: UserKnowledgeState, entryId: string): UserKnowledgeState {
-  const exists = state.favorites.includes(entryId)
+export function toggleFavorite(
+  state: UserKnowledgeState,
+  entryId: string,
+  snapshot?: FavoriteSnapshot
+): UserKnowledgeState {
+  // 是否已收藏必须与 isFavorited 用同一套判定：按 ID 命中，或按快照/别名按标题命中。
+  // 不能用 findFavoriteIdsForEntry 的返回值非空来判断——它未命中时返回 fallback [entryId]，
+  // 会让「未收藏」也被判成「已收藏」，点收藏时走删除分支、favorites 不变，表现为点击无效。
+  const target = snapshot
+    ? ({
+        id: entryId,
+        categoryId: '',
+        title: snapshot.title,
+        summary: '',
+        answer: '',
+        tags: [],
+        order: 1,
+        minutes: 1,
+        updatedAt: '',
+        directionId: snapshot.directionId
+      } as KnowledgeEntry)
+    : null
+  const favorited =
+    state.favorites.includes(entryId) || (target ? isFavoriteEntry(state.favorites, state.titleSnapshots, target) : false)
+
+  if (favorited) {
+    // 已收藏：删除该条目在收藏里的全部 ID（含 ID 漂移前的旧 ID）。
+    // 此时才求删除集合：既然已判定收藏，findFavoriteIdsForEntry 必然命中真实存在的 ID，
+    // 不会落到 fallback；仅在无快照的旧数据下退回 [entryId]。
+    const existingIds = target
+      ? findFavoriteIdsForEntry(state.favorites, entryId, state.titleSnapshots, target)
+      : [entryId]
+    const removing = new Set(existingIds)
+    const titleSnapshots = { ...state.titleSnapshots }
+    for (const id of removing) delete titleSnapshots[id]
+    return saveUserKnowledgeState({
+      ...state,
+      favorites: state.favorites.filter((id) => !removing.has(id)),
+      titleSnapshots
+    })
+  }
+  // 未收藏：追加并写入快照。
   return saveUserKnowledgeState({
     ...state,
-    favorites: exists
-      ? state.favorites.filter((id) => id !== entryId)
-      : [...state.favorites, entryId]
+    favorites: [...state.favorites, entryId],
+    titleSnapshots: snapshot ? { ...state.titleSnapshots, [entryId]: snapshot } : state.titleSnapshots
+  })
+}
+
+/**
+ * 移除失效收藏：把目录里已不存在的收藏项清掉，并同步删除其快照。
+ * @param state - 当前用户态
+ * @param staleIds - 需要移除的 entryId 列表
+ * @returns 清理后的用户态
+ */
+export function removeStaleFavorites(
+  state: UserKnowledgeState,
+  staleIds: string[]
+): UserKnowledgeState {
+  if (!staleIds.length) return state
+  const removing = new Set(staleIds)
+  const titleSnapshots = { ...state.titleSnapshots }
+  for (const entryId of removing) delete titleSnapshots[entryId]
+  return saveUserKnowledgeState({
+    ...state,
+    favorites: state.favorites.filter((id) => !removing.has(id)),
+    titleSnapshots
+  })
+}
+
+/**
+ * 用当前目录回填收藏标题快照：把仍在目录里的收藏补上快照，供后续 ID 漂移自愈。
+ *
+ * 只补缺失的快照，不覆盖已有快照：已有快照记录的是用户收藏瞬间的标题，
+ * 覆盖会丢失「同题不同版」的区分信息。
+ * @param state - 当前用户态
+ * @param catalog - 当前生效目录
+ * @returns 回填后的用户态
+ */
+export function backfillFavoriteSnapshots(
+  state: UserKnowledgeState,
+  catalog: KnowledgeCatalog | null
+): UserKnowledgeState {
+  if (!catalog || !state.favorites.length) return state
+  const byId = new Map(catalog.entries.map((entry) => [entry.id, entry]))
+  const titleSnapshots = { ...state.titleSnapshots }
+  let changed = false
+  for (const entryId of state.favorites) {
+    if (titleSnapshots[entryId]) continue
+    const entry = byId.get(entryId)
+    if (!entry) continue
+    titleSnapshots[entryId] = buildFavoriteSnapshot(entry)
+    changed = true
+  }
+  if (!changed) return state
+  return saveUserKnowledgeState({ ...state, titleSnapshots })
+}
+
+/**
+ * 把收藏的旧条目 ID 迁移到当前目录的 ID。
+ *
+ * 为什么需要迁移：条目 ID 由内容派生，源文件改名或内容重新发布会让全部 ID 变化。
+ * 只在内存里「按标题找回」虽然能显示，但收藏里存的仍是旧 ID，
+ * 一旦旧 ID 对应的标题再次改动就会再次失联。迁移把 ID 换成当前目录的正式 ID，
+ * 从此稳定。
+ *
+ * 迁移只替换能唯一匹配上的条目；匹配不到或匹配到多条的一律保留原状，
+ * 交给界面作为失效收藏提示用户处理，避免误删用户的收藏。
+ * @param state - 当前用户态
+ * @param catalog - 当前生效目录
+ * @returns 迁移后的用户态
+ */
+export function migrateFavoriteIds(
+  state: UserKnowledgeState,
+  catalog: KnowledgeCatalog | null
+): UserKnowledgeState {
+  if (!catalog || !state.favorites.length) return state
+  const resolved = resolveFavorites(catalog, state.favorites, state.titleSnapshots)
+  if (!resolved.sourceIds.length) return state
+
+  // 建立「旧 ID → 新条目」映射；只有条目 ID 真的变了才需要迁移。
+  const nextFavorites: string[] = []
+  const nextSnapshots: Record<string, FavoriteSnapshot> = { ...state.titleSnapshots }
+  let changed = false
+  resolved.entries.forEach((entry, index) => {
+    const oldId = resolved.sourceIds[index]
+    if (oldId === entry.id) {
+      nextFavorites.push(oldId)
+      return
+    }
+    nextFavorites.push(entry.id)
+    nextSnapshots[entry.id] = buildFavoriteSnapshot(entry)
+    delete nextSnapshots[oldId]
+    changed = true
+  })
+  // 失效收藏原样保留，等界面提示用户清理。
+  for (const item of resolved.stale) nextFavorites.push(item.entryId)
+
+  if (!changed) return state
+  return saveUserKnowledgeState({
+    ...state,
+    favorites: nextFavorites,
+    titleSnapshots: nextSnapshots
   })
 }
 

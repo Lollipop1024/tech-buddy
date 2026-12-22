@@ -24,12 +24,36 @@ const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value)
 
+/**
+ * 归一化收藏标题快照：只接受「标题非空 + 方向合法」的快照。
+ *
+ * 快照是收藏在条目 ID 漂移后的自愈依据，宁可少存也不能存错：
+ * 错误标题会把收藏指向别的条目。快照只保留仍在收藏集合里的条目，避免存储膨胀。
+ * @param {unknown} raw - 未知来源的快照集合
+ * @param {string[]} favorites - 归一化后的收藏 ID 列表
+ * @returns {Record<string, {title: string, directionId?: string}>} 合法快照字典
+ */
+function normalizeTitleSnapshots(raw, favorites) {
+  if (!isObject(raw)) return {}
+  const favoriteIds = new Set(favorites)
+  const result = {}
+  for (const [entryId, value] of Object.entries(raw)) {
+    if (!entryId || !favoriteIds.has(entryId) || !isObject(value)) continue
+    const title = typeof value.title === 'string' ? value.title.trim() : ''
+    if (!title) continue
+    const directionId = DIRECTION_IDS.includes(value.directionId) ? value.directionId : undefined
+    result[entryId] = directionId ? { title, directionId } : { title }
+  }
+  return result
+}
+
 /** 归一化用户态：非法字段丢弃、裁剪到上限；坏数据回退空态而非抛错阻断同步 */
 function normalizeState(raw) {
   if (!isObject(raw)) return emptyState()
   const favorites = Array.isArray(raw.favorites)
     ? [...new Set(raw.favorites.filter((id) => typeof id === 'string' && id.length > 0))].slice(0, MAX_FAVORITES)
     : []
+  const titleSnapshots = normalizeTitleSnapshots(raw.titleSnapshots, favorites)
   const history = Array.isArray(raw.history)
     ? raw.history
         .filter((item) => isObject(item) && typeof item.entryId === 'string' && typeof item.readAt === 'number')
@@ -63,6 +87,7 @@ function normalizeState(raw) {
   return {
     schemaVersion: SCHEMA_VERSION,
     favorites,
+    titleSnapshots,
     history,
     readingRecords,
     dailyReads: trimmed,
@@ -76,6 +101,7 @@ function emptyState() {
   return {
     schemaVersion: SCHEMA_VERSION,
     favorites: [],
+    titleSnapshots: {},
     history: [],
     readingRecords: [],
     dailyReads: {},
@@ -154,12 +180,37 @@ function mergeStates(local, remote) {
   return {
     schemaVersion: SCHEMA_VERSION,
     favorites: [...new Set([...remote.favorites, ...local.favorites])].slice(0, MAX_FAVORITES),
+    titleSnapshots: mergeTitleSnapshots(remote.titleSnapshots, local.titleSnapshots, [
+      ...new Set([...remote.favorites, ...local.favorites])
+    ].slice(0, MAX_FAVORITES)),
     history,
     readingRecords: dedupeRecords([...remote.readingRecords, ...local.readingRecords]),
     dailyReads: trimmedDaily,
     historyClearedAt: clearedAt,
     updatedAt: Date.now()
   }
+}
+
+/**
+ * 合并收藏标题快照：以本地为准，云端补齐本地缺失的项。
+ *
+ * 为什么不按时间取舍：快照是「收藏瞬间的标题」，本地是刚上传的权威态，
+ * 本地有值就应保留本地；云端只在本地没有对应快照时补位。
+ * @param {object} remote - 云端快照
+ * @param {object} local - 本地快照
+ * @param {string[]} favorites - 合并后的收藏 ID 列表（快照只保留仍在收藏里的条目）
+ * @returns {object} 合并后的快照
+ */
+function mergeTitleSnapshots(remote, local, favorites) {
+  const favoriteIds = new Set(favorites)
+  const result = {}
+  for (const entryId of favoriteIds) {
+    const localSnapshot = local && local[entryId]
+    const remoteSnapshot = remote && remote[entryId]
+    const picked = localSnapshot || remoteSnapshot
+    if (picked) result[entryId] = picked
+  }
+  return result
 }
 
 /**

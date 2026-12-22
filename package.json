@@ -16,6 +16,7 @@
     "type-check": "tsc --noEmit",
     "lint": "eslint --ext .ts,.tsx --no-error-on-unmatched-pattern src config cloudfunctions tests",
     "test": "node --test tests",
+    "check:cloudfn": "node scripts/check-cloudfn-deps.mjs",
     "parse:entries": "node scripts/parse-interview-md.mjs",
     "content:validate": "node scripts/validate-content-docs.mjs",
     "dataset:diagrams": "node scripts/render-mermaid.mjs",

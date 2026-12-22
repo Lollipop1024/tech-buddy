@@ -64,7 +64,7 @@ export const useSyncStore = create<SyncState>((set, get) => ({
    * 立即同步（手动最高优先级）。进行中直接返回，避免重复触发。
    */
   syncNow: async () => {
-    const blocked = (message: string): SyncResult => ({ success: false, message, state: null })
+    const blocked = (message: string): SyncResult => ({ success: false, message, detail: '', state: null })
     if (inFlight) return blocked('同步进行中')
     // 云函数以 users 集合中的账户记录放行写入；客户端提前拦截并给出可操作引导，
     // 本地数据与 dirty 保持不变，授权昵称后首次 syncNow 会完整上传。

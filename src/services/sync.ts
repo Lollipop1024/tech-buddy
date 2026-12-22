@@ -15,6 +15,7 @@ import Taro from '@tarojs/taro'
 import { callCloud } from './cloud'
 import { loadUserKnowledgeState, saveUserKnowledgeState } from './knowledge'
 import type { UserKnowledgeState } from '@/types/knowledge'
+import { describeCloudFailure } from '@/utils/cloud-error'
 import {
   defaultSyncMeta,
   nextRetryAt,
@@ -35,7 +36,13 @@ export type { SyncMeta, SyncStatus } from '@/utils/sync-meta'
 /** 同步执行结果 */
 export interface SyncResult {
   success: boolean
+  /** 简短结果提示，用于 Toast（微信 Toast 标题有长度上限，过长会被截断） */
   message: string
+  /**
+   * 失败详情：保留错误码与根因，用于页面内联展示。
+   * 成功时为空串。
+   */
+  detail: string
   /** 同步成功后的云端合并态；失败时为 null */
   state: UserKnowledgeState | null
 }
@@ -118,10 +125,13 @@ export async function performSync(): Promise<SyncResult> {
       lastError: null,
       retryCount: 0
     })
-    return { success: true, message: '同步成功', state: merged }
+    return { success: true, message: '同步成功', detail: '', state: merged }
   } catch (error) {
     const current = loadSyncMeta()
-    const message = error instanceof Error ? error.message : '网络异常'
+    const raw = error instanceof Error ? error.message : '网络异常'
+    // 错误可读化：微信原始 errMsg 把根因放在 errMsg: 之后，简单截断会把根因整段切掉，
+    // 只剩「functions execute fail」这种无信息量的壳，排查时无从下手（见 utils/cloud-error.ts）。
+    const detail = describeCloudFailure(raw)
     const retryCount = (current.retryCount || 0) + 1
     // 失败时设下次重试时间；超过退避上限则清空，等手动或启动触发
     const retryAt = nextRetryAt(retryCount)
@@ -129,11 +139,13 @@ export async function performSync(): Promise<SyncResult> {
       ...current,
       status: 'failed' as SyncStatus,
       dirty: true,
-      lastError: message.slice(0, 80),
+      lastError: detail.slice(0, 160),
       retryCount,
       nextSyncAt: current.enabled && retryAt !== null ? retryAt : null
     })
-    return { success: false, message: `同步失败：${message.slice(0, 40)}`, state: null }
+    // Toast 标题有长度上限（过长会被微信截断），所以只放短提示；
+    // 完整详情（含错误码与根因）落进 lastError 由页面内联展示。
+    return { success: false, message: '同步失败', detail, state: null }
   }
 }
 

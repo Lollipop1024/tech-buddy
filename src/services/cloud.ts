@@ -20,7 +20,12 @@ export interface CloudResult<T = unknown> {
 }
 
 export class CloudError extends Error {
-  constructor(message: string, public stage?: string) {
+  /**
+   * @param message - 面向调用方的错误文案
+   * @param stage - 可选的阶段标识（保留供上层分类）
+   * @param raw - 微信原始 errMsg；上层做根因提取时需要它，不要在这里丢掉
+   */
+  constructor(message: string, public stage?: string, public raw?: string) {
     super(message)
     this.name = 'CloudError'
   }

@@ -6,27 +6,55 @@ import AppShell from '@/components/layout/AppShell'
 import EntryListItem from '@/components/knowledge/EntryListItem'
 import { EmptyState, Skeleton } from '@/components/ui'
 import { useCatalog, useUserLibrary } from '@/hooks/useKnowledge'
-import { findEntry, searchEntries } from '@/services/knowledge'
+import { searchEntries } from '@/services/knowledge'
 import { goEntry } from '@/router'
 import type { DirectionId } from '@/types/knowledge'
 import styles from './index.module.scss'
 
-/** 收藏与阅读历史：本地用户态的两个派生视图，支持方向与关键词过滤 */
+/**
+ * 收藏与阅读历史：本地用户态的两个派生视图，支持方向与关键词过滤。
+ *
+ * 计数与列表同源：收藏计数用的是解析后的收藏条目数（favoriteEntries.length），
+ * 列表渲染的也是同一份数据，因此不会出现「计数有数、列表为空」的矛盾状态。
+ * 条目 ID 漂移导致找不回的收藏归入失效收藏，单独提示并允许清理，不计入计数。
+ */
 export default function Favorites() {
   const router = useRouter()
   const [tab, setTab] = useState<'favorites' | 'history'>(router.params.tab === 'history' ? 'history' : 'favorites')
   const [directionId, setDirectionId] = useState<DirectionId | ''>('')
   const [keyword, setKeyword] = useState('')
   const { catalog, isLoading } = useCatalog()
-  const { favorites, history, clearReadHistory } = useUserLibrary()
+  const {
+    favoriteEntries,
+    staleFavorites,
+    recoveredFavoriteCount,
+    history,
+    clearReadHistory,
+    clearStaleFavorites
+  } = useUserLibrary()
 
-  const entries = useMemo(() => {
+  /**
+   * 阅读历史命中的条目：按当前目录过滤。
+   * 为什么要过滤：内容重新发布后历史里的旧 ID 会失效，
+   * 不过滤就会出现与收藏同样的「计数有数、列表为空」。
+   */
+  const historyEntries = useMemo(() => {
     if (!catalog) return []
-    const ids = tab === 'favorites' ? favorites : history.map((item) => item.entryId)
-    return ids
-      .map((id) => findEntry(catalog, id))
-      .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
-  }, [catalog, favorites, history, tab])
+    return history
+      .map((item) => catalog.entries.find((entry) => entry.id === item.entryId))
+      // find 未命中返回 undefined（不是 null）：必须同时排除 null 与 undefined，
+      // 否则失效的历史 ID 会留下 undefined，渲染 visible.map(entry => entry.id) 时崩溃。
+      .filter((entry): entry is NonNullable<typeof entry> => entry !== null && entry !== undefined)
+  }, [catalog, history])
+
+  /**
+   * 当前标签页的条目集合：收藏用解析后的收藏条目，历史用阅读历史命中的条目。
+   * 两者都先经过目录过滤，保证列表里出现的条目一定是当前目录中真实存在的。
+   */
+  const entries = useMemo(
+    () => (tab === 'favorites' ? favoriteEntries : historyEntries),
+    [favoriteEntries, historyEntries, tab]
+  )
 
   /** 在已收藏/已读范围内复用全库检索函数，避免重复实现匹配规则 */
   const visible = useMemo(() => {
@@ -34,6 +62,13 @@ export default function Favorites() {
     const scoped = { ...catalog, entries }
     return searchEntries(scoped, keyword, '', directionId)
   }, [catalog, entries, keyword, directionId])
+
+  /** 收藏计数：与下方列表同源，失效收藏不计入 */
+  const favoriteCount = favoriteEntries.length
+  /** 阅读历史计数：与历史列表同源，只计仍存在于当前目录的条目 */
+  const historyCount = historyEntries.length
+  /** 失效收藏数：目录里已找不到的收藏，需要提示用户 */
+  const staleCount = staleFavorites.length
 
   return (
     <AppShell active='favorites'>
@@ -47,13 +82,13 @@ export default function Favorites() {
           className={`${styles.tab}${tab === 'favorites' ? ` ${styles.tabActive}` : ''}`}
           onClick={() => setTab('favorites')}
         >
-          <Text>收藏（{favorites.length}）</Text>
+          <Text>收藏（{favoriteCount}）</Text>
         </View>
         <View
           className={`${styles.tab}${tab === 'history' ? ` ${styles.tabActive}` : ''}`}
           onClick={() => setTab('history')}
         >
-          <Text>阅读历史（{history.length}）</Text>
+          <Text>阅读历史（{historyCount}）</Text>
         </View>
       </View>
 
@@ -85,6 +120,23 @@ export default function Favorites() {
 
       {tab === 'history' && history.length > 0 ? (
         <Text className={styles.clear} onClick={clearReadHistory}>清空历史</Text>
+      ) : null}
+
+      {/*
+        失效收藏提示：内容被移除或改名的收藏无法展示，单独说明并提供一键清理，
+        避免它们静默地把计数撑大却渲染不出条目。
+      */}
+      {tab === 'favorites' && staleCount > 0 ? (
+        <View className={styles.staleBar}>
+          <Text className={styles.staleText}>
+            {recoveredFavoriteCount > 0
+              ? `有 ${staleCount} 条收藏因内容更新已自动匹配到新条目`
+              : `有 ${staleCount} 条收藏的内容已不存在`}
+          </Text>
+          <Text className={styles.staleAction} onClick={() => clearStaleFavorites()}>
+            清理
+          </Text>
+        </View>
       ) : null}
 
       {isLoading ? (

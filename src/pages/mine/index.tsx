@@ -38,8 +38,9 @@ export default function Mine() {
   /** 云同步资格：已登录且微信登录时同意了昵称；手机号登录用户恒为 true */
   const canSync = isLoggedIn && Boolean(user?.nicknameConsent)
   const { theme, mode, resolvedMode, glassEnabled, setTheme, setMode, setGlassEnabled } = useThemeStore()
-  const { stats, isLoading } = useCatalog()
-  const { favorites, state } = useUserLibrary()
+  const { stats, isLoading, catalog } = useCatalog()
+  // 收藏计数与收藏页同源：使用解析后的收藏条目数，失效收藏不计入。
+  const { favoriteEntries, state } = useUserLibrary()
   const { progress } = useReadingProgress()
   const now = useMemo(() => Date.now(), [])
   const dailyReads = useMemo(() => state.dailyReads ?? {}, [state.dailyReads])
@@ -69,6 +70,8 @@ export default function Mine() {
       return
     }
     const result = await syncNow()
+    // 失败详情（错误码 + 根因）由页面内联展示，Toast 只放短提示：
+    // 微信 Toast 标题有长度上限，过长会被截断，反而看不到关键信息。
     await Taro.showToast({ title: result.message, icon: 'none', duration: 2000 })
   }
 
@@ -101,7 +104,7 @@ export default function Mine() {
 
   const statsView = [
     { value: String(progress.readTotal), label: '已读知识点' },
-    { value: String(favorites.length), label: '收藏知识点' },
+    { value: String(favoriteEntries.length), label: '收藏知识点' },
     { value: String(stats?.sectionCount ?? 0), label: '章节' },
     { value: String(stats?.entryCount ?? 0), label: '已收录知识点' }
   ]
@@ -118,10 +121,21 @@ export default function Mine() {
     else goTab('home')
   }
 
+  /**
+   * 阅读历史条数：与收藏页的历史列表同源，只计仍存在于当前目录的条目。
+   * 为什么不用 state.history.length：内容重新发布后历史里的旧 ID 会失效，
+   * 按原始条数计数会出现与收藏同样的「计数有数、列表为空」。
+   */
+  const historyCount = useMemo(() => {
+    if (!catalog) return 0
+    const entryIds = new Set(catalog.entries.map((entry) => entry.id))
+    return state.history.filter((item) => entryIds.has(item.entryId)).length
+  }, [catalog, state.history])
+
   /** 服务行右侧摘要：收藏/历史展示条数，专题索引说明筛选方式，其余沿用配置 */
   const serviceExtra = (row: DesignServiceRow): string => {
-    if (row.title === '我的收藏') return `${favorites.length} 条`
-    if (row.title === '阅读历史') return `${state.history.length} 条`
+    if (row.title === '我的收藏') return `${favoriteEntries.length} 条`
+    if (row.title === '阅读历史') return `${historyCount} 条`
     if (row.title === '专题索引') return '按章节/更新'
     return row.extra || '→'
   }

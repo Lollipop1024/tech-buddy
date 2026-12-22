@@ -271,15 +271,44 @@ export interface ReadingProgress {
 
 /**
  * 本地用户态版本：与目录 schema 独立。
- * 目录版本必须保持 1.0.0，否则线上目录会被判为不兼容；用户态升到 1.1.0 才引入 dailyReads。
+ * 目录版本必须保持 1.0.0，否则线上目录会被判为不兼容；用户态升到 1.1.0 才引入 dailyReads，
+ * 1.2.0 引入 titleSnapshots（收藏标题快照），用于条目 ID 漂移后的自愈解析。
  */
-export const USER_STATE_SCHEMA_VERSION = '1.1.0'
+export const USER_STATE_SCHEMA_VERSION = '1.2.0'
+
+/**
+ * 用户态可接受的 schema 版本集合（含迁移前版本）。
+ * 读取时任一版本命中即可加载，避免升级后旧数据被整块丢弃。
+ */
+export const USER_STATE_ACCEPTED_VERSIONS = ['1.0.0', '1.1.0', '1.2.0'] as const
+
+/**
+ * 收藏标题快照：记录收藏瞬间的条目标题与所属方向。
+ *
+ * 用途是 ID 漂移后的自愈：条目 ID 由「方向 + 源文件名 + 章节 + 标题」派生，
+ * 源文件改名或重新发布都会让 ID 变化，只存 ID 的收藏会指向不存在的条目。
+ * 快照保留标题与方向，可按「方向 + 标题」在当前目录里找回同一条目。
+ */
+export interface FavoriteSnapshot {
+  /** 条目标题快照（收藏瞬间的原文标题） */
+  title: string
+  /** 所属方向；缺失时按 'unknown' 处理，不参与方向匹配 */
+  directionId?: DirectionId
+}
 
 /** 本地用户态：单一存储键 app:knowledge-state */
 export interface UserKnowledgeState {
   schemaVersion: string
   /** 收藏的 entryId，去重，最多 500 条 */
   favorites: string[]
+  /**
+   * 标题快照：entryId → 条目标题快照。
+   *
+   * 为什么需要：条目 ID 由内容派生，源文件改名或内容重新发布都会让 ID 变化，
+   * 只存 ID 的收藏会指向不存在的条目（表现为「计数有数、列表为空」）。
+   * 快照让收藏在 ID 漂移后仍能按标题找回条目（见 utils/favorite-resolve.ts）。
+   */
+  titleSnapshots: Record<string, FavoriteSnapshot>
   /** 最近阅读，最多 100 条 */
   history: HistoryItem[]
   /**

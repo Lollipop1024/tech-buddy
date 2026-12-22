@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
+  backfillFavoriteSnapshots,
   buildCategoryViews,
   buildDirectionViews,
   buildSectionViews,
@@ -24,7 +25,9 @@ import {
   loadEntryAnswer,
   loadUserKnowledgeState,
   LOCAL_OWNER_KEY,
+  migrateFavoriteIds,
   recordRead,
+  removeStaleFavorites,
   saveUserKnowledgeState,
   searchEntries,
   toggleFavorite,
@@ -33,12 +36,14 @@ import {
 } from '@/services/knowledge'
 import type { CatalogResult } from '@/services/knowledge'
 import { useUserStore } from '@/store/user'
+import { isFavoriteEntry, resolveFavorites } from '@/utils/favorite-resolve'
 import type {
   CatalogLoadInfo,
   CatalogStats,
   CategoryView,
   DirectionId,
   DirectionView,
+  FavoriteSnapshot,
   KnowledgeEntry,
   ReadingProgress,
   SectionView,
@@ -362,6 +367,10 @@ function getSharedState(): UserKnowledgeState {
 /**
  * 写入共享用户态并广播；默认把同步元数据标记为 dirty。
  * 用户操作（收藏 / 阅读 / 进度 / 清空）都经此函数，保证下次同步能上传完整快照。
+ *
+ * 状态未变化时直接返回：不广播也不标 dirty。
+ * 为什么需要：目录就绪后的快照回填与 ID 迁移是幂等的，多数时候并不改变状态；
+ * 无条件标脏会让每次打开目录都产生一次「待上传」，白白触发云端同步。
  * @param updater - 状态转换函数
  * @param markSyncDirty - 是否为本地新增变更；同步成功后回写云端合并态时传 false，
  *   避免把刚同步完的状态再次标脏导致永远清不掉 dirty
@@ -370,7 +379,10 @@ function updateSharedState(
   updater: (current: UserKnowledgeState) => UserKnowledgeState,
   markSyncDirty = true
 ): void {
-  const next = updater(getSharedState())
+  const current = getSharedState()
+  const next = updater(current)
+  // 幂等转换返回同一引用，说明状态未变：跳过广播与标脏。
+  if (next === current) return
   sharedUserState = next
   if (markSyncDirty) markSyncDirtyFlag()
   for (const listener of listeners) listener(next)
@@ -394,9 +406,14 @@ export function applyRemoteState(next: UserKnowledgeState): void {
 /**
  * 收藏、阅读历史与当前阅读记录读写；所有实例订阅同一份状态。
  * ownerKey 决定记录的用户作用域：登录后取 openid，未登录统一为 local。
+ *
+ * 收藏口径：对外暴露的是「解析后的收藏条目」而不是裸 ID 列表。
+ * 条目 ID 由内容派生，内容重新发布后 ID 会变化，只按 ID 过滤会让计数有数而列表为空；
+ * 解析层按 ID + 标题快照回退，计数与展示因此始终一致（见 utils/favorite-resolve.ts）。
  */
 export function useUserLibrary() {
   const [state, setStateInternal] = useState<UserKnowledgeState>(getSharedState)
+  const { catalog } = useCatalog()
   const openid = useUserStore((storeState) => storeState.openid)
   const ownerKey = openid ?? LOCAL_OWNER_KEY
 
@@ -409,8 +426,30 @@ export function useUserLibrary() {
     }
   }, [])
 
-  const toggle = useCallback((entryId: string) => {
-    updateSharedState((current) => toggleFavorite(current, entryId))
+  /**
+   * 目录就绪后回填收藏快照并迁移旧条目 ID。
+   *
+   * 为什么需要：1.1.0 及更早的用户态没有快照，条目 ID 一旦漂移就再也找不回条目。
+   * 回填让存量用户立即获得自愈能力；迁移把旧 ID 换成当前目录的正式 ID，
+   * 从此稳定。快照只补缺失项，不覆盖已有快照；迁移不标脏（ID 迁移不代表内容变更，
+   * 但确实改变了用户态，交给同步标记处理）。
+   */
+  useEffect(() => {
+    if (!catalog) return
+    updateSharedState((current) => migrateFavoriteIds(backfillFavoriteSnapshots(current, catalog), catalog))
+  }, [catalog])
+
+  /**
+   * 解析后的收藏：命中的条目 + 失效的收藏。
+   * 失效收藏是「当前目录里确实找不到」的项，需要界面提示并允许用户清理。
+   */
+  const resolvedFavorites = useMemo(
+    () => resolveFavorites(catalog, state.favorites, state.titleSnapshots),
+    [catalog, state.favorites, state.titleSnapshots]
+  )
+
+  const toggle = useCallback((entryId: string, snapshot?: FavoriteSnapshot) => {
+    updateSharedState((current) => toggleFavorite(current, entryId, snapshot))
   }, [])
 
   const markRead = useCallback((entryId: string) => {
@@ -437,17 +476,41 @@ export function useUserLibrary() {
     updateSharedState((current) => clearHistory(current))
   }, [])
 
+  /** 清理失效收藏：把目录里已不存在的收藏项移除，避免计数虚高 */
+  const clearStaleFavorites = useCallback((staleIds?: string[]) => {
+    const ids = staleIds ?? resolvedFavorites.stale.map((item) => item.entryId)
+    if (!ids.length) return
+    updateSharedState((current) => removeStaleFavorites(current, ids))
+  }, [resolvedFavorites.stale])
+
   /** 用云端合并态覆盖本机（同步专用）：不标 dirty，否则刚同步完又变待上传 */
   const replaceState = useCallback((next: UserKnowledgeState) => {
     applyRemoteState(next)
   }, [])
 
-  const isFavorited = useCallback((entryId: string) => state.favorites.includes(entryId), [state.favorites])
+  /**
+   * 判断条目是否已收藏：口径与收藏页计数一致（ID 命中或快照命中）。
+   * 避免详情页显示「收藏」而收藏页列着它这类自相矛盾的状态。
+   */
+  const isFavorited = useCallback(
+    (entryId: string, entry?: KnowledgeEntry) => {
+      if (state.favorites.includes(entryId)) return true
+      if (!entry) return false
+      return isFavoriteEntry(state.favorites, state.titleSnapshots, entry)
+    },
+    [state.favorites, state.titleSnapshots]
+  )
 
   return {
     state,
     ownerKey,
     favorites: state.favorites,
+    /** 解析后的收藏条目（可直接渲染），与收藏页计数同源 */
+    favoriteEntries: resolvedFavorites.entries,
+    /** 失效收藏：当前目录里找不到对应条目 */
+    staleFavorites: resolvedFavorites.stale,
+    /** 失效收藏中按标题找回的数量 */
+    recoveredFavoriteCount: resolvedFavorites.recoveredCount,
     history: state.history,
     readingRecords: state.readingRecords,
     toggle,
@@ -456,6 +519,7 @@ export function useUserLibrary() {
     saveProgress,
     clearProgress,
     clearReadHistory,
+    clearStaleFavorites,
     replaceState
   }
 }

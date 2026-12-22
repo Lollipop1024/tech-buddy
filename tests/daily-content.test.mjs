@@ -30,7 +30,8 @@ test('答案前缀与 Markdown 表格不会进入推荐卡', () => {
 test('回头看看只取 30 天前读过且未收藏的条目', () => {
   const content = read('src/utils/daily-content.ts')
   assert.ok(content.includes('const REVIEW_WINDOW_MS = 30 * 24 * 60 * 60 * 1000'), '回顾窗口不是 30 天')
-  assert.ok(content.includes('!favorites.includes(item.entryId)'), '已收藏条目应排除')
+  // 收藏口径为解析后的条目集合：条目 ID 漂移后只按 ID 判断会误判未收藏。
+  assert.ok(content.includes('!favoriteIds.has(item.entryId)'), '已收藏条目应排除')
   assert.ok(content.includes('limit = 3'), '回顾条数上限缺失')
 })
 
@@ -40,7 +41,7 @@ test('首页接入推荐与回顾，「换一篇」只改变 offset', () => {
   assert.ok(home.includes('dailyPoint = dailyPick ? displayTitle(dailyPick.title) :'), '主文案应为题目标题')
   assert.ok(home.includes('dailySummary = dailyPick ? displaySummary(dailyPick) :'), '副文案应走摘要清洗')
   assert.ok(!home.includes('extractDailyPoint'), '首页不得再直接提取答案正文')
-  assert.ok(home.includes('pickReviewEntries(catalog, history, favorites, now)'), '首页未接入回头看看')
+  assert.ok(home.includes('pickReviewEntries(catalog, history, favoriteEntries, now)'), '首页未接入回头看看')
   assert.ok(home.includes('setShuffleOffset((current) => current + 1)'), '换一篇未递增 offset')
   assert.ok(!home.includes('recentEntries'), '首页不应再列最近更新条目')
 })

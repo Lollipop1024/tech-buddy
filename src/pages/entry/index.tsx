@@ -11,6 +11,7 @@ import { useReadingTracker } from '@/hooks/useReadingTracker'
 import { asDirectionId, displayTags, displayTitle, findDirection, findSection } from '@/services/knowledge'
 import { goCategory, goEntry } from '@/router'
 import { entrySourceInfo } from '@/utils/entry-source'
+import { buildFavoriteSnapshot } from '@/utils/favorite-resolve'
 import styles from './index.module.scss'
 
 /** 知识点详情：方向/章节定位 + 原文正文 + 同章节内导航 */
@@ -78,7 +79,7 @@ export default function EntryPage() {
     )
   }
 
-  const favorited = entry ? isFavorited(entry.id) : false
+  const favorited = entry ? isFavorited(entry.id, entry) : false
   const previous = neighbors.previous
   const next = neighbors.next
   /** 章节内位置与总数，用于导航上方的「第 N / M 篇」指示 */
@@ -120,7 +121,7 @@ export default function EntryPage() {
                   </View>
                   <View
                     className={`${styles.favorite}${favorited ? ` ${styles.favoriteOn}` : ''}`}
-                    onClick={() => toggle(entry.id)}
+                    onClick={() => toggle(entry.id, buildFavoriteSnapshot(entry))}
                   >
                     <ThemeIcon name='bookmark' state={favorited ? 'active' : 'inactive'} size='sm' />
                     <Text>{favorited ? '已收藏' : '收藏'}</Text>

@@ -10,7 +10,7 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8')
 
 test('领域类型拆分用户态版本并声明按日计数', () => {
   const types = read('src/types/knowledge.ts')
-  assert.ok(types.includes("export const USER_STATE_SCHEMA_VERSION = '1.1.0'"), '用户态版本未独立升级')
+  assert.ok(types.includes("export const USER_STATE_SCHEMA_VERSION = '1.2.0'"), '用户态版本未独立升级')
   assert.ok(types.includes('dailyReads: Record<string, number>'), '用户态缺少 dailyReads')
   assert.ok(types.includes('回答「哪天读过、读了多少次」'), '未说明 dailyReads 与 history 的分工')
 })

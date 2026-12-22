@@ -51,9 +51,12 @@ export function pickDailyEntry(
 /**
  * 挑出值得回看的条目：30 天前读过、且尚未收藏，按阅读时间从旧到新取前 N 条。
  * 这只是历史条目的重新呈现，不是错题本或复习任务。
+ *
+ * 收藏口径传入的是「解析后的收藏条目」而非裸 ID 列表：条目 ID 漂移后，
+ * 只按 ID 判断会把已收藏的条目误判为未收藏，从而重复推荐。
  * @param catalog - 当前生效目录
  * @param history - 本地阅读历史
- * @param favorites - 已收藏的 entryId
+ * @param favorites - 已收藏的条目（解析后，与收藏页同源）
  * @param now - 基准时间
  * @param limit - 最多返回条数，默认 3
  * @returns 可展示的条目数组
@@ -61,17 +64,18 @@ export function pickDailyEntry(
 export function pickReviewEntries(
   catalog: KnowledgeCatalog | null,
   history: HistoryItem[],
-  favorites: string[],
+  favorites: KnowledgeEntry[],
   now: number,
   limit = 3
 ): KnowledgeEntry[] {
   if (!catalog || limit <= 0) return []
   const cutoff = now - REVIEW_WINDOW_MS
   const byId = new Map(catalog.entries.map((entry) => [entry.id, entry]))
+  const favoriteIds = new Set(favorites.map((entry) => entry.id))
   const seen = new Set<string>()
   const result: KnowledgeEntry[] = []
   const candidates = history
-    .filter((item) => item.readAt <= cutoff && !favorites.includes(item.entryId))
+    .filter((item) => item.readAt <= cutoff && !favoriteIds.has(item.entryId))
     .sort((left, right) => left.readAt - right.readAt)
   for (const item of candidates) {
     if (seen.has(item.entryId)) continue

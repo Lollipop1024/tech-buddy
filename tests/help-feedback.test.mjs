@@ -175,7 +175,9 @@ test('收藏/历史/专题索引保留且有明确摘要说明', () => {
   assert.ok(services.includes('阅读历史'), '缺少历史入口')
   assert.ok(services.includes('专题索引'), '缺少专题索引入口')
   const mine = read('src/pages/mine/index.tsx')
-  assert.ok(mine.includes('favorites.length'), '收藏入口未展示条数')
-  assert.ok(mine.includes('state.history.length'), '历史入口未展示条数')
+  // 收藏条数用解析后的收藏条目数，与收藏页计数同源，避免两处口径不一致。
+  assert.ok(mine.includes('favoriteEntries.length'), '收藏入口未展示条数')
+  assert.ok(mine.includes('${historyCount} 条'), '历史入口未展示条数')
+  assert.ok(mine.includes('const historyCount = useMemo'), '历史条数未与当前目录对齐')
   assert.ok(mine.includes('按章节/更新'), '专题索引未说明组织方式')
 })

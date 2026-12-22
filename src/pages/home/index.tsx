@@ -41,7 +41,7 @@ const RESUME_PROMPT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
 export default function Home() {
   const { catalog, info, isLoading, error, refresh } = useCatalog()
   const { views } = useDirectionViews()
-  const { history, favorites, state, ownerKey, clearProgress } = useUserLibrary()
+  const { history, favoriteEntries, state, ownerKey, clearProgress } = useUserLibrary()
   const { greeting } = useDailyGreeting()
   const [shuffleOffset, setShuffleOffset] = useState(0)
   const [showResumePrompt, setShowResumePrompt] = useState(false)
@@ -127,8 +127,8 @@ export default function Home() {
 
   /** 回头看看：30 天前读过且未收藏的条目，最多 3 条 */
   const reviewEntries = useMemo(
-    () => pickReviewEntries(catalog, history, favorites, now),
-    [catalog, history, favorites, now]
+    () => pickReviewEntries(catalog, history, favoriteEntries, now),
+    [catalog, history, favoriteEntries, now]
   )
 
   const handleOpenDaily = (): void => {
@@ -309,7 +309,7 @@ export default function Home() {
       </View>
 
       <View className={styles.footnote}>
-        <Text>收藏 {favorites.length} 条 · 数据更新于 {catalog?.meta.updatedAt ?? '—'}</Text>
+        <Text>收藏 {favoriteEntries.length} 条 · 数据更新于 {catalog?.meta.updatedAt ?? '—'}</Text>
       </View>
 
       {showResumePrompt && resumeRecord && resumeEntry ? (

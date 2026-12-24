@@ -1,5 +1,7 @@
 // 方向卡片：移动端单列、平板两列、桌面四列；进度轨道使用主题令牌。
 // 卡片自动使用当前方向的行内 CSS 变量（--dir-*），与其他卡片形成差异化色彩。
+@use '../../styles/responsive.scss' as bp;
+
 .card {
   padding: 16px;
   border: 1px solid var(--dir-soft-border, var(--border, #e5e7eb));
@@ -90,7 +92,7 @@
   color: var(--text-sub, #6b7280);
 }
 
-@media (min-width: 640px) {
+@include bp.bp-medium {
   .card {
     padding: 18px;
   }

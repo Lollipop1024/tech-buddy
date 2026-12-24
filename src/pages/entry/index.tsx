@@ -9,15 +9,22 @@ import { Skeleton } from '@/components/ui'
 import { useCatalog, useEntry, useUserLibrary } from '@/hooks/useKnowledge'
 import { useReadingTracker } from '@/hooks/useReadingTracker'
 import { asDirectionId, displayTags, displayTitle, findDirection, findSection } from '@/services/knowledge'
-import { goCategory, goEntry } from '@/router'
+import { TAB_ROUTES, goCategory, goEntry } from '@/router'
 import { entrySourceInfo } from '@/utils/entry-source'
 import { buildFavoriteSnapshot } from '@/utils/favorite-resolve'
+import { resolveOriginTab } from '@/utils/origin-tab'
 import styles from './index.module.scss'
 
 /** 知识点详情：方向/章节定位 + 原文正文 + 同章节内导航 */
 export default function EntryPage() {
   const router = useRouter()
   const entryId = typeof router.params.id === 'string' ? router.params.id : ''
+  // 从页面栈推断进入详情页前所在的 tab 并高亮，让用户明确当前归属；
+  // 纯净栈（直达/冷启动）无来源 tab 时返回 null，保持无高亮回退。
+  const originTab = useMemo(
+    () => resolveOriginTab(Taro.getCurrentPages(), TAB_ROUTES),
+    []
+  )
   // 列表跳转时透传的方向 hint：让正文分片请求与目录请求并行，而非等目录返回后再发起。
   // 外部参数必须经守卫收窄，非法值退回 undefined 由 useEntry 从目录推导。
   const hintedDirectionId = asDirectionId(router.params.direction)
@@ -70,7 +77,7 @@ export default function EntryPage() {
 
   if (!isLoading && !entry) {
     return (
-      <AppShell active={null}>
+      <AppShell active={originTab} showBack>
         <View className={styles.missing}>
           <Text>内容不存在或已被移除</Text>
           <Text className={styles.link} onClick={() => Taro.navigateBack()}>返回上一页</Text>
@@ -88,7 +95,7 @@ export default function EntryPage() {
   const tags = entry ? displayTags(entry) : []
 
   return (
-    <AppShell active={null}>
+    <AppShell active={originTab} showBack>
       {entry ? (
         <View className={styles.page}>
           <View className={styles.crumb}>

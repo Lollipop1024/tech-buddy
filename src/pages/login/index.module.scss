@@ -1,5 +1,6 @@
 // 登录页：单列卡片，移动端优先；按钮层级统一复用 interactions.scss。
 @use '../../styles/interactions.scss' as ui;
+@use '../../styles/responsive.scss' as bp;
 
 .header {
   display: flex;
@@ -175,7 +176,7 @@
   padding: 0 4px;
 }
 
-@media (min-width: 1024px) {
+@include bp.bp-wide {
   .card {
     max-width: 520px;
     margin: 0 auto;

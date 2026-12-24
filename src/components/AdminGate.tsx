@@ -3,6 +3,7 @@ import { PropsWithChildren, useEffect } from 'react'
 import { useAdmin } from '@/hooks/useAdmin'
 import { useGlassClass } from '@/hooks/useGlassClass'
 import { useThemeClass } from '@/hooks/useThemeClass'
+import { useViewportClass } from '@/hooks/useViewportClass'
 import { goHome } from '@/router'
 
 // 管理页唯一权限闸门（§4.12.2）：全项目仅此处做重定向，
@@ -13,6 +14,8 @@ export default function AdminGate({ children }: PropsWithChildren) {
   const { isAdmin, loading } = useAdmin()
   const themeClassName = useThemeClass()
   const glassClassName = useGlassClass()
+  // 响应式 class 挂页面级根节点，让 admin 分包同样由 JS 实测宽度驱动断点。
+  const viewportClassName = useViewportClass()
 
   // 副作用不放在 render 中，避免渲染期导航
   useEffect(() => {
@@ -26,11 +29,16 @@ export default function AdminGate({ children }: PropsWithChildren) {
   // 在暗色管理页上与深色背景对比度不足（见 app.scss 的 .admin-root 说明）。
   if (loading) {
     return (
-      <View className={`admin-root ${themeClassName} ${glassClassName}`}>
+      <View className={`admin-root ${themeClassName} ${glassClassName} ${viewportClassName}`}>
         <Text>校验权限…</Text>
       </View>
     )
   }
-  if (!isAdmin) return <View className={`admin-root ${themeClassName} ${glassClassName}`} />
-  return <View className={`admin-root ${themeClassName} ${glassClassName}`}>{children}</View>
+  if (!isAdmin)
+    return <View className={`admin-root ${themeClassName} ${glassClassName} ${viewportClassName}`} />
+  return (
+    <View className={`admin-root ${themeClassName} ${glassClassName} ${viewportClassName}`}>
+      {children}
+    </View>
+  )
 }

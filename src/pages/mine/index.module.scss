@@ -1,5 +1,6 @@
 // 我的：移动端单列卡片，桌面端最大宽度约束；按钮复用全站交互 mixin。
 @use '../../styles/interactions.scss' as ui;
+@use '../../styles/responsive.scss' as bp;
 
 .profile {
   display: flex;
@@ -414,7 +415,7 @@
   color: var(--text-weak, #9ca3af);
 }
 
-@media (min-width: 1024px) {
+@include bp.bp-wide {
   .appearanceCard {
     flex-direction: row;
     align-items: flex-start;
@@ -544,7 +545,7 @@
   opacity: 0.6;
 }
 
-@media (min-width: 1024px) {
+@include bp.bp-wide {
   .profile,
   .services {
     max-width: 900px;

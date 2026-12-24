@@ -1,5 +1,6 @@
 // 专题详情：桌面端列表居中，保持长列表阅读节奏；按钮复用全站交互 mixin。
 @use '../../styles/interactions.scss' as ui;
+@use '../../styles/responsive.scss' as bp;
 
 .header {
   margin-bottom: 18px;
@@ -113,7 +114,7 @@
   font-size: 13px;
 }
 
-@media (min-width: 1024px) {
+@include bp.bp-wide {
   .list {
     max-width: 900px;
   }

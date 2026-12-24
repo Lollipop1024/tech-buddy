@@ -1,0 +1,35 @@
+/**
+ * 响应式断点双轨 mixin（class 驱动 + @media 兜底）。
+ *
+ * 为什么不能只用 @media：真机（安卓/鸿蒙平板与部分 iPad 横屏）WebView 的 CSS
+ * 视口宽度与 `windowWidth` 不一致，横屏时常按 768px 等基准计算，
+ * `@media (min-width: 960px)` 永不命中，导致一直停留在手机单栏布局。
+ * `useViewportClass` 用 `Taro.getWindowInfo().windowWidth` 在页面级根节点
+ * （AppShell / AdminGate）挂 `vp-medium` / `vp-wide`，再由本 mixin 的
+ * `:global(.vp-wide)` 后代选择器命中，保证真机与 PC 表现一致。
+ *
+ * 保留 `@media` 分支作为 H5 浏览器与 class 尚未挂载首帧的兜底；两者样式等价，
+ * 同时命中不产生冲突。
+ *
+ * 所有断点数值须与 `src/hooks/useViewportClass.ts` 的常量保持一致。
+ */
+
+/// 中等屏断点（≥640px）：`vp-medium` 由累进 class 在中屏与宽屏均挂载。
+@mixin bp-medium {
+  :global(.vp-medium) {
+    @content;
+  }
+  @media (min-width: 640px) {
+    @content;
+  }
+}
+
+/// 宽屏断点（≥960px）：桌面导航、1180px 容器、详情页双栏均由此驱动。
+@mixin bp-wide {
+  :global(.vp-wide) {
+    @content;
+  }
+  @media (min-width: 960px) {
+    @content;
+  }
+}

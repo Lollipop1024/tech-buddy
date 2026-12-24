@@ -103,6 +103,18 @@ export function goTab(key: TabKey): void {
 export const goHome = (): void => goTab('home')
 
 /**
+ * 返回上一页（用于详情页等自定义导航页面，无微信原生返回箭头）。
+ * 页面栈仅有当前页时（如直达/reLaunch 进入）回退到首页，避免调用 navigateBack 静默失败。
+ */
+export function goBack(): void {
+  if (getPageStackDepth() > 1) {
+    Taro.navigateBack()
+  } else {
+    goHome()
+  }
+}
+
+/**
  * 前往专题索引；可携带方向、关键词、组织方式与聚焦标记，便于首页卡片直达。
  * 无参数时等同切到「专题」tab，走 switchTab 复用页面实例；
  * 带参数时通过 query 透传初始状态，走 reLaunch 保证各端一致。

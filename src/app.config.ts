@@ -23,7 +23,11 @@ export default defineAppConfig({
     navigationBarBackgroundColor: '#ffffff',
     navigationBarTextStyle: 'black',
     // 与 app.scss 的 page 背景一致，避免切页瞬间露出异色底
-    backgroundColor: '#fafafa'
+    backgroundColor: '#fafafa',
+    // 允许手机/安卓平板随设备旋转（resizable 仅对 iPad 生效，安卓平板旋转靠此字段）。
+    // 横屏后 windowWidth 变为长边（如 KJR-W09 从 600 → 1000），命中 WIDE_MIN_WIDTH=960 的双栏布局；
+    // 手机横屏（通常 ≤932）达不到 960，仍保持单栏。
+    pageOrientation: 'auto'
   },
   // 声明自定义 tabBar 以启用 wx.switchTab 复用 tab 页面实例：
   // 此前未注册 tabBar 只能用 reLaunch 切 tab，销毁并重建页面导致白屏帧与骨架屏二次闪烁。
@@ -43,9 +47,10 @@ export default defineAppConfig({
     ]
   },
   // iPad 支持旋转横屏，桌面端（Windows/Mac）窗口可自由缩放。
-  // resizable 是 AppConfig 顶层字段（不在 window 内）；iPad 横屏逻辑宽度 ≥1024px，
-  // 直接命中现有桌面断点（AppShell 切桌面导航、内容区限宽/双栏），无需新增平板样式；
-  // 竖屏（744~834px）仍走手机布局。
+  // resizable 是 AppConfig 顶层字段（不在 window 内），仅对 iPad 生效；
+  // 安卓/鸿蒙平板与手机的旋转由 window.pageOrientation: 'auto' 控制。
+  // 横屏后逻辑宽度达到长边（iPad ≥1024、KJR-W09 等安卓平板约 1000），
+  // 命中 WIDE_MIN_WIDTH=960 的双栏断点（AppShell 切桌面导航、详情页双栏）。
   resizable: true,
   // 开启组件按需注入：只注入当前页面用到的自定义组件，缩减启动时代码量。
   // 微信代码质量检查项，需与分包结构保持一致（admin 分包页面不受影响）。

@@ -1,6 +1,7 @@
-// 响应式外壳样式：移动端优先，>=1024px 切换为顶部导航 + 居中宽容器。
+// 响应式外壳样式：移动端优先，>=960px 切换为顶部导航 + 居中宽容器。
 // 视觉基准：ai-agent-interview-prep.html —— 白色 sticky 导航 + 灰阶描边 + 靛蓝选中态。
 @use '../../styles/interactions.scss' as ui;
+@use '../../styles/responsive.scss' as bp;
 
 .shell {
   min-height: 100vh;
@@ -11,16 +12,29 @@
   //   2) 纯 rpx 版是安卓真机兜底——WXSS 在安卓不支持 calc(rpx + env())，
   //      带 env 的声明会被整条丢弃，若无此条则底部留白直接为 0；
   //   3) 带 env 的 rpx 版给 iOS 叠加安全区，H5 不认 rpx 会自动忽略。
-  // 桌面端在 1024px 断点中归零。
+  // 桌面端归零底栏留白：.vp-wide 由 JS 实测宽度挂在 .shell 自身（真机权威），
+  // @media 作 H5 兜底；两者并列以覆盖上方多重兜底声明。
   padding-bottom: calc(3.75rem + env(safe-area-inset-bottom, 0px));
   padding-bottom: 150rpx;
   padding-bottom: calc(150rpx + env(safe-area-inset-bottom, 0px));
   background: var(--bg, #fafafa);
   color: var(--text, #1f2937);
+
+  &:global(.vp-wide) {
+    padding-bottom: 0;
+  }
+
+  @media (min-width: 960px) {
+    padding-bottom: 0;
+  }
 }
 
 .desktopHeader {
   display: none;
+  // 毛玻璃挂在基础定义而非断点块内：glass-surface 内部用 `:global(.glass-on) &`，
+  // 若嵌进 bp-wide 的 `:global(.vp-wide) { ... }` 会变成 `.glass-on .vp-wide .desktopHeader`
+  // 而两个开关 class 同挂 .shell 根节点（非祖先关系）导致毛玻璃失效。放此处两种分支都命中。
+  @include ui.glass-surface;
 }
 
 .mobileHeader {
@@ -66,6 +80,19 @@
   color: var(--text-sub, #6b7280);
 }
 
+// 返回按钮：详情页等自定义导航页面无微信原生返回箭头，mobile / desktop 两端共用样式。
+.backButton,
+.mobileBackButton {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 16px;
+  font-size: 14px;
+  color: var(--text-sub, #6b7280);
+  cursor: pointer;
+}
+
 .main {
   width: 100%;
   max-width: 100%;
@@ -77,17 +104,13 @@
   display: block;
 }
 
-@media (min-width: 640px) {
+@include bp.bp-medium {
   .main {
     padding: 20px 24px 32px;
   }
 }
 
-@media (min-width: 1024px) {
-  .shell {
-    padding-bottom: 0;
-  }
-
+@include bp.bp-wide {
   .mobileHeader,
   .mobileTabBar {
     display: none;
@@ -98,8 +121,6 @@
     position: sticky;
     top: 0;
     z-index: 9;
-    // 桌面导航同样只在覆盖内容时使用毛玻璃，实底降级保持一致。
-    @include ui.glass-surface;
     border-bottom: 1px solid var(--border, #e5e7eb);
   }
 

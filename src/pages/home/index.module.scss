@@ -1,6 +1,7 @@
 // 首页 v2：移动端单列，桌面端方向区与日历区并排。
 // 卡片与按钮统一复用 styles/interactions.scss 的 mixin，避免各页风格漂移。
 @use '../../styles/interactions.scss' as ui;
+@use '../../styles/responsive.scss' as bp;
 
 .hero {
   position: relative;
@@ -491,13 +492,13 @@
   color: var(--text-sub, #6b7280);
 }
 
-@media (min-width: 640px) {
+@include bp.bp-medium {
   .gridItem {
     width: calc(50% - 6px);
   }
 }
 
-@media (min-width: 1024px) {
+@include bp.bp-wide {
   .hero {
     padding: 32px 36px;
   }

@@ -1,5 +1,7 @@
 // 阅读日历：7 列网格；compact 两行摘要，month 整月视图。
 // 所有颜色只取主题变量：文字强化层级，热力和今天态由专门令牌表达，明暗主题自动适配。
+@use '../../styles/responsive.scss' as bp;
+
 .calendar {
   width: 100%;
 }
@@ -145,7 +147,7 @@
   border-radius: 999px;
 }
 
-@media (min-width: 640px) {
+@include bp.bp-medium {
   .grid,
   .weekRow {
     column-gap: 6px;

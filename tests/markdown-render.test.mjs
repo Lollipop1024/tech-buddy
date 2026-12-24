@@ -166,9 +166,11 @@ test('详情页上下篇导航视觉规范统一且缺省不占位', () => {
   assert.ok(style.includes('translateX(-2px)'), '上一篇箭头缺少按压位移')
   assert.ok(style.includes('translateX(2px)'), '下一篇箭头缺少按压位移')
   assert.ok(style.includes('margin-top: 24px'), '与正文卡的间隔不符合规范')
-  // 响应式：窄屏纵向堆叠（小程序全部机型），桌面端才并排
-  const narrow = style.slice(0, style.indexOf('@media (min-width: 1024px)'))
-  const desktop = style.slice(style.indexOf('@media (min-width: 1024px)'))
+  // 响应式：窄屏纵向堆叠（小程序全部机型），桌面端才并排（双轨 mixin 锚点）
+  const breakpointAt = style.indexOf('@include bp.bp-wide')
+  assert.ok(breakpointAt > 0, '桌面断点已改为 bp-wide 双轨 mixin')
+  const narrow = style.slice(0, breakpointAt)
+  const desktop = style.slice(breakpointAt)
   assert.ok(/\.neighbors\s*\{[^}]*flex-direction:\s*column/s.test(narrow), '窄屏应纵向堆叠避免标题被挤压')
   assert.ok(/\.neighbors\s*\{[^}]*flex-direction:\s*row/s.test(desktop), '桌面端应并排布局')
 })
@@ -217,13 +219,19 @@ test('连续阅读不累积页面栈，超阈值后替换当前页', () => {
   assert.ok(entry.includes('goEntry(next.id)'), '下一篇跳转未走连续阅读路径')
 })
 
-test('详情页不高亮任何底部 tab，避免错误的归属暗示', () => {
+test('详情页按来源 tab 高亮并支持返回，缺失来源时保守无高亮', () => {
   const entry = read('src/pages/entry/index.tsx')
   const shell = read('src/components/layout/AppShell.tsx')
   const tabBar = read('src/components/design/TabBar.tsx')
   const types = read('src/types/design.ts')
-  assert.equal((entry.match(/active=\{null\}/g) || []).length, 2, '详情页两处导航都应无高亮')
-  assert.ok(!entry.includes("active='home'"), '详情页不应高亮首页 tab')
+  const origin = read('src/utils/origin-tab.ts')
+  const router = read('src/router/index.ts')
+  assert.equal((entry.match(/active=\{originTab\}/g) || []).length, 2, '详情页两处导航都应高亮来源 tab')
+  assert.equal((entry.match(/showBack/g) || []).length, 2, '详情页两处导航都应显示返回按钮')
+  assert.ok(entry.includes('resolveOriginTab(Taro.getCurrentPages(), TAB_ROUTES)'), '未从页面栈推断来源 tab')
+  assert.ok(origin.includes('export function resolveOriginTab'), '缺少来源 tab 推断纯函数')
+  assert.ok(router.includes('export function goBack'), '路由层缺少返回上一页封装')
+  assert.ok(shell.includes('showBack'), 'AppShell 未支持返回按钮')
   assert.ok(types.includes('export type NavActive = TabKey | null'), '缺少无高亮状态类型')
   assert.ok(shell.includes('active: NavActive'), 'AppShell 未支持无高亮')
   assert.ok(tabBar.includes('active: NavActive'), 'TabBar 未支持无高亮')

@@ -2,12 +2,13 @@
 // 视觉基准：ai-agent-interview-prep.html —— 主色标题/列表符、灰底洋红内联代码、
 // 深蓝板岩代码块、靛蓝表头斑马纹表格；深浅色取值全部走主题变量。
 @use '../../styles/interactions.scss' as ui;
+@use '../../styles/responsive.scss' as bp;
 
 .content {
   width: 100%;
 }
 
-@media (min-width: 1024px) {
+@include bp.bp-wide {
   .content {
     max-width: 72ch;
   }

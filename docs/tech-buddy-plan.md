@@ -88,16 +88,17 @@ TabBar 为自绘四 tab：`首页 / 专题 / 收藏 / 我的`；桌面端隐藏�
 | --- | --- | --- |
 | 手机 | `< 640px` | 单列、顶部精简头、底部 TabBar、正文全宽 |
 | 平板 | `640px–1023px` | 双列卡片、顶部导航仍可横向滚动 |
-| 桌面 | `>= 1024px` | 内容居中最大宽 1180px、三列卡片、顶部导航展开、隐藏底部 TabBar |
+| 桌面 | `>= 960px` | 内容居中最大宽 1180px、三列卡片、顶部导航展开、隐藏底部 TabBar |
 
 实现约束：
 
-1. 新增页面样式使用 `px` / `%` / `flex` / `clamp()`，并在 SCSS 中写媒体查询；不再把桌面端强行约束成 400px 手机宽。
+1. 新增页面样式使用 `px` / `%` / `flex` / `clamp()`，并通过 `src/styles/responsive.scss` 的 `bp.bp-medium` / `bp.bp-wide` mixin 编写断点；不再把桌面端强行约束成 400px 手机宽。
 2. 内容容器统一 `.app-shell` 最大宽 1180px；卡片列宽用 `flex-wrap` + 断点百分比，避免依赖 CSS Grid 在小程序端的兼容性。
 3. 交互热区不小于 `40px`；桌面端正文最大行宽 `72ch` 以保证长文可读性。
 4. `app.scss` 不再使用 `!important` 覆写根字号为手机宽度；H5 根字号由 `app.tsx` 按视口同步，rpx 只在遗留设计组件内使用，新页面不写 rpx。
-5. 移动端隐藏桌面导航，桌面端隐藏底部 TabBar；断点切换不依赖 JS 埋点。
-6. 固定底栏的内容留白必须按视口等比缩放（底栏自身用 `rpx`）：`.shell` 依次写 `calc(3.75rem + env(...))`（H5）、`150rpx`（安卓真机兜底）、`calc(150rpx + env(...))`（iOS 安全区）。**安卓 WXSS 不支持 `calc(rpx + env())`，带 `env` 的声明会被整条丢弃**；缺少纯 `rpx` 兜底会导致平板滚到底时内容被底栏遮住。
+5. 移动端隐藏桌面导航，桌面端隐藏底部 TabBar。**断点必须双轨驱动**：真机（安卓/鸿蒙平板与部分 iPad 横屏）WebView 的 CSS 视口宽度与 `windowWidth` 不一致，`@media (min-width: 960px)` 可能永不命中。因此由 `useViewportClass` 用 `Taro.getWindowInfo().windowWidth` + `Taro.onWindowResize` 在页面级根节点（AppShell / AdminGate）挂 `vp-medium` / `vp-wide`，mixin 的 `:global(.vp-wide)` 后代选择器为真机权威，`@media` 仅作 H5 与首帧兜底；两者数值须与 `src/utils/viewport.ts` 常量一致。
+6. 桌面断点取 `960px`（`WIDE_MIN_WIDTH`）：卡在手机横屏（≤932）与平板横屏（安卓/鸿蒙如 KJR-W09 = 1000、iPad ≥1024）之间。`app.config.ts` 顶层 `resizable: true` 仅对 iPad 生效，安卓/鸿蒙平板与手机旋转须配 `window.pageOrientation: 'auto'`；横屏后 `windowWidth` 变为长边即可命中双栏，竖屏（600~834）仍走移动布局。
+7. 固定底栏的内容留白必须按视口等比缩放（底栏自身用 `rpx`）：`.shell` 依次写 `calc(3.75rem + env(...))`（H5）、`150rpx`（安卓真机兜底）、`calc(150rpx + env(...))`（iOS 安全区）。**安卓 WXSS 不支持 `calc(rpx + env())`，带 `env` 的声明会被整条丢弃**；缺少纯 `rpx` 兜底会导致平板滚到底时内容被底栏遮住。
 
 ---
 

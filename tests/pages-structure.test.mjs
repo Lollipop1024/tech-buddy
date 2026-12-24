@@ -44,8 +44,9 @@ test('响应式外壳包含移动端与桌面端断点', () => {
   const global = read('src/app.scss')
   assert.ok(shell.includes('TabBar'), '移动端底栏缺失')
   assert.ok(shell.includes('desktopHeader'), '桌面导航缺失')
-  assert.match(styles, /@media\s*\(min-width:\s*640px\)/)
-  assert.match(styles, /@media\s*\(min-width:\s*1024px\)/)
+  // 断点走 responsive.scss 双轨 mixin（class 驱动真机 + @media 兜底），不再裸写 @media。
+  assert.match(styles, /@include\s+bp\.bp-medium/)
+  assert.match(styles, /@include\s+bp\.bp-wide/)
   assert.match(styles, /max-width:\s*1180px/)
   assert.ok(!global.includes('53.3px'), '不得再把桌面端强制压成 400px 手机框')
 })
@@ -57,10 +58,11 @@ test('主题 class 挂在页面级组件（小程序端 App 层状态更新不�
   assert.ok(hook.includes('themeClass'), '缺少页面级主题 class Hook')
   assert.ok(shell.includes('useThemeClass()'), 'AppShell 根节点未挂载主题 class')
   assert.ok(
-    /className=\{`\$\{styles\.shell\} \$\{themeClassName\} \$\{glassClassName\}`\}/.test(shell),
-    'AppShell 根 View 未拼接主题 class 与毛玻璃开关 class'
+    /className=\{`\$\{styles\.shell\} \$\{themeClassName\} \$\{glassClassName\} \$\{viewportClassName\}`\}/.test(shell),
+    'AppShell 根 View 未拼接主题 class、毛玻璃开关与视口响应式 class'
   )
   assert.ok(shell.includes('useGlassClass()'), 'AppShell 根节点未挂载毛玻璃开关 class')
+  assert.ok(shell.includes('useViewportClass()'), 'AppShell 根节点未挂载视口响应式 class')
   assert.ok(gate.includes('useThemeClass()'), 'AdminGate 根节点未挂载主题 class')
 })
 

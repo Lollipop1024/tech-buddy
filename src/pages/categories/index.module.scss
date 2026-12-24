@@ -1,5 +1,6 @@
 // 专题索引：移动端纵向分组，桌面端分组双列；按钮复用全站交互 mixin。
 @use '../../styles/interactions.scss' as ui;
+@use '../../styles/responsive.scss' as bp;
 
 .header {
   margin-bottom: 18px;
@@ -194,7 +195,7 @@
   flex-direction: column;
 }
 
-@media (min-width: 1024px) {
+@include bp.bp-wide {
   .toolbar {
     flex-direction: row;
     align-items: center;

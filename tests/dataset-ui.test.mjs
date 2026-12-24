@@ -75,7 +75,7 @@ test('列表摘要清洗代码围栏、表格分隔行与图表源码', () => {
   assert.ok(service.includes('.replace(/<br\\s*\\/?>/gi'), '未处理 <br/> 标记')
   assert.ok(service.includes('.replace(/\\\\([|*-])/g'), '未还原 Markdown 转义符')
   const home = read('src/pages/home/index.module.scss')
-  assert.ok(home.indexOf('max-width: 72ch') > home.indexOf('@media (min-width: 1024px)'), 'ch 限宽应只出现在桌面断点内')
+  assert.ok(home.indexOf('max-width: 72ch') > home.indexOf('@include bp.bp-wide'), 'ch 限宽应只出现在桌面断点内')
 })
 
 test('纯文本标题位置统一走 displayTitle 清洗行内 Markdown 标记', () => {

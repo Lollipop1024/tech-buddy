@@ -1,5 +1,6 @@
 // 知识详情：移动端单列，桌面端正文 + 章节轨道双栏；链接复用全站交互 mixin。
 @use '../../styles/interactions.scss' as ui;
+@use '../../styles/responsive.scss' as bp;
 
 .page {
   width: 100%;
@@ -313,7 +314,7 @@
   color: var(--text-sub, #6b7280);
 }
 
-@media (min-width: 1024px) {
+@include bp.bp-wide {
   .page {
     max-width: 1180px;
   }

@@ -367,7 +367,7 @@ button {
     box-shadow var(--duration-sm, 200ms) ease;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 960px) {
   .tb-motion-lift:hover {
     transform: translateY(-2px);
     box-shadow: 0 12rpx 32rpx rgba(31, 41, 55, 0.08);
@@ -394,7 +394,7 @@ button {
   }
 }
 
-@media screen and (min-width: 1024px) {
+@media screen and (min-width: 960px) {
   page {
     font-size: 16px;
   }

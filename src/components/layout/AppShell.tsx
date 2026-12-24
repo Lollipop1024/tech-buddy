@@ -6,10 +6,12 @@ import { Input, Text, View } from '@tarojs/components'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import ThemeIcon from '@/components/design/ThemeIcon'
+import { useCapsuleRightInset } from '@/hooks/useCapsuleRightInset'
 import { useGlassClass } from '@/hooks/useGlassClass'
 import { useThemeClass } from '@/hooks/useThemeClass'
+import { useViewportClass } from '@/hooks/useViewportClass'
 import { TAB_KEYS, TAB_LABELS } from '@/mock/design-data'
-import { goCategories, goTab } from '@/router'
+import { goBack, goCategories, goTab } from '@/router'
 import type { NavActive } from '@/types/design'
 import SafeAreaTop from '@/components/design/SafeAreaTop'
 import TabBar from '@/components/design/TabBar'
@@ -26,15 +28,18 @@ export interface AppShellProps {
   children: ReactNode
   /** 桌面端导航右侧的补充操作（如搜索框），可选 */
   extra?: ReactNode
+  /** 是否显示「返回上一页」按钮（详情页等自定义导航页面使用），默认 false */
+  showBack?: boolean
 }
 
 /**
  * 响应式页面外壳。
- * @param props.active - 当前页面标识
+ * @param props.active - 当前页面标识（详情页传来源 tab 以高亮归属）
  * @param props.children - 页面主体
  * @param props.extra - 桌面导航右侧操作区
+ * @param props.showBack - 是否在头部显示返回按钮
  */
-export default function AppShell({ active, children, extra }: AppShellProps) {
+export default function AppShell({ active, children, extra, showBack = false }: AppShellProps) {
   // 桌面端快捷搜索：只在用户确认时跳转，避免输入过程中反复切页。
   const [keyword, setKeyword] = useState('')
   // 主题 class 必须挂在页面级节点：小程序端 App 层的状态更新不会传播到页面，
@@ -43,11 +48,26 @@ export default function AppShell({ active, children, extra }: AppShellProps) {
   // 毛玻璃 class 同样挂在页面级节点：小程序端 App 层状态更新不会传播到页面，
   // 只有此处随用户开关重渲染，后代导航层与弹窗遮罩的玻璃样式才会同步切换。
   const glassClassName = useGlassClass()
+  // 响应式 class 同样挂页面级根节点：真机 CSS 视口宽度与 windowWidth 不一致，
+  // 用 JS 实测宽度输出的 vp-wide / vp-medium 兜底驱动桌面布局（详见 useViewportClass）。
+  const viewportClassName = useViewportClass()
+  // 桌面导航右侧胶囊避让：横屏时右上角胶囊（三点菜单 + 关闭按钮）会遮挡搜索框，
+  // 按胶囊矩形动态给 .desktopInner 预留右内边距，保证搜索框完整可见。
+  const capsulePaddingRight = useCapsuleRightInset()
   return (
-    <View className={`${styles.shell} ${themeClassName} ${glassClassName}`}>
-      {/* 桌面导航：>=1024px 显示，移动端隐藏 */}
+    <View className={`${styles.shell} ${themeClassName} ${glassClassName} ${viewportClassName}`}>
+      {/* 桌面导航：>=960px 显示，移动端隐藏 */}
       <View className={styles.desktopHeader}>
-        <View className={styles.desktopInner}>
+        <View
+          className={styles.desktopInner}
+          style={{ paddingRight: `${capsulePaddingRight}px` }}
+        >
+          {showBack ? (
+            <View className={styles.backButton} onClick={goBack}>
+              <ThemeIcon name='arrowleft' state='inactive' size='sm' />
+              <Text>返回</Text>
+            </View>
+          ) : null}
           <View className={styles.brand} onClick={() => goTab('home')}>
             <ThemeIcon name='bookopen' state='active' size='lg' className={styles.brandMark} />
             <View className={styles.brandText}>
@@ -85,11 +105,18 @@ export default function AppShell({ active, children, extra }: AppShellProps) {
       <View className={styles.mobileHeader}>
         <SafeAreaTop />
         <View className={styles.mobileHeaderRow}>
-          <View className={styles.mobileBrand} onClick={() => goTab('home')}>
-            <ThemeIcon name='bookopen' state='active' size='md' className={styles.mobileMark} />
-            <Text className={styles.mobileName}>Tech Buddy</Text>
-          </View>
-          <Text className={styles.mobileSub}>面试知识库</Text>
+          {showBack ? (
+            <View className={styles.mobileBackButton} onClick={goBack}>
+              <ThemeIcon name='arrowleft' state='inactive' size='sm' />
+              <Text>返回</Text>
+            </View>
+          ) : (
+            <View className={styles.mobileBrand} onClick={() => goTab('home')}>
+              <ThemeIcon name='bookopen' state='active' size='md' className={styles.mobileMark} />
+              <Text className={styles.mobileName}>Tech Buddy</Text>
+            </View>
+          )}
+          {!showBack ? <Text className={styles.mobileSub}>面试知识库</Text> : null}
         </View>
       </View>
 

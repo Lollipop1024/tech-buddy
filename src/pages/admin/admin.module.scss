@@ -1,6 +1,7 @@
 // 管理台四个分包页面共用样式：卡片、列表、表单与方向/章节选择。
 // 按钮统一复用全站交互 mixin，避免管理台与读者端风格分叉。
 @use '../../styles/interactions.scss' as ui;
+@use '../../styles/responsive.scss' as bp;
 
 .page {
   max-width: 980px;
@@ -341,7 +342,7 @@
   font-size: 13px;
 }
 
-@media (min-width: 640px) {
+@include bp.bp-medium {
   .page {
     padding: 24px;
   }

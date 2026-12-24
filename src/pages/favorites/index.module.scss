@@ -1,5 +1,6 @@
 // 收藏/历史页：按钮与卡片统一复用全站交互 mixin。
 @use '../../styles/interactions.scss' as ui;
+@use '../../styles/responsive.scss' as bp;
 
 .header {
   margin-bottom: 18px;
@@ -122,7 +123,7 @@
   flex-direction: column;
 }
 
-@media (min-width: 1024px) {
+@include bp.bp-wide {
   .list,
   .filters {
     max-width: 900px;

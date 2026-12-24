@@ -36,10 +36,13 @@ export default function Categories() {
   const initialDirection = decodeQueryParam(router.params.direction)
   const initialKeyword = decodeQueryParam(router.params.keyword)
   const initialMode = decodeQueryParam(router.params.mode)
+  // 仅首页搜索入口会透传 focus=1；直接点底部 tab 或通过方向/最近更新入口进来均不带此参数。
+  const shouldFocus = decodeQueryParam(router.params.focus) === '1'
   const [directionId, setDirectionId] = useState<DirectionId | ''>(initialDirection as DirectionId | '')
   const [keyword, setKeyword] = useState(initialKeyword)
-  // 首页搜索入口跳过来时关键词为空：自动聚焦输入框，用户可直接打字，无需再点一次。
-  // 带关键词跳转（如桌面快捷搜索）时用户是来看结果的，不抢焦点弹键盘。
+  // 只有「首页搜索入口且无关键词」才自动聚焦输入框，用户可直接打字，无需再点一次。
+  // 直接点底部 tab 进入、带关键词跳转（如桌面快捷搜索）或带方向/时间视图进入时，
+  // 用户并非来输入，不抢焦点弹键盘。
   //
   // 为什么初始值是 false、挂载后再置 true：
   // 小程序 input 的 focus 若首次渲染就是 true，往往不触发聚焦（组件挂载时序问题）。
@@ -47,7 +50,7 @@ export default function Categories() {
   const [autoFocus, setAutoFocus] = useState(false)
   const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => {
-    if (initialKeyword) return
+    if (initialKeyword || !shouldFocus) return
     // nextTick 等 Taro 把 focus=false 渲染提交，再置 true 产生属性变化；
     // 加一层 setTimeout 兜底，应对部分小程序版本 nextTick 先于 input 挂载的情况。
     nextTick(() => {
@@ -57,7 +60,7 @@ export default function Categories() {
     return () => {
       if (focusTimerRef.current) clearTimeout(focusTimerRef.current)
     }
-  }, [initialKeyword])
+  }, [initialKeyword, shouldFocus])
   // 首页「最近更新」入口带 mode=updated 直达时间视图，不带参数时仍按章节浏览。
   const [mode, setMode] = useState<OrganizeMode>(initialMode === 'updated' ? 'updated' : 'section')
   const { catalog, info } = useCatalog()

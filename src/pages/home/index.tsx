@@ -181,7 +181,7 @@ export default function Home() {
         首页只保留搜索入口，不内嵌输入框：搜索功能与关键词状态统一收敛到专题页，
         避免两处输入框各自维护状态、各改一份样式的重复成本。
       */}
-      <View className={styles.searchEntry} onClick={() => goCategories('')}>
+      <View className={styles.searchEntry} onClick={() => goCategories('', '', 'section', true)}>
         <ThemeIcon name='search' size='md' state='inactive' />
         <Text className={styles.searchPlaceholder}>搜索知识点、章节或标签</Text>
       </View>

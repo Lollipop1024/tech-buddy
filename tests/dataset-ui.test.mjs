@@ -208,7 +208,7 @@ test('页面按数据集层级组织：首页方向卡、专题章节、详情�
   assert.ok(categories.includes('directionId'), '专题页缺少方向筛选')
   assert.ok(category.includes('useSectionEntries'), '章节页未使用章节 Hook')
   assert.ok(category.includes('timeBudget'), '章节页未展示备考时长')
-  assert.ok(home.includes("onClick={() => goCategories('')}"), '首页搜索入口未跳转专题页')
+  assert.ok(home.includes("onClick={() => goCategories('', '', 'section', true)}"), '首页搜索入口未透传聚焦标记跳转专题页')
   assert.ok(!home.includes('<Input'), '首页不应内嵌搜索输入框，避免与专题页重复')
   assert.ok(categories.includes('styles.sectionRow'), '专题索引未改为专题行导航')
   assert.ok(categories.includes("<ThemeIcon name='bookopen'"), '专题行缺少图标')
@@ -229,9 +229,10 @@ test('方向卡片与桌面搜索入口具备响应式样式', () => {
   assert.ok(shellStyles.includes('.search'), '桌面导航缺少搜索样式')
 })
 
-test('专题跳转支持方向与关键词参数', () => {
+test('专题跳转支持方向、关键词、组织方式与聚焦标记参数', () => {
   const router = read('src/router/index.ts')
-  assert.ok(router.includes("export function goCategories(directionId = '', keyword = '', mode:"), '路由缺少组织方式参数')
+  assert.match(router, /export function goCategories\(/, '路由缺少专题跳转函数')
+  assert.match(router, /directionId = ''[\s\S]*?keyword = ''[\s\S]*?mode: 'section' \| 'updated' = 'section'[\s\S]*?focusSearch = false/, '路由缺少方向/关键词/组织方式/聚焦参数')
   assert.ok(router.includes('/pages/categories/index'), '专题路由缺失')
 })
 

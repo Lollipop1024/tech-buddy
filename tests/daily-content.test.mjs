@@ -50,6 +50,6 @@ test('最近更新入口直达专题页时间视图，历史入口直达 history
   const router = read('src/router/index.ts')
   const categories = read('src/pages/categories/index.tsx')
   assert.ok(router.includes("if (mode === 'updated') params.push('mode=updated')"), '路由未携带时间视图参数')
-  assert.ok(router.includes("const query = tab === 'history' ? '?tab=history' : ''"), '历史入口未携带 tab')
+  assert.ok(router.includes("'/pages/favorites/index?tab=history'"), '历史入口未携带 tab')
   assert.ok(categories.includes("initialMode === 'updated' ? 'updated' : 'section'"), '专题页未消费 mode')
 })

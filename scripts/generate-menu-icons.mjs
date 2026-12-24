@@ -53,7 +53,9 @@ const ICON_PATHS = {
     'M14 3v5h5',
     'M9 13h6',
     'M9 17h4'
-  ]
+  ],
+  // 返回：左箭头（Lucide arrow-left），用于自定义导航页的「返回上一页」
+  arrowleft: ['M19 12H5', 'M12 19l-7-7 7-7']
 }
 
 /** @type {Record<string, string[]>} 方向图标（单态，取 --dir-* 色） */

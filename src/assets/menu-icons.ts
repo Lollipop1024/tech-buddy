@@ -2,7 +2,7 @@
  * 统一菜单图标资源出口（由 scripts/generate-menu-icons.mjs 生成 SVG）。
  *
  * 命名规则：mi-<语义名>-<主题>-<模式>-<状态>.svg
- *   · 语义名：home/bookopen/bookmark/circleuser/history/grid/circlehelp/settings/search/circlealert
+ *   · 语义名：home/bookopen/bookmark/circleuser/history/grid/circlehelp/settings/search/circlealert/source/arrowleft
  *   · 主题：cartoon / minimal / cool / ocean / sand / fresh；模式：light / dark
  *   · 状态：active（主题主色）/ inactive（主题弱色，夜间自动提亮）
  *   · 方向图标：mi-dir-<direction>-<主题>-<模式>.svg（单态，取 --dir-* 色）
@@ -27,6 +27,7 @@ export type MenuIconName =
   | 'search'
   | 'circlealert'
   | 'source'
+  | 'arrowleft'
 
 /** 图标激活状态 */
 export type IconState = 'active' | 'inactive'

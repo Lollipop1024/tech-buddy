@@ -14,7 +14,7 @@ const MODES = ['light', 'dark']
 const STATES = ['active', 'inactive']
 const MENU_ICONS = [
   'home', 'bookopen', 'bookmark', 'circleuser', 'history',
-  'grid', 'circlehelp', 'settings', 'search', 'circlealert'
+  'grid', 'circlehelp', 'settings', 'search', 'circlealert', 'arrowleft'
 ]
 const DIRECTIONS = ['frontend', 'backend', 'ai', 'scenario']
 

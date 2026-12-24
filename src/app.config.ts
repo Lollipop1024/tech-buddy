@@ -22,7 +22,25 @@ export default defineAppConfig({
     navigationBarTitleText: 'Tech Buddy 面试知识库',
     navigationBarBackgroundColor: '#ffffff',
     navigationBarTextStyle: 'black',
-    backgroundColor: '#f5f7fa'
+    // 与 app.scss 的 page 背景一致，避免切页瞬间露出异色底
+    backgroundColor: '#fafafa'
+  },
+  // 声明自定义 tabBar 以启用 wx.switchTab 复用 tab 页面实例：
+  // 此前未注册 tabBar 只能用 reLaunch 切 tab，销毁并重建页面导致白屏帧与骨架屏二次闪烁。
+  // custom: true 表示不绘制微信原生底栏，由 src/custom-tab-bar 提供空壳组件，
+  // 实际底栏仍由 AppShell 自绘（支持三主题、毛玻璃与响应式断点）。
+  // list 顺序与 TAB_ROUTES / TAB_KEYS 保持一致，不可增删或换序。
+  tabBar: {
+    custom: true,
+    color: '#6b7280',
+    selectedColor: '#4f46e5',
+    backgroundColor: '#ffffff',
+    list: [
+      { pagePath: 'pages/home/index', text: '首页' },
+      { pagePath: 'pages/categories/index', text: '专题' },
+      { pagePath: 'pages/favorites/index', text: '收藏' },
+      { pagePath: 'pages/mine/index', text: '我的' }
+    ]
   },
   // iPad 支持旋转横屏，桌面端（Windows/Mac）窗口可自由缩放。
   // resizable 是 AppConfig 顶层字段（不在 window 内）；iPad 横屏逻辑宽度 ≥1024px，

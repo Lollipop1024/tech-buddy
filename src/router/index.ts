@@ -1,6 +1,8 @@
 /**
  * 路由服务层：页面跳转统一收口，避免散落的 Taro.navigateTo。
- * Tab 间切换用 reLaunch（H5 / 小程序行为一致），详情页用 navigateTo 保留返回栈。
+ * Tab 间切换用 switchTab 复用已打开的 tab 页面实例（配合 app.config.ts 的自定义 tabBar），
+ * 避免 reLaunch 销毁重建导致的白屏与骨架屏闪烁；带初始参数的跨页跳转仍用 reLaunch。
+ * 详情页用 navigateTo 保留返回栈。
  */
 import Taro from '@tarojs/taro'
 import { prefetchEntryAnswer } from '@/services/knowledge'
@@ -64,37 +66,82 @@ function getPageStackDepth(): number {
   }
 }
 
-/** 切换到指定 tab */
+/** tab 切换订阅者：页面复用时底栏据此播放选中项上跳动画 */
+type TabSwitchListener = (key: TabKey) => void
+const tabSwitchListeners = new Set<TabSwitchListener>()
+
+/**
+ * 订阅 tab 切换事件，返回取消订阅函数。
+ * 为什么需要：switchTab 复用页面实例，底栏组件不再随切页销毁重建，
+ * 因此不能用「挂载时消费待播标记」覆盖已打开 tab 的动画反馈。
+ * @param listener - 收到目标 tab 标识的回调
+ * @returns 取消订阅函数
+ */
+export function onTabSwitch(listener: TabSwitchListener): () => void {
+  tabSwitchListeners.add(listener)
+  return () => {
+    tabSwitchListeners.delete(listener)
+  }
+}
+
+/** 广播 tab 切换，供已挂载的各页面底栏同步选中反馈 */
+function emitTabSwitch(key: TabKey): void {
+  for (const listener of tabSwitchListeners) listener(key)
+}
+
+/**
+ * 切换到指定 tab。
+ * switchTab 只关闭非 tab 页面并复用已存在的 tab 页面实例，切页无白屏帧；
+ * 前提是 app.config.ts 已声明 tabBar（custom: true 由自绘底栏绘制）。
+ */
 export function goTab(key: TabKey): void {
-  void Taro.reLaunch({ url: TAB_ROUTES[key] })
+  emitTabSwitch(key)
+  void Taro.switchTab({ url: TAB_ROUTES[key] })
 }
 
 /** 前往首页 */
 export const goHome = (): void => goTab('home')
 
 /**
- * 前往专题索引；可携带方向与关键词，便于首页方向卡片直接定位。
- * 专题页面属于自绘 Tab，使用 reLaunch 保证 H5 / 小程序行为一致。
+ * 前往专题索引；可携带方向、关键词、组织方式与聚焦标记，便于首页卡片直达。
+ * 无参数时等同切到「专题」tab，走 switchTab 复用页面实例；
+ * 带参数时通过 query 透传初始状态，走 reLaunch 保证各端一致。
  * @param directionId - 可选方向 ID，如 backend
  * @param keyword - 可选检索词
  * @param mode - 列表组织方式；首页「最近更新」入口传 updated 直达时间视图
+ * @param focusSearch - 是否自动聚焦搜索框；仅首页搜索入口传 true，底栏直达不抢焦点
  */
-export function goCategories(directionId = '', keyword = '', mode: 'section' | 'updated' = 'section'): void {
+export function goCategories(
+  directionId = '',
+  keyword = '',
+  mode: 'section' | 'updated' = 'section',
+  focusSearch = false
+): void {
   const params: string[] = []
   if (directionId) params.push(`direction=${encodeURIComponent(directionId)}`)
   if (keyword) params.push(`keyword=${encodeURIComponent(keyword)}`)
   if (mode === 'updated') params.push('mode=updated')
+  // 仅首页搜索入口置 true，专题页据此区分「主动搜索」与「直接点 tab 进入」。
+  if (focusSearch) params.push('focus=1')
   const query = params.length > 0 ? `?${params.join('&')}` : ''
+  if (!query) {
+    goTab('categories')
+    return
+  }
   void Taro.reLaunch({ url: `/pages/categories/index${query}` })
 }
 
 /**
  * 前往收藏与历史；可指定初始 Tab。
+ * 无参数时走 switchTab 复用页面实例；带 tab=history 时通过 reLaunch 透传初始视图。
  * @param tab - 默认 favorites；首页「回头看看」入口传 history 直达阅读历史
  */
 export function goFavorites(tab: 'favorites' | 'history' = 'favorites'): void {
-  const query = tab === 'history' ? '?tab=history' : ''
-  void Taro.reLaunch({ url: `/pages/favorites/index${query}` })
+  if (tab === 'favorites') {
+    goTab('favorites')
+    return
+  }
+  void Taro.reLaunch({ url: '/pages/favorites/index?tab=history' })
 }
 
 /** 前往我的 */

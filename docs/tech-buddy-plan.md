@@ -76,6 +76,8 @@ TabBar 为自绘四 tab：`首页 / 专题 / 收藏 / 我的`；桌面端隐藏�
 
 导航统一经 `src/router/index.ts` 的语义化函数，使用 Taro 路由，不引入 react-router。
 
+**Tab 切换与防闪屏约束（不可回退）**：`app.config.ts` 注册 `tabBar.custom = true` 与四项 `list`，并放置 `src/custom-tab-bar/index.tsx` 空壳组件（不绘制原生底栏，底栏仍由 `AppShell` 自绘），以此启用 `wx.switchTab`。纯 tab 切换（`goTab`、无参 `goCategories` / `goFavorites`）必须走 `Taro.switchTab` 复用已打开的 tab 页面实例；**禁止回退到 `Taro.reLaunch`**，否则每次切 tab 都会销毁并重建页面，产生白屏帧、骨架屏二次闪烁并丢失页面状态。带初始参数的跨页跳转（`direction` / `keyword` / `mode` / `focus=1` / `tab=history`）仍经 query 透传并用 `reLaunch`。底栏「图标上跳」动画在首次进新 tab 时消费模块级待播标记，在复用已打开 tab 时订阅 `onTabSwitch` 事件驱动；`useCatalog` 用模块级同步缓存 `cachedCatalogResult` 让新页面首帧直接渲染目录，避免骨架屏闪现。
+
 ---
 
 ## 3. 响应式布局规范

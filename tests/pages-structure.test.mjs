@@ -18,7 +18,14 @@ test('app.config 只注册知识库页面与 admin 分包', () => {
   for (const dead of ['practice', 'question-bank', 'interview', 'history']) {
     assert.ok(!config.includes(dead), `旧路由 ${dead} 未移除`)
   }
-  assert.ok(!/tabBar\s*:/.test(config), '不得注册微信原生 tabBar')
+  // 自定义 tabBar（custom: true）仅用于启用 wx.switchTab 复用 tab 页面实例、消除切 tab 闪屏；
+  // 不得启用微信原生绘制，底栏仍由 AppShell 自绘。
+  assert.match(config, /tabBar:\s*\{[\s\S]*?custom:\s*true/, '应注册自定义 tabBar 以启用 switchTab')
+  for (const tab of ['home', 'categories', 'favorites', 'mine']) {
+    assert.ok(config.includes(`pagePath: 'pages/${tab}/index'`), `tabBar.list 缺少 ${tab}`)
+  }
+  assert.ok(exists('src/custom-tab-bar/index.tsx'), '缺少自定义 tabBar 空壳组件')
+  assert.ok(exists('src/custom-tab-bar/index.module.scss'), '缺少自定义 tabBar 空壳样式')
 })
 
 test('所有主包页面具备 tsx / config / scss 三件套并启用自定义导航', () => {

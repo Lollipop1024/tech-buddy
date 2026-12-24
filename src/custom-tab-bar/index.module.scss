@@ -1,0 +1,10 @@
+// 空壳完全不占布局、不拦截点击：底栏统一由 AppShell 自绘。
+.hidden {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}

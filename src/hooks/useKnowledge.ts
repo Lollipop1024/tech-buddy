@@ -53,9 +53,16 @@ import type {
 
 /** 模块级目录缓存：页面切换不重复拉取云端 */
 let catalogPromise: Promise<CatalogResult> | null = null
+/** 已兑现的目录结果：供新页面首帧同步读取，消除切 tab 时的骨架屏闪烁 */
+let cachedCatalogResult: CatalogResult | null = null
 
 function getCatalogPromise(force = false): Promise<CatalogResult> {
-  if (!catalogPromise || force) catalogPromise = loadCatalog()
+  if (!catalogPromise || force) {
+    catalogPromise = loadCatalog().then((next) => {
+      cachedCatalogResult = next
+      return next
+    })
+  }
   return catalogPromise
 }
 
@@ -66,15 +73,17 @@ function getCatalogPromise(force = false): Promise<CatalogResult> {
  */
 export function invalidateCatalogCache(): void {
   catalogPromise = null
+  cachedCatalogResult = null
   clearAnswersCache()
 }
 
 /**
  * 生效目录与加载诊断；页面据此展示「云端 / 本地示例」提示。
+ * 已加载过目录时首帧同步给出结果，避免页面重建瞬间从骨架屏闪到内容。
  */
 export function useCatalog() {
-  const [result, setResult] = useState<CatalogResult | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
+  const [result, setResult] = useState<CatalogResult | null>(cachedCatalogResult)
+  const [isLoading, setIsLoading] = useState(cachedCatalogResult === null)
   const [error, setError] = useState<Error | null>(null)
 
   const refresh = useCallback(() => {

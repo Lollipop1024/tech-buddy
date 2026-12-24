@@ -35,7 +35,7 @@ export interface AppShellProps {
  * @param props.extra - 桌面导航右侧操作区
  */
 export default function AppShell({ active, children, extra }: AppShellProps) {
-  // 桌面端快捷搜索：只在用户确认时跳转，避免输入过程中反复 reLaunch。
+  // 桌面端快捷搜索：只在用户确认时跳转，避免输入过程中反复切页。
   const [keyword, setKeyword] = useState('')
   // 主题 class 必须挂在页面级节点：小程序端 App 层的状态更新不会传播到页面，
   // 挂在此处才能由页面自己的 state 驱动 .theme-x.mode 下的 CSS 变量重算。

@@ -62,9 +62,10 @@ test('首页卡片与主次按钮使用统一样式', () => {
     assert.ok(block[1].includes('@include ui.surface-card'), `${selector} 未使用统一白卡`)
   }
   const primary = style.match(/\.dailyPrimary\s*\{([\s\S]*?)\}/)
-  const secondary = style.match(/\.textAction\s*\{([\s\S]*?)\}/)
+  const danger = style.match(/\.clearAction\s*\{([\s\S]*?)\}/)
   assert.ok(primary && primary[1].includes('@include ui.btn-primary'), '开始阅读未使用主按钮')
-  assert.ok(secondary && secondary[1].includes('@include ui.btn-secondary'), '重来/清除未使用次级按钮')
+  assert.ok(danger && danger[1].includes('@include ui.btn-danger'), '清除未使用危险按钮')
+  assert.ok(!style.includes('.textAction'), '首页仍残留已下线的次级按钮样式')
   assert.ok(style.includes('.sectionMore {\n  @include ui.btn-link;'), '区块链接未使用统一链接样式')
   for (const selector of ['.dailyLabel', '.sectionLabel']) {
     const block = style.match(new RegExp(`${selector}\\s*\\{([\\s\\S]*?)\\}`))

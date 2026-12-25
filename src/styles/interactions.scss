@@ -48,7 +48,7 @@
   box-shadow: var(--shadow, 0 4rpx 24rpx rgba(31, 41, 55, 0.06));
 }
 
-/** 次级操作：浅底描边 + 次级文字，用于「换一篇 / 重来 / 清除 / 返回」 */
+/** 次级操作：浅底描边 + 次级文字，用于「换一篇 / 从头开始 / 返回」等非主路径操作 */
 @mixin btn-secondary {
   @include btn-base;
   border: 1px solid var(--border, #e5e7eb);

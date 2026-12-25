@@ -238,7 +238,6 @@ export default function Home() {
           </View>
           <View className={styles.continueActions}>
             <View className={styles.continueAction} onClick={handleResume}>继续</View>
-            <Text className={styles.textAction} onClick={handleRestart}>重来</Text>
             <Text className={styles.clearAction} onClick={handleClearRecord}>清除</Text>
           </View>
         </View>

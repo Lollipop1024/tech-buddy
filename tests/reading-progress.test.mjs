@@ -97,7 +97,7 @@ test('阅读历史写入不因正文合并后的对象引用变化而重复触�
   assert.ok(page.includes('[resolvedEntryId, markRead]'), 'markRead 依赖仍是 entry 对象')
 })
 
-test('首页提供记录入口、冷启动提示与继续/重来/清除三种操作', () => {
+test('首页提供记录入口、冷启动提示与继续/清除操作', () => {
   const home = read('src/pages/home/index.tsx')
   for (const token of [
     'ResumeReadingDialog',
@@ -109,6 +109,8 @@ test('首页提供记录入口、冷启动提示与继续/重来/清除三种操
   ]) {
     assert.ok(home.includes(token), `首页缺少 ${token}`)
   }
+  // 卡片只保留「继续 / 清除」：「重来」与「继续」进同一条目、仅滚动位置不同，且误触会删记录
+  assert.ok(!home.includes('>重来<'), '首页卡片仍残留「重来」按钮')
   const dialog = read('src/components/knowledge/ResumeReadingDialog.tsx')
   for (const label of ['继续上次阅读', '从头开始', '暂不提示']) {
     assert.ok(dialog.includes(label), `弹窗缺少操作 ${label}`)

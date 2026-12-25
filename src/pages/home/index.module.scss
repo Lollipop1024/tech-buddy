@@ -297,8 +297,7 @@
   color: var(--text, #1f2937);
 }
 
-// 右侧操作列：四按钮四色语义 —— 换一篇=浅主色、继续=实心主色、重来=中性灰、
-// 清除=危险红；颜色全部取主题 CSS 变量，随主题与明暗模式动态变化。
+// 右侧操作列：继续=实心主色、清除=危险红；颜色全部取主题 CSS 变量，随主题与明暗模式动态变化。
 .continueActions {
   display: flex;
   flex-direction: column;
@@ -312,13 +311,7 @@
   min-width: 72px;
 }
 
-.textAction {
-  @include ui.btn-secondary;
-  min-width: 72px;
-  font-size: 13px;
-}
-
-// 清除：危险浅底，与「重来」的中性次级形成颜色区分
+// 清除：危险浅底，与「继续」的实心主色形成颜色区分
 .clearAction {
   @include ui.btn-danger;
   min-width: 72px;

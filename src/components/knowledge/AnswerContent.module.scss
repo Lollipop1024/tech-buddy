@@ -186,12 +186,14 @@
 
 // 横向滚动提示：只在三列及以上渲染，避免误导窄表格用户。
 .tableHint {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   margin-top: 6px;
   font-size: 11px;
   line-height: 1.5;
   color: var(--text-weak, #9ca3af);
-  text-align: center;
 }
 
 // flex 表格：每列 flex:1 0 180px（可增长、不收缩、基础 180px）。

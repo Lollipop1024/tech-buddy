@@ -188,7 +188,7 @@ export default function EntryPage() {
                   {previous ? (
                     <View className={styles.neighbor} onClick={() => goEntry(previous.id)}>
                       <View className={styles.neighborArrow}>
-                        <Text className={styles.neighborArrowIcon}>←</Text>
+                        <ThemeIcon name='arrowleft' state='active' size='sm' className={styles.neighborArrowIcon} />
                       </View>
                       <View className={styles.neighborBody}>
                         <Text className={styles.neighborLabel}>上一篇</Text>
@@ -203,7 +203,7 @@ export default function EntryPage() {
                         <Text className={styles.neighborTitle}>{displayTitle(next.title)}</Text>
                       </View>
                       <View className={styles.neighborArrow}>
-                        <Text className={styles.neighborArrowIcon}>→</Text>
+                        <ThemeIcon name='arrowright' state='active' size='sm' className={styles.neighborArrowIcon} />
                       </View>
                     </View>
                   ) : null}

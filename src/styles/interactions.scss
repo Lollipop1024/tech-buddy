@@ -25,6 +25,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  // 图标 + 文字组合按钮（返回、链接、行内操作）统一间距，避免各页自写 gap
+  gap: 4px;
   // 44px 是移动端最小触控热区；视觉高度由字体与内边距决定，不再为紧凑而牺牲可点性。
   min-height: var(--tap-min, 44px);
   padding: 0 var(--space-4, 16px);
@@ -70,16 +72,18 @@
   color: var(--danger, #ef4444);
 }
 
-/** 文字链接：主色文案 + 负 margin 扩热区，不改变视觉对齐 */
+/** 文字链接：主色文案 + 负 margin 扩热区，不改变视觉对齐；圆角与 btn-base 对齐 */
 @mixin btn-link {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  // 链接也可能带右侧方向图标，间距与 btn-base 对齐
+  gap: 4px;
   min-height: 44px;
   // 负外边距抵消扩大的透明热区，保持文字基线与原视觉对齐不变。
   margin: -12px -8px;
   padding: 12px 8px;
-  border-radius: 10px;
+  border-radius: 12px;
   font-size: 13px;
   color: var(--primary, #4f46e5);
   @include pressable;

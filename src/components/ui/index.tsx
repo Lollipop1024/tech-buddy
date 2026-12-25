@@ -1,6 +1,7 @@
 import { Button, Text, View } from '@tarojs/components'
 import type { CSSProperties, ReactNode } from 'react'
 import ThemeIcon from '@/components/design/ThemeIcon'
+import type { MenuIconName } from '@/assets/menu-icons'
 import styles from './ui.module.scss'
 
 export function Card({ children, onClick, className }: { children: ReactNode; onClick?: () => void; className?: string }) {
@@ -41,10 +42,10 @@ export function Skeleton({
   return <View className={styles.skeleton} style={{ width, height, borderRadius: radius, ...style }} />
 }
 
-export function EmptyState({ title, desc, action }: { icon?: string; title: string; desc?: string; action?: ReactNode }) {
+export function EmptyState({ icon, title, desc, action }: { icon?: MenuIconName; title: string; desc?: string; action?: ReactNode }) {
   return (
     <View className={styles.centerState}>
-      <ThemeIcon name='search' state='inactive' size='xl' className={styles.stateIcon} />
+      <ThemeIcon name={icon ?? 'search'} state='inactive' size='xl' className={styles.stateIcon} />
       <Text className={styles.stateTitle}>{title}</Text>
       {desc && <Text className={styles.stateDesc}>{desc}</Text>}
       {action}

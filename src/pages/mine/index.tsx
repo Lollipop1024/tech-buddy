@@ -137,7 +137,8 @@ export default function Mine() {
     if (row.title === '我的收藏') return `${favoriteEntries.length} 条`
     if (row.title === '阅读历史') return `${historyCount} 条`
     if (row.title === '专题索引') return '按章节/更新'
-    return row.extra || '→'
+    // 无摘要信息时返回空串，由调用方渲染方向箭头图标兜底
+    return row.extra || ''
   }
 
   return (
@@ -417,7 +418,12 @@ export default function Mine() {
                 <ThemeIcon name={row.icon} state='inactive' size='sm' className={styles.icon} />
                 <Text>{row.title}</Text>
               </View>
-              <Text className={styles.settingValue}>{serviceExtra(row)}</Text>
+              {serviceExtra(row) ? (
+                <Text className={styles.settingValue}>{serviceExtra(row)}</Text>
+              ) : (
+                // 无摘要信息时以方向箭头兜底，保持行尾视觉一致
+                <ThemeIcon name='arrowright' state='inactive' size='sm' />
+              )}
             </View>
           ))}
         </View>

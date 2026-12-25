@@ -170,7 +170,7 @@ export default function Categories() {
                 </Text>
               </View>
               <Text className={styles.sectionCount}>{entries.length}</Text>
-              <Text className={styles.sectionArrow}>→</Text>
+              <ThemeIcon name='arrowright' state='active' size='sm' className={styles.sectionArrow} />
             </View>
           ))}
         </View>

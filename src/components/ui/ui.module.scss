@@ -85,9 +85,8 @@
 }
 .retryBtn {
   @include ui.btn-primary;
+  // 不再覆盖圆角与字号：统一走 btn-primary 的 12px 圆角与 14px 字阶，与全站按钮一致
   margin-top: 24rpx;
-  border-radius: 999rpx;
-  font-size: 26rpx;
 }
 
 .offlineBar {

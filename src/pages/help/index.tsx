@@ -173,7 +173,12 @@ export default function Help() {
               <View className={styles.faqHead} onClick={() => toggleCategory(categoryData.name)}>
                 <ThemeIcon name='circlehelp' state='inactive' size='sm' className={styles.icon} />
                 <Text className={styles.faqName}>{categoryData.name}</Text>
-                <Text className={styles.faqChevron}>{expanded === categoryData.name ? '−' : '+'}</Text>
+                <ThemeIcon
+                  className={styles.faqChevron}
+                  name={expanded === categoryData.name ? 'chevrondown' : 'chevronright'}
+                  state='active'
+                  size='sm'
+                />
               </View>
               {expanded === categoryData.name ? (
                 <View className={styles.faqBody}>

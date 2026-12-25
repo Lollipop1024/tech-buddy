@@ -91,6 +91,7 @@
   font-size: 14px;
   color: var(--text-sub, #6b7280);
   cursor: pointer;
+  @include ui.pressable;
 }
 
 .main {

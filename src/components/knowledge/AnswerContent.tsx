@@ -7,6 +7,7 @@ import { Image, ScrollView, Text, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
+import ThemeIcon from '@/components/design/ThemeIcon'
 import { HIGHLIGHT_RENDERER_VERSION } from '@/types/knowledge'
 import type { ContentBlock, HighlightedBlock, MermaidDiagram } from '@/types/knowledge'
 import { highlightCode } from '@/utils/code-highlight'
@@ -362,7 +363,13 @@ function AnswerPieces({ pieces, diagramMap, highlightMap, keyPrefix }: AnswerPie
                     ))}
                   </View>
                 </ScrollView>
-                {wide ? <Text className={styles.tableHint}>← 表格可左右滑动查看完整内容 →</Text> : null}
+                {wide ? (
+                  <View className={styles.tableHint}>
+                    <ThemeIcon name='arrowleft' state='inactive' size='sm' />
+                    <Text>表格可左右滑动查看完整内容</Text>
+                    <ThemeIcon name='arrowright' state='inactive' size='sm' />
+                  </View>
+                ) : null}
               </View>
             )
           }

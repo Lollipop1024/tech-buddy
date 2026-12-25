@@ -2,6 +2,7 @@ import { Text, View } from '@tarojs/components'
 import Taro, { useRouter } from '@tarojs/taro'
 import { useState } from 'react'
 import AppShell from '@/components/layout/AppShell'
+import ThemeIcon from '@/components/design/ThemeIcon'
 import EntryListItem from '@/components/knowledge/EntryListItem'
 import { useCatalog, useSectionEntries } from '@/hooks/useKnowledge'
 import { goCategory, goEntry } from '@/router'
@@ -22,7 +23,10 @@ export default function CategoryPage() {
   return (
     <AppShell active='categories'>
       <View className={styles.header}>
-        <Text className={styles.back} onClick={() => Taro.navigateBack()}>← 返回专题索引</Text>
+        <View className={styles.back} onClick={() => Taro.navigateBack()}>
+          <ThemeIcon name='arrowleft' state='active' size='sm' />
+          <Text>返回专题索引</Text>
+        </View>
         <Text className={styles.breadcrumb}>{direction?.name ?? '面试知识库'} / 章节</Text>
         <Text className={styles.title}>{section?.title ?? '章节'}</Text>
         <View className={styles.metaLine}>

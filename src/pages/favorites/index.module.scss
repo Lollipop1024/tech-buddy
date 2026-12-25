@@ -30,6 +30,8 @@
 }
 
 .tabActive {
+  // 选中态必须显式覆盖描边色，否则次级按钮的灰描边仍压在主色实底外圈
+  border-color: var(--primary, #4f46e5);
   background: var(--primary, #4f46e5);
   color: var(--on-primary, #ffffff);
   font-weight: 600;
@@ -106,8 +108,10 @@
   padding: 4px 12px;
   border-radius: 10px;
   border: 1px solid var(--primary, #4f46e5);
+  background: var(--primary-soft, #eef2ff);
   color: var(--primary, #4f46e5);
   font-size: 12px;
+  @include ui.pressable;
 }
 
 .list {

@@ -227,14 +227,19 @@ export default function Home() {
           <View className={styles.continueBody} onClick={handleResume}>
             <Text className={styles.sectionLabel}>当前阅读记录</Text>
             <Text className={styles.continueTitle}>{displayTitle(resumeEntry.title)}</Text>
-            <Text className={styles.continueMeta}>
-              {resumeRecord.sectionTitle || '章节'} · {positionLabel}
-            </Text>
+            {/* 来源行与今日推荐同构：章节名走同款浅主色徽标（带图标），位置信息作次级元信息 */}
+            <View className={styles.dailySourceRow}>
+              <View className={styles.dailySourceBadge}>
+                <ThemeIcon name='source' size='sm' state='inactive' />
+                <Text className={styles.dailySourceLabel}>{resumeRecord.sectionTitle || '章节'}</Text>
+              </View>
+              <Text className={styles.dailyMeta}>{positionLabel}</Text>
+            </View>
           </View>
           <View className={styles.continueActions}>
-            <Text className={styles.continueAction} onClick={handleResume}>继续</Text>
+            <View className={styles.continueAction} onClick={handleResume}>继续</View>
             <Text className={styles.textAction} onClick={handleRestart}>重来</Text>
-            <Text className={styles.textAction} onClick={handleClearRecord}>清除</Text>
+            <Text className={styles.clearAction} onClick={handleClearRecord}>清除</Text>
           </View>
         </View>
       ) : null}
@@ -244,7 +249,10 @@ export default function Home() {
           <View className={styles.sectionHead}>
             <View className={styles.sectionIcon}><ThemeIcon name='grid' state='active' size='sm' /></View>
             <Text className={styles.sectionTitle}>技术方向</Text>
-            <Text className={styles.sectionMore} onClick={() => goCategories()}>全部章节 →</Text>
+            <View className={styles.sectionMore} onClick={() => goCategories()}>
+              <Text>全部章节</Text>
+              <ThemeIcon name='arrowright' state='active' size='sm' />
+            </View>
           </View>
           <View className={styles.grid}>
             {views.map((view, index) => (
@@ -264,7 +272,10 @@ export default function Home() {
           <View className={styles.sectionHead}>
             <View className={styles.sectionIcon}><ThemeIcon name='history' state='active' size='sm' /></View>
             <Text className={styles.sectionTitle}>阅读日历</Text>
-            <Text className={styles.sectionMore} onClick={() => goMine()}>完整日历 →</Text>
+            <View className={styles.sectionMore} onClick={() => goMine()}>
+              <Text>完整日历</Text>
+              <ThemeIcon name='arrowright' state='active' size='sm' />
+            </View>
           </View>
           <View className={styles.calendarCard}>
             <ReadingCalendar days={recentDays} variant='compact' />
@@ -280,7 +291,10 @@ export default function Home() {
           <View className={styles.sectionHead}>
             <View className={styles.sectionIcon}><ThemeIcon name='bookopen' state='active' size='sm' /></View>
             <Text className={styles.sectionTitle}>回头看看</Text>
-            <Text className={styles.sectionMore} onClick={() => goFavorites('history')}>阅读历史 →</Text>
+            <View className={styles.sectionMore} onClick={() => goFavorites('history')}>
+              <Text>阅读历史</Text>
+              <ThemeIcon name='arrowright' state='active' size='sm' />
+            </View>
           </View>
           <Text className={styles.sectionHint}>30 天前读过、还没收藏的条目</Text>
           <View className={styles.list}>
@@ -305,7 +319,9 @@ export default function Home() {
           <Text className={styles.updateTitle}>最近更新</Text>
           <Text className={styles.updateDesc}>按更新时间浏览全库内容</Text>
         </View>
-        <Text className={styles.updateArrow}>→</Text>
+        <View className={styles.updateArrow}>
+          <ThemeIcon name='arrowright' state='active' size='md' />
+        </View>
       </View>
 
       <View className={styles.footnote}>

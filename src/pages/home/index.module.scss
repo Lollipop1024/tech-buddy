@@ -194,8 +194,9 @@
   @include ui.card-label;
 }
 
+// 换一篇：轻强调操作，浅主色底与「继续」的实心主色拉开层级
 .dailyShuffle {
-  @include ui.btn-secondary;
+  @include ui.btn-soft;
   min-width: 72px;
   min-height: 44px;
   font-size: 13px;
@@ -266,7 +267,8 @@
   margin-top: 14px;
 }
 
-// 当前阅读记录：与今日推荐卡同款白卡，右侧三个按钮共用统一按钮 mixin。
+// 当前阅读记录：与今日推荐同款白卡，左侧内容 + 右侧竖排按钮；
+// 标签、标题与来源徽标行的样式节奏与今日推荐逐项对齐。
 .continue {
   @include ui.surface-card;
   display: flex;
@@ -288,22 +290,15 @@
 
 .continueTitle {
   display: block;
-  margin-top: 6px;
+  margin-top: 10px;
   font-size: 15px;
   font-weight: 700;
   line-height: 1.5;
   color: var(--text, #1f2937);
 }
 
-// 章节与篇数快照：让用户不点进去也知道上次读到哪里。
-.continueMeta {
-  display: block;
-  margin-top: 4px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--text-sub, #6b7280);
-}
-
+// 右侧操作列：四按钮四色语义 —— 换一篇=浅主色、继续=实心主色、重来=中性灰、
+// 清除=危险红；颜色全部取主题 CSS 变量，随主题与明暗模式动态变化。
 .continueActions {
   display: flex;
   flex-direction: column;
@@ -319,6 +314,13 @@
 
 .textAction {
   @include ui.btn-secondary;
+  min-width: 72px;
+  font-size: 13px;
+}
+
+// 清除：危险浅底，与「重来」的中性次级形成颜色区分
+.clearAction {
+  @include ui.btn-danger;
   min-width: 72px;
   font-size: 13px;
 }
@@ -449,9 +451,7 @@
 }
 
 .updateArrow {
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--primary, #4f46e5);
+  flex-shrink: 0;
 }
 
 // 目录加载反馈：错误卡（危险浅底）与骨架屏占位，避免空白等待

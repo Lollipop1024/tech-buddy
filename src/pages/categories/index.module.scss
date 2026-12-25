@@ -53,6 +53,8 @@
 }
 
 .modeActive {
+  // 选中态显式覆盖描边色，与章节筛选 chipActive 保持同款视觉
+  border-color: var(--primary, #4f46e5);
   background: var(--primary, #4f46e5);
   color: var(--on-primary, #ffffff);
   font-weight: 600;
@@ -163,9 +165,6 @@
 
 .sectionArrow {
   flex-shrink: 0;
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--primary, #4f46e5);
 }
 
 .list,

@@ -1,7 +1,6 @@
 import { Input, Text, View } from '@tarojs/components'
 import { useRouter } from '@tarojs/taro'
 import { useMemo, useState } from 'react'
-import { asset } from '@/assets/icons'
 import AppShell from '@/components/layout/AppShell'
 import EntryListItem from '@/components/knowledge/EntryListItem'
 import { EmptyState, Skeleton } from '@/components/ui'
@@ -146,7 +145,7 @@ export default function Favorites() {
         </View>
       ) : visible.length === 0 ? (
         <EmptyState
-          icon={asset('bookmark.svg')}
+          icon='bookmark'
           title={entries.length === 0
             ? (tab === 'favorites' ? '还没有收藏' : '暂无阅读记录')
             : '没有匹配内容'}

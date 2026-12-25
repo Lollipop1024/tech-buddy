@@ -83,17 +83,22 @@
   background: var(--surface, #fff);
   color: var(--text-sub, #6b7280);
   font-size: 12px;
+  @include ui.pressable;
 }
 
 .sort {
   padding: 6px 14px;
+  // 排序切换与章节 chip 同款描边 + 按压反馈，此前缺描边导致两种胶囊视觉不一致
+  border: 1px solid var(--border, #e5e7eb);
   border-radius: 16px;
   background: var(--surface, #fff);
   color: var(--text-sub, #6b7280);
   font-size: 12px;
+  @include ui.pressable;
 }
 
 .sortActive {
+  border-color: var(--primary, #4f46e5);
   background: var(--primary, #4f46e5);
   color: var(--on-primary, #ffffff);
   font-weight: 600;

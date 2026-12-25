@@ -148,12 +148,14 @@ export default function EntryFeedbackDialog({
               {previews.map((path, index) => (
                 <View key={`${path}-${index}`} className={styles.imageBox}>
                   <Image className={styles.image} src={path} mode='aspectFill' />
-                  <Text className={styles.imageRemove} onClick={() => handleRemove(index)}>×</Text>
+                  <View className={styles.imageRemove} onClick={() => handleRemove(index)}>
+                    <ThemeIcon name='x' state='inactive' size='sm' />
+                  </View>
                 </View>
               ))}
               {previews.length < FEEDBACK_MAX_IMAGES ? (
                 <View className={styles.imageAdd} onClick={() => void handleChoose()}>
-                  <Text className={styles.imageAddIcon}>＋</Text>
+                  <ThemeIcon name='plus' state='active' size='md' className={styles.imageAddIcon} />
                   <Text className={styles.imageAddText}>{uploading ? '上传中' : '添加截图'}</Text>
                 </View>
               ) : null}

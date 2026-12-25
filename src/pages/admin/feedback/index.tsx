@@ -2,6 +2,7 @@ import { Image, Text, Textarea, View } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { useCallback, useEffect, useState } from 'react'
 import AdminGate from '@/components/AdminGate'
+import ThemeIcon from '@/components/design/ThemeIcon'
 import { fetchFeedbackList, updateFeedbackStatus } from '@/services/admin.api'
 import {
   FEEDBACK_CATEGORIES,
@@ -113,7 +114,10 @@ function AdminFeedbackContent() {
 
   return (
     <View className={styles.page}>
-      <Text className={styles.crumb} onClick={goAdminHome}>← 返回管理台</Text>
+      <View className={styles.crumb} onClick={goAdminHome}>
+        <ThemeIcon name='arrowleft' state='active' size='sm' />
+        <Text>返回管理台</Text>
+      </View>
       <Text className={styles.title}>反馈管理</Text>
       <Text className={styles.subtitle}>查看用户反馈，标记处理状态并记录处理结论</Text>
 

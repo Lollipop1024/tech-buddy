@@ -2,12 +2,12 @@
  * 统一菜单图标资源出口（由 scripts/generate-menu-icons.mjs 生成 SVG）。
  *
  * 命名规则：mi-<语义名>-<主题>-<模式>-<状态>.svg
- *   · 语义名：home/bookopen/bookmark/circleuser/history/grid/circlehelp/settings/search/circlealert/source/arrowleft
+ *   · 语义名：home/bookopen/bookmark/circleuser/history/grid/circlehelp/settings/search/circlealert/source/arrowleft/arrowright/chevronright/chevrondown/plus/x
  *   · 主题：cartoon / minimal / cool / ocean / sand / fresh；模式：light / dark
  *   · 状态：active（主题主色）/ inactive（主题弱色，夜间自动提亮）
  *   · 方向图标：mi-dir-<direction>-<主题>-<模式>.svg（单态，取 --dir-* 色）
  *
- * 为什么走路径拼接而非 asset()：图标按 12 主题模式 × 12 语义 × 2 状态自动生成，
+ * 为什么走路径拼接而非 asset()：图标按 12 主题模式 × 17 语义 × 2 状态自动生成，
  * 数量多且规则固定，显式登记 ASSETS 反而易漏；产物路径规则与 asset() 一致
  * （images 原样复制到 /assets/images/），小程序与 H5 通用。
  */
@@ -28,6 +28,11 @@ export type MenuIconName =
   | 'circlealert'
   | 'source'
   | 'arrowleft'
+  | 'arrowright'
+  | 'chevronright'
+  | 'chevrondown'
+  | 'plus'
+  | 'x'
 
 /** 图标激活状态 */
 export type IconState = 'active' | 'inactive'

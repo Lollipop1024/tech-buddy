@@ -63,9 +63,14 @@ export default function ThemeIcon({
     ? directionIcon(direction, theme, mode)
     : menuIcon(name ?? 'bookopen', theme, mode, state)
 
-  // 尺寸由组件统一注入，覆盖调用方样式表中的尺寸声明（若有），保证四档规范。
+  // 尺寸档位 × 全局缩放系数：平板/桌面端随视口轻微放大（app.scss --icon-scale），
+  // 用 calc 而非固定 px，保证图标与放大后的字阶、间距同步缩放不脱节。
   const px = ICON_SIZES[size]
-  const iconStyle: CSSProperties = { width: `${px}px`, height: `${px}px`, ...style }
+  const iconStyle: CSSProperties = {
+    width: `calc(${px}px * var(--icon-scale, 1))`,
+    height: `calc(${px}px * var(--icon-scale, 1))`,
+    ...style
+  }
 
   return <Image className={className} src={src} mode='aspectFit' style={iconStyle} />
 }

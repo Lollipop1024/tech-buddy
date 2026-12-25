@@ -55,7 +55,17 @@ const ICON_PATHS = {
     'M9 17h4'
   ],
   // 返回：左箭头（Lucide arrow-left），用于自定义导航页的「返回上一页」
-  arrowleft: ['M19 12H5', 'M12 19l-7-7 7-7']
+  arrowleft: ['M19 12H5', 'M12 19l-7-7 7-7'],
+  // 进入：右箭头（Lucide arrow-right），用于列表行与「查看更多」链接的方向指示
+  arrowright: ['M5 12h14', 'M12 5l7 7-7 7'],
+  // 收起态：右尖括号（Lucide chevron-right），折叠面板未展开 / 行内进入指示
+  chevronright: ['M9 6l6 6-6 6'],
+  // 展开态：下尖括号（Lucide chevron-down），折叠面板已展开
+  chevrondown: ['M6 9l6 6 6-6'],
+  // 追加：加号（Lucide plus），用于「添加截图」等新增操作
+  plus: ['M12 5v14', 'M5 12h14'],
+  // 关闭：叉号（Lucide x），用于移除截图等取消操作
+  x: ['M6 6l12 12', 'M18 6L6 18']
 }
 
 /** @type {Record<string, string[]>} 方向图标（单态，取 --dir-* 色） */

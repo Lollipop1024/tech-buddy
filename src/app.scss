@@ -288,6 +288,8 @@ button {
   --duration-lg: 360ms;
   // 触控热区：所有可点区域的最小命中尺寸，字号的视觉高度不参与缩写
   --tap-min: 44px;
+  // 图标缩放系数：ThemeIcon 四档尺寸（px）乘以该系数随视口放大，与字阶缩放同步
+  --icon-scale: 1;
   // 字阶：仅以下八档，页面不得再写散装字号
   --fs-caption: 11px;
   --fs-meta: 12px;
@@ -391,11 +393,14 @@ button {
 @media screen and (min-width: 640px) {
   page {
     font-size: 15px;
+    // 平板/横屏：字号放大同时等比放大图标档位，保持图文比例协调（ThemeIcon 消费）
+    --icon-scale: 1.08;
   }
 }
 
 @media screen and (min-width: 960px) {
   page {
     font-size: 16px;
+    --icon-scale: 1.16;
   }
 }

@@ -116,6 +116,38 @@ test('无错误码时提示仍可读', () => {
   assert.ok(text.includes('something went wrong'))
 })
 
+test('初始化失败被单独归类并给出可在开发者工具执行的提示', () => {
+  // cloud.ts 在 init 抛错后用固定文案快速失败，raw 为 init 的原始错误
+  const raw = '云开发初始化失败，云端功能不可用 | errMsg: invalid env'
+  assert.equal(classifyCloudFailure(raw), 'init')
+  const text = describeCloudFailure(raw)
+  assert.ok(text.includes('云开发'), '未提示在开发者工具核对云环境')
+  assert.ok(text.includes('本机数据'), '未说明期间使用本机数据')
+  // 初始化失败不是单个函数的问题，不应误导用户去重新部署
+  assert.ok(!text.includes('重新上传部署'), '初始化失败不应提示重新部署云函数')
+})
+
+test('初始化失败无原始原因时提示仍然完整', () => {
+  // 无 errMsg 标记时根因片段回退为整段原文，提示中会原样带出该文案
+  const text = describeCloudFailure('云开发初始化失败，云端功能不可用')
+  assert.ok(text.includes('云开发初始化失败'))
+  assert.ok(text.includes('云端功能不可用'), '缺少初始化失败的原始说明')
+})
+
+test('云服务在初始化失败时快速失败，不再发起云端请求', () => {
+  const source = read('src/services/cloud.ts')
+  // init 必须被捕获：未捕获时控制台只剩无上下文的 cloud init error
+  assert.match(source, /try\s*\{\s*Taro\.cloud\.init\(/, 'cloud.init 未包在 try 中')
+  assert.match(source, /catch\s*\(initError\)/, 'cloud.init 缺少错误捕获')
+  assert.ok(source.includes('env: CLOUD_ENV_ID'), '初始化失败日志未带环境 ID')
+  // callCloud 需在调用前拦截，避免发起注定失败的请求并触发底层重试
+  const callIndex = source.indexOf('export async function callCloud')
+  const guardIndex = source.indexOf('if (cloudInitError)', callIndex)
+  const requestIndex = source.indexOf('Taro.cloud.callFunction({', callIndex)
+  assert.ok(callIndex > 0 && guardIndex > callIndex, 'callCloud 未拦截初始化失败状态')
+  assert.ok(requestIndex > guardIndex, '初始化失败拦截必须早于云函数调用')
+})
+
 test('原始微信错误经同步服务后不再只剩无信息量的壳', () => {
   // 端到端复现：修复前 lastError 为 80 字符截断，只剩 errMsg: 前缀。
   const raw =

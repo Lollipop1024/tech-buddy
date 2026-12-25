@@ -14,6 +14,8 @@
 
 /** 失败原因分类 */
 export type CloudFailureKind =
+  /** 云开发初始化失败：环境不存在、当前账号无该环境权限或基础库不兼容，云端能力整体不可用 */
+  | 'init'
   /** 云函数加载期失败：依赖缺失、代码语法错误、运行时版本不兼容 */
   | 'function-load'
   /** 云函数进程异常退出：加载期崩溃或未捕获异常，函数没能返回任何结果 */
@@ -67,6 +69,7 @@ export function extractFailureReason(raw: string): string {
  * 判定失败原因分类。
  *
  * 分类依据（按判别力从强到弱）：
+ * - `云开发初始化失败` → 初始化阶段失败（cloud.ts 在 init 抛错后快速失败时使用该文案）；
  * - `Cannot find module` / `Runtime.ImportModuleError` → 加载期失败（依赖缺失）；
  * - `code exit unexpected` → 进程异常退出（加载期崩溃，函数根本没跑起来）；
  * - `Timeout` / `timeout` → 超时；
@@ -80,6 +83,8 @@ export function extractFailureReason(raw: string): string {
 export function classifyCloudFailure(raw: string): CloudFailureKind {
   const text = String(raw ?? '').toLowerCase()
   if (!text) return 'unknown'
+  // 初始化失败由 cloud.ts 主动抛出，固定文案是唯一判别依据，需先于其它分类匹配
+  if (text.includes('云开发初始化失败')) return 'init'
   if (text.includes('cannot find module') || text.includes('importmoduleerror')) return 'function-load'
   // 进程异常退出：加载期崩溃（如依赖用了新语法导致 SyntaxError）最常见
   if (text.includes('code exit unexpected')) return 'function-crash'
@@ -111,6 +116,9 @@ export function describeCloudFailure(raw: string): string {
   const code = extractErrorCode(raw)
 
   switch (kind) {
+    case 'init':
+      // 初始化失败不是单个函数的问题：重新部署无效，只能在开发者工具核对环境与账号权限。
+      return `云开发初始化失败，云端功能不可用。请在微信开发者工具打开「云开发」确认环境 ${reason.slice(0, REASON_MAX_LENGTH) || '存在且当前账号有权限'}，期间将使用本机数据`
     case 'function-load':
       // 依赖缺失/加载崩溃：唯一有效动作是重新上传部署云函数。
       return `云函数加载失败（${code}），需在微信开发者工具重新上传部署 admin 云函数。原因：${reason.slice(0, REASON_MAX_LENGTH)}`

@@ -1,4 +1,4 @@
-// 帮助与反馈：卡片与按钮复用全站交互 mixin，排版按「头部 → FAQ → 表单 → 历史」四段组织。
+// 帮助与反馈：卡片与按钮复用全站交互 mixin，排版按「头部 → FAQ → 表单 → 历史 → 关于与署名」五段组织。
 @use '../../styles/interactions.scss' as ui;
 
 .header {
@@ -390,4 +390,18 @@
   text-align: center;
   color: var(--text-weak, #9ca3af);
   font-size: 13px;
+}
+
+// 关于与署名：纯文本署名卡，配色全部取主题变量以兼容六风格 × 明暗组合
+.aboutCard {
+  @include ui.surface-card;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.aboutLine {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-sub, #6b7280);
 }

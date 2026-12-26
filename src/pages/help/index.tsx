@@ -26,8 +26,14 @@ const STATUS_LABELS: Record<FeedbackStatus, string> = {
   resolved: '已处理'
 }
 
+/** 开源署名文案：与 NOTICE 及 README「许可证与署名要求」的推荐格式保持一致 */
+const ATTRIBUTION_LINES = [
+  '本项目基于 Tech Buddy（https://github.com/Lollipop1024/tech-buddy）',
+  '原作者：Lollipop（@Lollipop1024），采用 MIT License'
+]
+
 /**
- * 帮助与反馈页：常见问题（可折叠）+ 反馈提交表单 + 本机反馈历史。
+ * 帮助与反馈页：常见问题（可折叠）+ 反馈提交表单 + 本机反馈历史 + 关于与署名。
  *
  * 提交流程：前端先做同口径校验，再经云函数落库；云端不可用时本机暂存兜底，
  * 历史页始终可见；回到页面时从云端刷新状态与处理记录。
@@ -334,6 +340,18 @@ export default function Help() {
             ))}
           </View>
         )}
+      </View>
+
+      {/* 关于与署名：在面向用户可见位置标注原作者与来源，纯文本展示不做外链跳转 */}
+      <View className={styles.section}>
+        <View className={styles.sectionHead}>
+          <Text className={styles.sectionTitle}>关于与署名</Text>
+        </View>
+        <View className={styles.aboutCard}>
+          {ATTRIBUTION_LINES.map((line) => (
+            <Text key={line} className={styles.aboutLine}>{line}</Text>
+          ))}
+        </View>
       </View>
     </AppShell>
   )
